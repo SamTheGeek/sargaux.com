@@ -221,6 +221,55 @@ test.describe('RSVP preview mode — NYC', () => {
     await expect(error).toBeHidden();
     await expect(accommodation).not.toHaveClass(/has-error/);
   });
+
+  test('France RSVP nights picker reveals for a room request, both nights checked', async () => {
+    await page.goto('/france/rsvp');
+    const accommodation = page.locator('select[name="accommodation"]');
+    const panel = page.locator('.accommodation-nights');
+    const friday = page.locator('input[name="stayingFriday"]');
+    const saturday = page.locator('input[name="stayingSaturday"]');
+
+    await accommodation.selectOption('no');
+    await expect(panel).toHaveAttribute('data-open', 'false');
+    await expect(panel).toHaveJSProperty('inert', true);
+    await expect(friday).toBeHidden();
+
+    await accommodation.selectOption('yes');
+    await expect(panel).toHaveAttribute('data-open', 'true');
+    await expect(panel).toHaveJSProperty('inert', false);
+    await expect(friday).toBeVisible();
+    await expect(friday).toBeChecked();
+    await expect(saturday).toBeChecked();
+
+    // Laid out side by side, not stacked. Both boxes are read in one frame
+    // (and polled) because the panel is still animating open.
+    await expect
+      .poll(() =>
+        panel.evaluate((el) => {
+          const [a, b] = Array.from(el.querySelectorAll('input[type="checkbox"]')).map((input) =>
+            input.getBoundingClientRect()
+          );
+          return Math.abs(a.top - b.top) < 4 && b.left > a.right;
+        })
+      )
+      .toBe(true);
+
+    // A room with no nights is rejected client-side. The native inputs are
+    // visually hidden behind the custom box, so click the labels like a guest.
+    const fridayLabel = page.locator('label:has(input[name="stayingFriday"])');
+    const saturdayLabel = page.locator('label:has(input[name="stayingSaturday"])');
+    await fridayLabel.click();
+    await saturdayLabel.click();
+    await expect(friday).not.toBeChecked();
+    await expect(saturday).not.toBeChecked();
+    await page.click('button[type="submit"]');
+    const error = page.locator('.nights-error');
+    await expect(error).toBeVisible();
+    await expect(page).toHaveURL(/\/france\/rsvp$/);
+    await saturdayLabel.click();
+    await expect(saturday).toBeChecked();
+    await expect(error).toBeHidden();
+  });
 });
 
 // ── 4. Lookbook pages — disc-as-O heading ─────────────────────────────────────

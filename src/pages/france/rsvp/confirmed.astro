@@ -122,6 +122,16 @@ const submittedAtFallback = submittedAtISO
     })
   : null;
 
+// Nights on site, shown under a room request. Missing flags read as checked,
+// matching the form's default and the Guest List write-back.
+const stayingNights =
+  details.accommodation === 'yes'
+    ? [
+        details.stayingFriday !== false ? t(strings.france.rsvp.form.accommodation.fridayNight) : null,
+        details.stayingSaturday !== false ? t(strings.france.rsvp.form.accommodation.saturdayNight) : null,
+      ].filter((night): night is string => night !== null)
+    : [];
+
 function accommodationLabel(value?: string): string {
   switch (value) {
     case 'yes':
@@ -272,7 +282,10 @@ function accommodationLabel(value?: string): string {
 
         <section class="form-section">
           <h2>{t(strings.france.rsvp.form.accommodation.heading)}</h2>
-          <div class="static-card">{accommodationLabel(details.accommodation)}</div>
+          <div class="static-card">
+            {accommodationLabel(details.accommodation)}
+            {stayingNights.length > 0 && <span class="nights-summary">{stayingNights.join(' · ')}</span>}
+          </div>
         </section>
 
         <section class="form-section">
@@ -527,6 +540,13 @@ function accommodationLabel(value?: string): string {
     color: var(--color-text);
     background: var(--color-bg);
     white-space: pre-wrap;
+  }
+
+  .nights-summary {
+    display: block;
+    margin-top: 0.3rem;
+    color: var(--color-text-muted);
+    font-size: 1rem;
   }
 
   .static-card--email {
