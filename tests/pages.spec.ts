@@ -241,10 +241,18 @@ test.describe('RSVP preview mode — NYC', () => {
     await expect(friday).toBeChecked();
     await expect(saturday).toBeChecked();
 
-    // Laid out side by side, not stacked
-    const fridayBox = await friday.boundingBox();
-    const saturdayBox = await saturday.boundingBox();
-    expect(fridayBox && saturdayBox && Math.abs(fridayBox.y - saturdayBox.y) < 4).toBe(true);
+    // Laid out side by side, not stacked. Both boxes are read in one frame
+    // (and polled) because the panel is still animating open.
+    await expect
+      .poll(() =>
+        panel.evaluate((el) => {
+          const [a, b] = Array.from(el.querySelectorAll('input[type="checkbox"]')).map((input) =>
+            input.getBoundingClientRect()
+          );
+          return Math.abs(a.top - b.top) < 4 && b.left > a.right;
+        })
+      )
+      .toBe(true);
 
     // A room with no nights is rejected client-side
     await friday.uncheck();

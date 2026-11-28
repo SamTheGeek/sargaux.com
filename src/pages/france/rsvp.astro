@@ -354,7 +354,7 @@ const submittedAtFallback = submittedAtISO
                 <option value="no" selected={existingDetails.accommodation === 'no'}>{t(strings.france.rsvp.form.accommodation.no)}</option>
               </select>
               <p class="accommodation-error" hidden>{accommodationSelectionRequired}</p>
-              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)}</p>
+              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)} {t(strings.france.rsvp.form.accommodation.roomPrice)}</p>
               {/* Revealed only for "yes". Kept in the DOM and collapsed with a
                   grid-rows transition (not `hidden`) so it grows and shrinks
                   smoothly instead of making the page jump; `inert` keeps the
