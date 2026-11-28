@@ -221,7 +221,8 @@ test.describe('RSVP Dynamic Forms', () => {
     await fillEventSelections(page);
     await page.fill('textarea[name="allergens"]', 'Peanut allergy');
     await page.selectOption('select[name="accommodation"]', 'yes');
-    await page.locator('input[name="stayingFriday"]').uncheck();
+    await page.locator('label:has(input[name="stayingFriday"])').click();
+    await expect(page.locator('input[name="stayingFriday"]')).not.toBeChecked();
     await page.fill('textarea[name="message"]', 'Merci!');
     await Promise.all([
       page.waitForURL('/france/rsvp/confirmed'),

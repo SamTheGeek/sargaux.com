@@ -254,14 +254,20 @@ test.describe('RSVP preview mode — NYC', () => {
       )
       .toBe(true);
 
-    // A room with no nights is rejected client-side
-    await friday.uncheck();
-    await saturday.uncheck();
+    // A room with no nights is rejected client-side. The native inputs are
+    // visually hidden behind the custom box, so click the labels like a guest.
+    const fridayLabel = page.locator('label:has(input[name="stayingFriday"])');
+    const saturdayLabel = page.locator('label:has(input[name="stayingSaturday"])');
+    await fridayLabel.click();
+    await saturdayLabel.click();
+    await expect(friday).not.toBeChecked();
+    await expect(saturday).not.toBeChecked();
     await page.click('button[type="submit"]');
     const error = page.locator('.nights-error');
     await expect(error).toBeVisible();
     await expect(page).toHaveURL(/\/france\/rsvp$/);
-    await saturday.check();
+    await saturdayLabel.click();
+    await expect(saturday).toBeChecked();
     await expect(error).toBeHidden();
   });
 });
