@@ -163,6 +163,13 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
         return jsonError(400, `${key} payload too large`);
       }
     }
+    // France nights on site drive Guest List checkboxes — booleans only.
+    for (const key of ['stayingFriday', 'stayingSaturday'] as const) {
+      const value: unknown = (body.details as Record<string, unknown>)[key];
+      if (value !== undefined && typeof value !== 'boolean') {
+        return jsonError(400, `${key} must be a boolean`);
+      }
+    }
   }
 
   // Free-text fields flow into Notion rich_text blocks and the confirmation

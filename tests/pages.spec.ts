@@ -221,6 +221,41 @@ test.describe('RSVP preview mode — NYC', () => {
     await expect(error).toBeHidden();
     await expect(accommodation).not.toHaveClass(/has-error/);
   });
+
+  test('France RSVP nights picker reveals for a room request, both nights checked', async () => {
+    await page.goto('/france/rsvp');
+    const accommodation = page.locator('select[name="accommodation"]');
+    const panel = page.locator('.accommodation-nights');
+    const friday = page.locator('input[name="stayingFriday"]');
+    const saturday = page.locator('input[name="stayingSaturday"]');
+
+    await accommodation.selectOption('no');
+    await expect(panel).toHaveAttribute('data-open', 'false');
+    await expect(panel).toHaveJSProperty('inert', true);
+    await expect(friday).toBeHidden();
+
+    await accommodation.selectOption('yes');
+    await expect(panel).toHaveAttribute('data-open', 'true');
+    await expect(panel).toHaveJSProperty('inert', false);
+    await expect(friday).toBeVisible();
+    await expect(friday).toBeChecked();
+    await expect(saturday).toBeChecked();
+
+    // Laid out side by side, not stacked
+    const fridayBox = await friday.boundingBox();
+    const saturdayBox = await saturday.boundingBox();
+    expect(fridayBox && saturdayBox && Math.abs(fridayBox.y - saturdayBox.y) < 4).toBe(true);
+
+    // A room with no nights is rejected client-side
+    await friday.uncheck();
+    await saturday.uncheck();
+    await page.click('button[type="submit"]');
+    const error = page.locator('.nights-error');
+    await expect(error).toBeVisible();
+    await expect(page).toHaveURL(/\/france\/rsvp$/);
+    await saturday.check();
+    await expect(error).toBeHidden();
+  });
 });
 
 // ── 4. Lookbook pages — disc-as-O heading ─────────────────────────────────────

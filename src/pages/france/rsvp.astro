@@ -154,6 +154,7 @@ const eventNoLabel = t(strings.global.eventNotAttendingOption);
 const declineLabel = t(strings.global.regretfullyDecline);
 const eventSelectionRequired = t(strings.global.eventSelectionRequired);
 const accommodationSelectionRequired = t(strings.france.rsvp.form.accommodation.required);
+const stayingOnSite = existingDetails.accommodation === 'yes';
 const emailRequiredShort = t(strings.global.emailRequiredShort);
 const emailInvalid = t(strings.global.emailInvalid);
 const sessionExpired = t(strings.global.sessionExpired);
@@ -354,6 +355,32 @@ const submittedAtFallback = submittedAtISO
               </select>
               <p class="accommodation-error" hidden>{accommodationSelectionRequired}</p>
               <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)}</p>
+              {/* Revealed only for "yes". Kept in the DOM and collapsed with a
+                  grid-rows transition (not `hidden`) so it grows and shrinks
+                  smoothly instead of making the page jump; `inert` keeps the
+                  collapsed checkboxes out of the focus order and a11y tree. */}
+              <div
+                class="accommodation-nights"
+                data-open={stayingOnSite ? 'true' : 'false'}
+                inert={!stayingOnSite}
+              >
+                <div class="accommodation-nights-inner">
+                  <fieldset class="nights-fieldset">
+                    <legend class="nights-legend">{t(strings.france.rsvp.form.accommodation.nightsLegend)}</legend>
+                    <div class="nights-options">
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="stayingFriday" checked={existingDetails.stayingFriday !== false} />
+                        <span>{t(strings.france.rsvp.form.accommodation.fridayNight)}</span>
+                      </label>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="stayingSaturday" checked={existingDetails.stayingSaturday !== false} />
+                        <span>{t(strings.france.rsvp.form.accommodation.saturdayNight)}</span>
+                      </label>
+                    </div>
+                    <p class="nights-error" hidden>{t(strings.france.rsvp.form.accommodation.nightsRequired)}</p>
+                  </fieldset>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -636,6 +663,68 @@ main {
     margin: 0.3rem 0 0.9rem;
     font-size: 0.9rem;
     color: var(--color-burnt-amber);
+  }
+
+  /* Nights picker: collapses via grid-template-rows 0fr <-> 1fr so the height
+     animates to the content's natural size in both directions. The top margin
+     lives on the inner block so it collapses too. */
+  .accommodation-nights {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 280ms ease,
+      opacity 200ms ease,
+      visibility 0s linear 280ms;
+  }
+
+  .accommodation-nights[data-open='true'] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      grid-template-rows 280ms ease,
+      opacity 220ms ease 80ms,
+      visibility 0s linear 0s;
+  }
+
+  .accommodation-nights-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .nights-fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0.1rem 0 0.2rem;
+    min-width: 0;
+  }
+
+  .nights-legend {
+    padding: 0;
+    margin-bottom: 0.6rem;
+    font-size: 1.025rem;
+    color: var(--color-text-muted);
+  }
+
+  .nights-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+  }
+
+  .nights-error {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    color: var(--color-burnt-amber);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .accommodation-nights,
+    .accommodation-nights[data-open='true'] {
+      transition: none;
+    }
   }
 
   .event-details strong {

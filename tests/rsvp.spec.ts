@@ -221,6 +221,7 @@ test.describe('RSVP Dynamic Forms', () => {
     await fillEventSelections(page);
     await page.fill('textarea[name="allergens"]', 'Peanut allergy');
     await page.selectOption('select[name="accommodation"]', 'yes');
+    await page.locator('input[name="stayingFriday"]').uncheck();
     await page.fill('textarea[name="message"]', 'Merci!');
     await Promise.all([
       page.waitForURL('/france/rsvp/confirmed'),
@@ -232,6 +233,8 @@ test.describe('RSVP Dynamic Forms', () => {
     expect(capturedPayload.dietary).toBe('Peanut allergy');
     expect(capturedPayload.details.accommodation).toBe('yes');
     expect(capturedPayload.details.allergens).toBe('Peanut allergy');
+    expect(capturedPayload.details.stayingFriday).toBe(false);
+    expect(capturedPayload.details.stayingSaturday).toBe(true);
   });
 
   // ── Email confirmation field tests ──────────────────────────────────────────

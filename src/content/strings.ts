@@ -1184,6 +1184,10 @@ export const strings = {
           // French provided by Sam (2026-07-18) — provisional, shared with the event error for now
           required: s("Please let us know if you'd like to reserve accommodations.", 'Merci de choisir votre réponse'),
           followup: s("We'll be in touch after the RSVP deadline to confirm your room assignment and accommodation details.", 'Nous vous contacterons après la date limite des RSVP pour confirmer les détails de votre chambre.'),
+          nightsLegend:   s('Which nights will you stay at the Village?', 'Quelles nuits passerez-vous au Village ?'),
+          fridayNight:    s('Friday night', 'Nuit du vendredi'),
+          saturdayNight:  s('Saturday night', 'Nuit du samedi'),
+          nightsRequired: s('Please choose at least one night.', 'Merci de choisir au moins une nuit.'),
         },
         transport: {
           heading: s('Transport Help', 'Aide au transport'),
