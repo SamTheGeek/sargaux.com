@@ -30,7 +30,7 @@
     "@netlify/blobs": "^11.1.10",
     "@notionhq/client": "^5.32.0",
     "astro": "^7.4.13",
-    "resend": "^6.39.0"
+    "resend": "^6.40.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
