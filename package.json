@@ -28,7 +28,7 @@
     "@astrojs/netlify": "^8.2.14",
     "@astrojs/node": "^11.1.14",
     "@netlify/blobs": "^11.1.12",
-    "@notionhq/client": "^5.32.0",
+    "@notionhq/client": "^5.34.0",
     "astro": "^7.4.13",
     "resend": "^6.40.1"
   },
