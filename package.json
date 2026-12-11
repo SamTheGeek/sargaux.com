@@ -1,7 +1,7 @@
 {
   "name": "sargaux.com",
   "type": "module",
-  "version": "2.2.8",
+  "version": "2.2.9",
   "scripts": {
     "predev": "node scripts/check-node-version.mjs",
     "dev": "astro dev",
@@ -26,24 +26,24 @@
   },
   "dependencies": {
     "@astrojs/netlify": "^8.2.14",
-    "@astrojs/node": "^11.1.14",
+    "@astrojs/node": "^11.1.15",
     "@netlify/blobs": "^11.1.12",
-    "@notionhq/client": "^5.32.0",
-    "astro": "^7.4.13",
-    "resend": "^6.40.1"
+    "@notionhq/client": "^5.34.0",
+    "astro": "^7.4.14",
+    "resend": "^6.42.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
     "@netlify/edge-functions": "^4.0.4",
-    "@netlify/functions": "^6.1.2",
-    "@playwright/test": "^1.65.1",
+    "@netlify/functions": "^6.2.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
     "aws4fetch": "1.0.20",
     "axe-core": "^4.14.1",
     "chrome-launcher": "1.2.3",
     "exceljs": "^4.4.0",
-    "lighthouse": "13.6.0",
+    "lighthouse": "13.7.0",
     "node-gyp": "^13.1.0",
     "sharp": "^0.35.5",
     "tsx": "^4.23.15",
