@@ -154,6 +154,7 @@ const eventNoLabel = t(strings.global.eventNotAttendingOption);
 const declineLabel = t(strings.global.regretfullyDecline);
 const eventSelectionRequired = t(strings.global.eventSelectionRequired);
 const accommodationSelectionRequired = t(strings.france.rsvp.form.accommodation.required);
+const stayingOnSite = existingDetails.accommodation === 'yes';
 const emailRequiredShort = t(strings.global.emailRequiredShort);
 const emailInvalid = t(strings.global.emailInvalid);
 const sessionExpired = t(strings.global.sessionExpired);
@@ -353,7 +354,35 @@ const submittedAtFallback = submittedAtISO
                 <option value="no" selected={existingDetails.accommodation === 'no'}>{t(strings.france.rsvp.form.accommodation.no)}</option>
               </select>
               <p class="accommodation-error" hidden>{accommodationSelectionRequired}</p>
-              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)}</p>
+              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)} {t(strings.france.rsvp.form.accommodation.roomPrice)}</p>
+              {/* Revealed only for "yes". Kept in the DOM and collapsed with a
+                  grid-rows transition (not `hidden`) so it grows and shrinks
+                  smoothly instead of making the page jump; `inert` keeps the
+                  collapsed checkboxes out of the focus order and a11y tree. */}
+              <div
+                class="accommodation-nights"
+                data-open={stayingOnSite ? 'true' : 'false'}
+                inert={!stayingOnSite}
+              >
+                <div class="accommodation-nights-inner">
+                  <fieldset class="nights-fieldset">
+                    <legend class="nights-legend">{t(strings.france.rsvp.form.accommodation.nightsLegend)}</legend>
+                    <div class="nights-options">
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="stayingFriday" checked={existingDetails.stayingFriday !== false} />
+                        <span class="check-mark" aria-hidden="true"></span>
+                        <span>{t(strings.france.rsvp.form.accommodation.fridayNight)}</span>
+                      </label>
+                      <label class="checkbox-label">
+                        <input type="checkbox" name="stayingSaturday" checked={existingDetails.stayingSaturday !== false} />
+                        <span class="check-mark" aria-hidden="true"></span>
+                        <span>{t(strings.france.rsvp.form.accommodation.saturdayNight)}</span>
+                      </label>
+                    </div>
+                    <p class="nights-error" hidden>{t(strings.france.rsvp.form.accommodation.nightsRequired)}</p>
+                  </fieldset>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -373,6 +402,7 @@ const submittedAtFallback = submittedAtISO
             <h2>{t(strings.france.rsvp.form.email.heading)}</h2>
             <label class="checkbox-label">
               <input type="checkbox" id="send-confirmation" name="sendConfirmation" data-testid="send-confirmation-checkbox" />
+              <span class="check-mark" aria-hidden="true"></span>
               <span>{t(strings.france.rsvp.form.email.sendConfirmation)}</span>
             </label>
             <p class="section-note confirmation-note">{t(strings.france.rsvp.form.email.note)}</p>
@@ -638,6 +668,72 @@ main {
     color: var(--color-burnt-amber);
   }
 
+  /* Nights picker: collapses via grid-template-rows 0fr <-> 1fr so the height
+     animates to the content's natural size in both directions. The top margin
+     lives on the inner block so it collapses too. */
+  .accommodation-nights {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 280ms ease,
+      opacity 200ms ease,
+      visibility 0s linear 280ms;
+  }
+
+  .accommodation-nights[data-open='true'] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      grid-template-rows 280ms ease,
+      opacity 220ms ease 80ms,
+      visibility 0s linear 0s;
+  }
+
+  /* The 6px gutter (padding cancelled by negative margin) keeps the
+     checkboxes' focus ring from being clipped by overflow: hidden. */
+  .accommodation-nights-inner {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 6px;
+    margin: 0 -6px;
+  }
+
+  .nights-fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0.1rem 0 6px;
+    min-width: 0;
+  }
+
+  .nights-legend {
+    padding: 0;
+    margin-bottom: 0.6rem;
+    font-size: 1.025rem;
+    color: var(--color-text-muted);
+  }
+
+  .nights-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 2rem;
+  }
+
+  .nights-error {
+    margin: 0.5rem 0 0;
+    font-size: 0.9rem;
+    color: var(--color-burnt-amber);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .accommodation-nights,
+    .accommodation-nights[data-open='true'] {
+      transition: none;
+    }
+  }
+
   .event-details strong {
     display: block;
     margin-bottom: 0.1rem;
@@ -775,11 +871,73 @@ main {
   }
 
   .checkbox-label {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.6rem;
     font-size: 1.075rem;
     cursor: pointer;
+  }
+
+  /* Custom checkbox, after the NYC RSVP's event-check-mark: the native input
+     stays in place for keyboard, form and screen-reader behavior but is
+     invisible, and the sibling span draws the box. Filled with the page text
+     color to match the France attendance toggles; the muted border stays
+     visible in dark mode, where --color-border nearly vanishes. */
+  .checkbox-label input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .check-mark {
+    position: relative;
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border: 1.5px solid var(--color-text-muted);
+    background: var(--color-bg);
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .check-mark::after {
+    content: '';
+    position: absolute;
+    left: 5.5px;
+    top: 1.5px;
+    width: 5px;
+    height: 10px;
+    border: solid var(--color-bg);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) scale(0.6);
+    opacity: 0;
+    transition: opacity 0.12s, transform 0.15s;
+  }
+
+  .checkbox-label input:checked ~ .check-mark {
+    background: var(--color-text);
+    border-color: var(--color-text);
+  }
+
+  .checkbox-label input:checked ~ .check-mark::after {
+    opacity: 1;
+    transform: rotate(45deg) scale(1);
+  }
+
+  .checkbox-label input:focus-visible ~ .check-mark {
+    outline: 2px solid var(--color-burnt-amber);
+    outline-offset: 2px;
+  }
+
+  .checkbox-label:hover input:not(:checked) ~ .check-mark {
+    border-color: var(--color-text);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .check-mark,
+    .check-mark::after {
+      transition: none;
+    }
   }
 
   .error-card {

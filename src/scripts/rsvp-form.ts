@@ -125,7 +125,7 @@ export function initRsvpForm(): void {
   // always lands on the highest error on the page.
   const scrollToFirstError = () => {
     form
-      .querySelector('.event-select.has-error, select[name="accommodation"].has-error, .group-email-input.has-error')
+      .querySelector('.event-select.has-error, select[name="accommodation"].has-error, .nights-fieldset[aria-invalid="true"], .group-email-input.has-error')
       ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
@@ -142,7 +142,40 @@ export function initRsvpForm(): void {
     if (errorEl) errorEl.hidden = !hasError;
   };
 
-  accommodationSelect?.addEventListener('change', () => setAccommodationError(false));
+  // France-only nights picker, revealed when the guest wants a room. Absent on
+  // the NYC page, so every use below no-ops there.
+  const nightsPanel = form.querySelector<HTMLElement>('.accommodation-nights');
+  const fridayCheckbox = form.querySelector<HTMLInputElement>('input[name="stayingFriday"]');
+  const saturdayCheckbox = form.querySelector<HTMLInputElement>('input[name="stayingSaturday"]');
+  const wantsRoom = () => accommodationSelect?.value === 'yes';
+
+  const setNightsError = (hasError: boolean) => {
+    const errorEl = nightsPanel?.querySelector<HTMLElement>('.nights-error');
+    if (errorEl) errorEl.hidden = !hasError;
+    const fieldset = nightsPanel?.querySelector('fieldset');
+    if (hasError) {
+      fieldset?.setAttribute('aria-invalid', 'true');
+    } else {
+      fieldset?.removeAttribute('aria-invalid');
+    }
+  };
+
+  const syncNightsPanel = () => {
+    if (!nightsPanel) return;
+    const open = wantsRoom();
+    nightsPanel.dataset.open = open ? 'true' : 'false';
+    nightsPanel.inert = !open;
+    if (!open) setNightsError(false);
+  };
+
+  accommodationSelect?.addEventListener('change', () => {
+    setAccommodationError(false);
+    syncNightsPanel();
+  });
+  [fridayCheckbox, saturdayCheckbox].forEach((checkbox) =>
+    checkbox?.addEventListener('change', () => setNightsError(false))
+  );
+  syncNightsPanel();
 
   eventSelects.forEach((select) =>
     select.addEventListener('change', () => {
@@ -178,14 +211,19 @@ export function initRsvpForm(): void {
     form.querySelectorAll<HTMLElement>('.group-email-error').forEach((el) => { el.hidden = true; });
     eventSelects.forEach((select) => setEventError(select, false));
     setAccommodationError(false);
+    setNightsError(false);
 
-    // Every event needs an explicit Attending / Not attending choice, and
-    // the accommodation question needs an active answer.
+    // Every event needs an explicit Attending / Not attending choice, the
+    // accommodation question needs an active answer, and asking for a room
+    // means staying at least one night.
     const missingSelections = eventSelects.filter((select) => !select.value);
     const accommodationMissing = accommodationSelect && !accommodationSelect.value;
-    if (missingSelections.length > 0 || accommodationMissing) {
+    const nightsMissing =
+      !!nightsPanel && wantsRoom() && !fridayCheckbox?.checked && !saturdayCheckbox?.checked;
+    if (missingSelections.length > 0 || accommodationMissing || nightsMissing) {
       missingSelections.forEach((select) => setEventError(select, true));
       if (accommodationMissing) setAccommodationError(true);
+      if (nightsMissing) setNightsError(true);
       scrollToFirstError();
       restoreSubmitButton();
       return;
@@ -265,6 +303,14 @@ export function initRsvpForm(): void {
       message: form.querySelector<HTMLTextAreaElement>('textarea[name="message"]')?.value?.trim() || undefined,
       details: {
         ...(accommodationSelect ? { accommodation: accommodationSelect.value || undefined } : {}),
+        // Nights are only sent alongside a room request; any other answer
+        // leaves them out, and the server clears both Guest List checkboxes.
+        ...(nightsPanel && wantsRoom()
+          ? {
+              stayingFriday: fridayCheckbox?.checked === true,
+              stayingSaturday: saturdayCheckbox?.checked === true,
+            }
+          : {}),
         ...(allergensField ? { allergens: dietaryText || undefined } : {}),
       },
       sendConfirmation: sendConfirmationCheckbox?.checked === true,

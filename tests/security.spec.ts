@@ -176,6 +176,25 @@ test.describe('Security — RSVP hardening', () => {
     expect(body.error).toMatch(/too large/i);
   });
 
+  test('non-boolean night-on-site flag is rejected', async ({ request }) => {
+    const response = await request.post('/api/rsvp', {
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: `sargaux_auth=${authCookie}`,
+      },
+      data: {
+        event: 'france',
+        guestsAttending: [{ name: TEST_GUEST_NAME, attending: true }],
+        eventsAttending: [],
+        details: { accommodation: 'yes', stayingFriday: 'yes' },
+      },
+    });
+
+    expect(response.status()).toBe(400);
+    const body = await response.json();
+    expect(body.error).toMatch(/stayingFriday must be a boolean/);
+  });
+
   test('oversized dietary text is rejected', async ({ request }) => {
     const response = await request.post('/api/rsvp', {
       headers: {
