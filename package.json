@@ -27,18 +27,18 @@
   "dependencies": {
     "@astrojs/netlify": "^8.2.14",
     "@astrojs/node": "^11.1.14",
-    "@netlify/blobs": "^11.1.10",
-    "@notionhq/client": "^5.31.1",
+    "@netlify/blobs": "^11.1.12",
+    "@notionhq/client": "^5.32.0",
     "astro": "^7.4.13",
-    "resend": "^6.39.0"
+    "resend": "^6.40.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@netlify/edge-functions": "^4.0.4",
-    "@netlify/functions": "^6.1.1",
+    "@netlify/functions": "^6.1.2",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "aws4fetch": "1.0.20",
     "axe-core": "^4.14.1",
     "chrome-launcher": "1.2.3",
