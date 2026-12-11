@@ -692,7 +692,7 @@ export const strings = {
         day:       s('Saturday', 'Samedi'),
         excursion: {
           time: s('Morning', 'Matin'),
-          name: s('Optional Excursion to Giverny', 'Option excursion à Giverny'),
+          name: s('Optional Excursion', 'Option excursion'),
         },
         ceremony: {
           time: s('Around 5:00 PM', 'Vers 17 h'),
@@ -861,8 +861,7 @@ export const strings = {
         },
         excursion: {
           time:  s('10:00 AM', 'Matin'),
-          title: s('Optional Excursion to Giverny', 'Option excursion à Giverny'),
-          desc:  s("Explore Claude Monet's home and gardens.", 'Découvrez la maison et les jardins de Claude Monet.'),
+          title: s('Optional Excursion', 'Option excursion'),
         },
         ceremony: {
           time:     s('5:00 PM', 'Vers 17 h'),
@@ -1161,8 +1160,8 @@ export const strings = {
           empty:   s('No core events are assigned to this invitation yet.', "Aucun événement principal n'est encore assigné à cette invitation."),
         },
         optionalEvents: {
-          heading: s('Morning Excursion to Giverny', 'Excursion à Giverny'),
-          note:    s("Let us know if you'd like to join us for the excursion! More details coming soon.", "Dites-nous si vous souhaitez participer à cette excursion ! Plus d'informations seront communiquées prochainement."),
+          heading: s('Saturday Morning Excursion', 'Excursion du samedi matin'),
+          note:    s("Let us know if you'd like to join us for the excursion!", 'Dites-nous si vous souhaitez participer à cette excursion !'),
           empty:   s('No optional events are assigned right now.', "Aucun événement optionnel n'est assigné pour le moment."),
         },
         dietary: {
@@ -1307,8 +1306,8 @@ export const strings = {
         saturdayMorning: {
           q: s('Is anything happening Saturday morning?', 'Que se passe-t-il le samedi matin ?'),
           a: s(
-            "Nothing formal is planned before the ceremony, so we encourage you to explore the area.\n\nWe'll also be offering an optional excursion to Giverny to visit Claude Monet's home and water lily gardens. More details will be shared soon, but if you're interested, please RSVP so we can plan accordingly.\n\nIf you're looking for lunch before the festivities begin, you'll find plenty of great options nearby in Mantes-la-Jolie.\n\nIf you are Shomer Shabbat, please reach out to us.",
-            "Rien de formel n'est prévu avant la cérémonie. Nous vous invitons à profiter de la région ou à participer à notre excursion facultative à Giverny pour découvrir la maison et les jardins de Claude Monet. Plus d'informations seront communiquées prochainement. Si cette sortie vous intéresse, merci de l'indiquer dans votre RSVP afin que nous puissions nous organiser. Si vous souhaitez déjeuner avant les festivités, vous trouverez de nombreuses bonnes adresses à Mantes-la-Jolie.",
+            "Nothing formal is planned before the ceremony, so we encourage you to explore the area.\n\nWe'll also be offering an optional Saturday morning excursion. If you're interested, please RSVP so we can plan accordingly.\n\nIf you're looking for lunch before the festivities begin, you'll find plenty of great options nearby in Mantes-la-Jolie.\n\nIf you are Shomer Shabbat, please reach out to us.",
+            "Rien de formel n'est prévu avant la cérémonie. Nous vous invitons à profiter de la région ou à participer à notre excursion facultative du samedi matin. Si cette sortie vous intéresse, merci de l'indiquer dans votre RSVP afin que nous puissions nous organiser. Si vous souhaitez déjeuner avant les festivités, vous trouverez de nombreuses bonnes adresses à Mantes-la-Jolie.",
           ),
         },
         rain: {
