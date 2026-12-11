@@ -1357,6 +1357,22 @@ export async function submitRSVP(
       rich_text: submission.dietary ? [{ text: { content: submission.dietary } }] : [],
     };
 
+    // Nights on site (France only). The selection is party-level, like the
+    // accommodation answer, but a bed is per person: only members attending
+    // get the nights, and anything other than a room request clears both, so
+    // switching to "no" or "unsure" undoes an earlier yes. A missing night
+    // flag alongside a room request means checked (the form's default).
+    if (submission.event === 'france') {
+      const wantsRoom =
+        submission.details?.accommodation === 'yes' && memberAttendsSubmitted(member);
+      props['Staying Fri Night'] = {
+        checkbox: wantsRoom && submission.details?.stayingFriday !== false,
+      };
+      props['Staying Sat Night'] = {
+        checkbox: wantsRoom && submission.details?.stayingSaturday !== false,
+      };
+    }
+
     // Persist a name edit only when the form threaded this member's guestId
     // and the typed name differs. Writes First/Last (drives Full Name) and the
     // Name of Guest title so login and display stay consistent. This is how an

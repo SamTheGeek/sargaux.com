@@ -29,6 +29,11 @@ export interface RSVPGuestEmail {
 export interface RSVPDetails {
   // France-specific
   accommodation?: 'yes' | 'no' | 'unsure';
+  // Nights on site, only meaningful when accommodation is 'yes'. Party-level
+  // like accommodation; written back to each attending member's Guest List
+  // `Staying Fri Night` / `Staying Sat Night` checkboxes.
+  stayingFriday?: boolean;
+  stayingSaturday?: boolean;
   allergens?: string; // EU allergen requirements
   transport?: 'yes' | 'no' | 'unsure';
 }
