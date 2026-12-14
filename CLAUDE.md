@@ -214,6 +214,32 @@ The project includes automated tests that run on every PR:
 
 10. **RSVP Name Write-Back** (`tests/rsvp-name-writeback.mutating.spec.ts`) — see the `mutating` project below
 
+11. **Test Suite Hygiene** (`tests/test-suite-hygiene-unit.spec.ts`)
+    - Fails when two tests run the same code (see "One owner per behavior" below)
+
+### One owner per behavior — no duplicate tests
+
+Every behavior is asserted by **one** test. A second test that sends the same request and checks the same result costs a browser run (often a Notion-backed login) on every CI run, and when the behavior changes, the copies drift and contradict each other. Before adding a test, grep `tests/` for the route, endpoint or function you're about to exercise, and extend the owning test rather than writing another.
+
+- **Copy-paste is caught automatically.** `tests/test-suite-hygiene-unit.spec.ts` fails when two tests have the same body *and* the same inherited setup (`beforeAll`/`beforeEach`/`test.use`), ignoring comments, whitespace and titles. The same body under a different setup (an h1 check on two different pages) is allowed. Don't work around the guard by renaming a variable: that's the same test.
+- **The guard can't see the rest, so these rules cover it.** The same behavior written with different code is still a duplicate. These are the owners:
+
+  | Behavior | Owning test |
+  | --- | --- |
+  | Logged-out visit to a protected page → `/?next=…` | `auth.spec.ts` › "a protected deep link is carried to the login page" (route classification itself: `route-patterns-unit.spec.ts`) |
+  | Unknown name → 401 with the "must match exactly" message | `auth.spec.ts` › "an unknown name is still rejected with the usual message" |
+  | Session cookie flags and signed format | `auth.spec.ts` › "session cookie is httpOnly and carries a signed payload.hmac token" (forged, tampered and expired cookies: `security.spec.ts`) |
+  | `/api/photos/*` without a session → 401 | `photos.spec.ts` › each endpoint's "requires a session" test |
+  | Homepage `lang`, single `h1`, axe scan | `accessibility.spec.ts` |
+  | Homepage meta tags, title length, doctype, console errors | `best-practices.spec.ts` |
+  | Security headers on a response | `security-headers.spec.ts` |
+
+  Another test may **pass through** an owned behavior as a precondition (security-headers follows the same unauthenticated redirect to read its headers), but it must not be the point of that test. If a new test's title restates a row above, it's a duplicate.
+- **Unit vs end-to-end is not duplication; restating a rule at both layers is.** A unit spec owns the rule (every name variant, every edge case); the e2e spec proves the wiring with *one* representative case, and says so in a comment pointing at the unit spec (see "login tolerates case and extra whitespace" in `auth.spec.ts`). Don't port a unit spec's case list into an e2e loop.
+- **Parametrize instead of copying.** Tests that differ only in input (the oversized-field cases in `security.spec.ts`, the per-route loops) belong in a `for` loop or a table over one test body — a loop is one test to the guard and one place to fix.
+- **Merge tests that share an expensive setup.** Two tests that each log in through the UI only to read different properties of the same result should be one test (that's why the two session-cookie tests were merged). `best-practices.spec.ts` does the same with one page load.
+- **When you delete a duplicate, keep its strongest assertion.** Move any assertion the copy had that the owner lacked into the owner before deleting it, then add or update the row in the table above.
+
 ### The `mutating` Playwright project
 
 `playwright.config.ts` defines a **second project**, `mutating`, matching `*.mutating.spec.ts` (excluded from `chromium` via `testIgnore`) and declaring `dependencies: ['chromium']`. It therefore runs only after every other test has finished.
