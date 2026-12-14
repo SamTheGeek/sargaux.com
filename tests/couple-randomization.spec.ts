@@ -80,6 +80,15 @@ test.describe('Couple page — photo randomization', () => {
     }
   });
 
+  test('the eight gallery photos are scattered cards with real alt text', async () => {
+    // `page` is still on the last of the loads above.
+    const alts = await page
+      .locator('.gallery-scatter-card img')
+      .evaluateAll((els) => els.map((el) => (el as HTMLImageElement).alt.trim()));
+    expect(alts).toHaveLength(8);
+    for (const alt of alts) expect(alt.length).toBeGreaterThan(0);
+  });
+
   test('no photo is repeated within a single load', () => {
     for (const draw of draws) {
       expect(new Set(draw).size).toBe(draw.length);

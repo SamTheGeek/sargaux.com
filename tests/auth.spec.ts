@@ -74,7 +74,7 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('should login successfully with valid name and forward logged-in guests from the homepage', async ({ page }) => {
+  test('should login successfully with valid name', async ({ page }) => {
     await page.goto('/');
 
     await page.click('#login-trigger');
@@ -83,10 +83,6 @@ test.describe('Authentication', () => {
 
     await expect(page).toHaveURL(DUAL_INVITE_ROUTE);
     await expect(page.locator('.guest-name')).toContainText(TEST_GUEST_NAME);
-
-    // A logged-in guest hitting the homepage is forwarded straight back.
-    await page.goto('/');
-    await expect(page).toHaveURL(DUAL_INVITE_ROUTE);
   });
 
   test('should submit login when clicking inline arrow button', async ({ page }) => {

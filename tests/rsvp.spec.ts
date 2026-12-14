@@ -102,21 +102,11 @@ test.describe('RSVP Dynamic Forms', () => {
     await expect(firstToggle).toBeChecked();
   });
 
-  test('calendar CTA is removed from the NYC main page and shown on the details page', async ({ page }) => {
+  test('the calendar subscribe CTA is on the NYC details and France schedule pages', async ({ page }) => {
     await login(page);
-
-    await page.goto('/nyc');
-    await expect(page.locator('.nyc-calendar')).toHaveCount(0);
 
     await page.goto('/nyc/details');
     await expect(page.locator('.details-calendar-inline')).toBeVisible();
-  });
-
-  test('calendar CTA is removed from the France main page and shown on the schedule page', async ({ page }) => {
-    await login(page);
-
-    await page.goto('/france');
-    await expect(page.locator('.calendar-prominent-section')).toHaveCount(0);
 
     await page.goto('/france/schedule');
     await expect(page.locator('.calendar-subscribe')).toBeVisible();
@@ -240,13 +230,6 @@ test.describe('RSVP Dynamic Forms', () => {
 
   // ── Email confirmation field tests ──────────────────────────────────────────
 
-  test('NYC form has send-confirmation checkbox unchecked by default', async ({ page }) => {
-    await loginAndNavigateToRSVP(page, 'nyc');
-    const checkbox = page.locator('[data-testid="send-confirmation-checkbox"]');
-    await expect(checkbox).toBeVisible();
-    await expect(checkbox).not.toBeChecked();
-  });
-
   test('NYC form shows editable email fields for each guest in the party', async ({ page }) => {
     await loginAndNavigateToRSVP(page, 'nyc');
 
@@ -262,6 +245,7 @@ test.describe('RSVP Dynamic Forms', () => {
     await expect(checkbox).not.toBeChecked();
   });
 
+  // Submitting untouched also proves the checkbox defaults to unchecked.
   test('NYC payload includes sendConfirmation:false when checkbox unchecked', async ({ page }) => {
     await loginAndNavigateToRSVP(page, 'nyc');
 

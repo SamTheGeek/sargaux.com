@@ -188,12 +188,12 @@ The project includes automated tests that run on every PR:
 
 5. **Pages Tests** (`tests/pages.spec.ts`)
    - Back links ("← Return to event") present on all sub-pages
-   - NYC travel page hotel section content
+   - NYC travel page hotel booking links
    - RSVP preview mode form rendering
-   - Couple page scattered gallery (exactly 8 cards)
+   - Lookbook disc-as-O sizing and alignment, NYC mobile layout, registry links
 
 6. **Couple Randomization Tests** (`tests/couple-randomization.spec.ts`)
-   - Consecutive reloads of `/couple` render different photo selections
+   - Consecutive reloads of `/couple` render different photo selections; eight scattered gallery cards with alt text
    - No photo repeats within a load; the hero never reappears in the gallery
    - Static guard that `/couple` is absent from `routeRules` — the browser tests
      can't see CDN caching under the node adapter, so the config is asserted directly
@@ -236,6 +236,7 @@ Every behavior is asserted by **one** test. A second test that sends the same re
 
   Another test may **pass through** an owned behavior as a precondition (security-headers follows the same unauthenticated redirect to read its headers), but it must not be the point of that test. If a new test's title restates a row above, it's a duplicate.
 - **Unit vs end-to-end is not duplication; restating a rule at both layers is.** A unit spec owns the rule (every name variant, every edge case); the e2e spec proves the wiring with *one* representative case, and says so in a comment pointing at the unit spec (see "login tolerates case and extra whitespace" in `auth.spec.ts`). Don't port a unit spec's case list into an e2e loop.
+- **Test what a guest sees or what a caller gets, not how it's built.** No assertions on computed CSS values (`position: absolute`, `overflow-x: clip`), on copy that will be rewritten ("By Subway"), or on the absence of something that was removed in a past change. Assert the outcome instead: the disc is as tall as the capitals beside it; the page can't scroll sideways. A CSS check is acceptable only for behavior headless Chromium can't exercise (iOS touch gestures), and the test says so in a comment.
 - **Parametrize instead of copying.** Tests that differ only in input (the oversized-field cases in `security.spec.ts`, the per-route loops) belong in a `for` loop or a table over one test body — a loop is one test to the guard and one place to fix.
 - **Merge tests that share an expensive setup.** Two tests that each log in through the UI only to read different properties of the same result should be one test (that's why the two session-cookie tests were merged). `best-practices.spec.ts` does the same with one page load.
 - **When you delete a duplicate, keep its strongest assertion.** Move any assertion the copy had that the owner lacked into the owner before deleting it, then add or update the row in the table above.

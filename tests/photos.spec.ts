@@ -70,6 +70,7 @@ test.describe('NYC photo galleries', () => {
     await page.goto('/nyc');
     await page.click('[data-gallery-preview="celebration"] .nyc-photos-heading');
     await page.waitForURL(/\/nyc\/photos\/celebration$/);
+    await expect(page.locator('.details-back')).toHaveAttribute('href', '/nyc');
     await expect(page.locator('.photo-gallery-item')).toHaveCount(celebrationFixture.length);
     const first = page.locator('.photo-gallery-item').first();
     const guid = (await first.getAttribute('data-photo-guid'))!;
@@ -111,14 +112,6 @@ test.describe('NYC photo galleries', () => {
     const stacked = await boxes('celebration');
     expect(stacked[0].x).toBe(stacked[1].x);
     expect(stacked[1].top).toBeGreaterThan(stacked[0].top);
-  });
-
-  test('"See all" opens the full gallery page', async ({ page }) => {
-    await login(page);
-    await page.goto('/nyc');
-    await page.click('[data-gallery-preview="afterparty"] .nyc-photos-heading');
-    await page.waitForURL(/\/nyc\/photos\/afterparty$/);
-    await expect(page.locator('.details-back')).toHaveAttribute('href', '/nyc');
   });
 
   test('the full gallery lists every photo oldest first', async ({ page }) => {
