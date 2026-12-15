@@ -382,6 +382,11 @@ test.describe('Registry page', () => {
     const joyLink = page.locator('a[href*="withjoy.com"]').first();
     await expect(joyLink).toBeVisible();
     await expect(joyLink).toHaveAttribute('href', /withjoy\.com\/.+\/registry/);
+    // An empty registry still renders that link, so also require content:
+    // item/fund cards, or the fallback card when Joy is unset or unreachable.
+    const cards = await page.locator('.registry-card').count();
+    const fallback = await page.locator('.registry-fallback').count();
+    expect(cards > 0 || fallback === 1, `cards=${cards} fallback=${fallback}`).toBe(true);
   });
 
   test('NYC index shows a Registry strip link', async () => {

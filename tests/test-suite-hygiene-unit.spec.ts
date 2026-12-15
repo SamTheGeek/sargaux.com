@@ -46,6 +46,17 @@ function testCallKind(node: ts.Node): string | null {
   if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === 'test') {
     return callee.name.text;
   }
+  // test.describe.serial / .parallel / .only / .skip / .fixme are describe scopes too.
+  if (
+    ts.isPropertyAccessExpression(callee) &&
+    ts.isPropertyAccessExpression(callee.expression) &&
+    ts.isIdentifier(callee.expression.expression) &&
+    callee.expression.expression.text === 'test' &&
+    callee.expression.name.text === 'describe' &&
+    callee.name.text !== 'configure'
+  ) {
+    return 'describe';
+  }
   return null;
 }
 
@@ -150,6 +161,22 @@ test.describe('test suite hygiene', () => {
          test('has an h1', async () => { await expect(page.locator('h1')).toBeVisible(); });
        });
        test.describe('couple', () => {
+         test.beforeAll(async () => { await page.goto('/couple'); });
+         test('has an h1', async () => { await expect(page.locator('h1')).toBeVisible(); });
+       });`
+    );
+    expect(tests).toHaveLength(2);
+    expect(findDuplicates(tests)).toEqual([]);
+  });
+
+  test('describe modifiers (.serial, .parallel) still scope their setup', () => {
+    const tests = collectTests(
+      'e.spec.ts',
+      `test.describe.serial('travel', () => {
+         test.beforeAll(async () => { await page.goto('/nyc/travel'); });
+         test('has an h1', async () => { await expect(page.locator('h1')).toBeVisible(); });
+       });
+       test.describe.parallel('couple', () => {
          test.beforeAll(async () => { await page.goto('/couple'); });
          test('has an h1', async () => { await expect(page.locator('h1')).toBeVisible(); });
        });`
