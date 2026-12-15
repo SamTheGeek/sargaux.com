@@ -53,11 +53,6 @@ test.describe('Gallery pass', () => {
       expect(landed.searchParams.get('next'), path).toBe(path);
     }
   });
-
-  test('without the pass the photo API still refuses', async ({ request }) => {
-    const photo = await request.get(`/api/photos/afterparty/${fixture[0].guid}?size=thumb`, {
-      maxRedirects: 0,
-    });
-    expect(photo.status()).toBe(401);
-  });
+  // "No pass and no session → 401" is the photo API's own contract, owned by
+  // the `/api/photos` › "requires a session" test in photos.spec.ts.
 });

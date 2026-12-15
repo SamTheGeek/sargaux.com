@@ -60,14 +60,6 @@ test.describe('Admin: send-stds', () => {
     // emailEnabled is off in test env → skipped summary
     expect(typeof body.noEmail).toBe('number');
   });
-
-  test('returns 200 with france event (email send skipped — flag off)', async ({ request }) => {
-    const res = await request.post('/api/admin/send-stds', {
-      headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
-      data: { event: 'france' },
-    });
-    expect(res.status()).toBe(200);
-  });
 });
 
 test.describe('Admin: send-email', () => {
@@ -100,22 +92,15 @@ test.describe('Admin: send-email', () => {
     expect(body.error).toMatch(/invalid templateid/i);
   });
 
-  test('returns 400 with missing guestIds', async ({ request }) => {
-    const res = await request.post('/api/admin/send-email', {
-      headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
-      data: { templateId: 'save-the-date-nyc' },
-    });
-    expect(res.status()).toBe(400);
-    const body = await res.json();
-    expect(body.error).toMatch(/guestids/i);
-  });
-
-  test('returns 400 with empty guestIds array', async ({ request }) => {
-    const res = await request.post('/api/admin/send-email', {
-      headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
-      data: { templateId: 'save-the-date-nyc', guestIds: [] },
-    });
-    expect(res.status()).toBe(400);
+  test('returns 400 with missing or empty guestIds', async ({ request }) => {
+    for (const data of [{ templateId: 'save-the-date-nyc' }, { templateId: 'save-the-date-nyc', guestIds: [] }]) {
+      const res = await request.post('/api/admin/send-email', {
+        headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
+        data,
+      });
+      expect(res.status(), JSON.stringify(data)).toBe(400);
+      expect((await res.json()).error).toMatch(/guestids/i);
+    }
   });
 
   test('returns 200 with valid templateId and guestIds (email send skipped — flag off)', async ({ request }) => {

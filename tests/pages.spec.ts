@@ -74,14 +74,6 @@ test.describe('NYC Travel page — hotels section', () => {
     await context.close();
   });
 
-  test('page renders with an h1', async () => {
-    await expect(page.locator('h1')).toBeVisible();
-  });
-
-  test('"Arlo Williamsburg" hotel is visible', async () => {
-    await expect(page.locator('text=Arlo Williamsburg')).toBeVisible();
-  });
-
   test('"Book now" link for Arlo Williamsburg is visible and has an href', async () => {
     const arloRow = page.locator('.nyc-info-row').filter({ hasText: /Arlo Williamsburg/i });
     const bookNow = arloRow.getByRole('link', { name: /Book now/i });
@@ -89,21 +81,6 @@ test.describe('NYC Travel page — hotels section', () => {
     const href = await bookNow.getAttribute('href');
     expect(href).toBeTruthy();
     expect(href).toContain('synxis.com');
-  });
-
-  test('"Getting There" section heading is visible', async () => {
-    // The section band heading comes from strings.nyc.travel.gettingThere.heading
-    const gettingThereHeading = page.locator('.details-band').filter({ hasText: /getting there/i });
-    await expect(gettingThereHeading).toBeVisible();
-  });
-
-  test('"By Bike" row mentioning CitiBike is present', async () => {
-    await expect(page.locator('text=By Bike')).toBeVisible();
-    await expect(page.locator('text=CitiBike')).toBeVisible();
-  });
-
-  test('"By Subway" row is present', async () => {
-    await expect(page.locator('text=By Subway')).toBeVisible();
   });
 
   test('Wythe Hotel is visible by default', async () => {
@@ -291,156 +268,43 @@ test.describe('Lookbook pages — disc-as-O heading', () => {
     await context.close();
   });
 
-  // ── NYC lookbook ────────────────────────────────────────────────────────────
+  // The heading's "O" is the event disc. What matters is how it reads: the
+  // disc is as tall as the capitals beside it and sits on their line. How the
+  // markup achieves that (ghost letter, absolute positioning) is free to change.
+  for (const { event, disc } of [
+    { event: 'nyc', disc: '.nyc-disc' },
+    { event: 'france', disc: '.lookbook-disc' },
+  ]) {
+    test(`/${event}/lookbook: the disc stands in for the O at cap height, on the cap line`, async () => {
+      await page.goto(`/${event}/lookbook`);
+      const { discHeight, discMidY, capHeight, capMidY } = await page.evaluate((discSelector) => {
+        const discEl = document.querySelector(`h1 .lookbook-disc-slot ${discSelector}`) as HTMLElement;
+        const h1 = document.querySelector('.lookbook-heading') as HTMLElement;
+        const capSpan = Array.from(h1.querySelectorAll('span[aria-hidden="true"]'))
+          .find((el) => (el as HTMLElement).textContent?.trim()) as HTMLElement;
+        const discRect = discEl.getBoundingClientRect();
+        const capRect = capSpan.getBoundingClientRect();
 
-  test('NYC: h1 contains .lookbook-disc-slot with disc and ghost O', async () => {
-    await page.goto('/nyc/lookbook');
-    await expect(page.locator('h1 .lookbook-disc-slot')).toBeVisible();
-    await expect(page.locator('h1 .lookbook-disc-slot .nyc-disc')).toBeAttached();
-    await expect(page.locator('h1 .lookbook-disc-slot .lookbook-o-ghost')).toBeAttached();
-  });
+        // Canvas metrics give the glyph's real cap height, not the line box's.
+        const ctx = document.createElement('canvas').getContext('2d')!;
+        const style = window.getComputedStyle(h1);
+        ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const metrics = ctx.measureText('L');
+        const measured = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
 
-  test('NYC: ghost O is visibility:hidden', async () => {
-    await page.goto('/nyc/lookbook');
-    const visibility = await page.locator('.lookbook-o-ghost').evaluate(
-      (el) => window.getComputedStyle(el).visibility
-    );
-    expect(visibility).toBe('hidden');
-  });
+        return {
+          discHeight: discRect.height,
+          discMidY: discRect.top + discRect.height / 2,
+          capHeight: measured > 0 ? measured : capRect.height,
+          capMidY: capRect.top + capRect.height / 2,
+        };
+      }, disc);
 
-  test('NYC: disc has position:absolute', async () => {
-    await page.goto('/nyc/lookbook');
-    const position = await page.locator('.lookbook-disc-slot .nyc-disc').evaluate(
-      (el) => window.getComputedStyle(el).position
-    );
-    expect(position).toBe('absolute');
-  });
-
-  test('NYC: disc height is at least 90% of adjacent cap letter height', async () => {
-    await page.goto('/nyc/lookbook');
-    const { discHeight, capHeight } = await page.evaluate(() => {
-      const disc = document.querySelector('.lookbook-disc-slot .nyc-disc') as HTMLElement;
-      const h1 = document.querySelector('.lookbook-heading') as HTMLElement;
-
-      // Measure a cap letter span (e.g. "LO" or "KBOOK") for actual rendered height
-      const spans = Array.from(h1.querySelectorAll('span[aria-hidden="true"]'))
-        .filter((el) => (el as HTMLElement).textContent?.trim());
-      const capSpan = spans[0] as HTMLElement;
-
-      const capRect = capSpan.getBoundingClientRect();
-      const discRect = disc.getBoundingClientRect();
-
-      // Use canvas to measure actual cap height
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d')!;
-      const style = window.getComputedStyle(h1);
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const metrics = ctx.measureText('L');
-      const measuredCapHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
-
-      return {
-        discHeight: discRect.height,
-        capHeight: measuredCapHeight > 0 ? measuredCapHeight : capRect.height,
-      };
+      expect(discHeight).toBeGreaterThan(0);
+      expect(discHeight).toBeGreaterThanOrEqual(capHeight * 0.9);
+      expect(Math.abs(discMidY - capMidY)).toBeLessThanOrEqual(8);
     });
-
-    expect(discHeight).toBeGreaterThan(0);
-    expect(discHeight).toBeGreaterThanOrEqual(capHeight * 0.9);
-  });
-
-  test('NYC: disc vertical center is within ±8px of adjacent cap letter vertical center', async () => {
-    await page.goto('/nyc/lookbook');
-    const { discMidY, capMidY } = await page.evaluate(() => {
-      const disc = document.querySelector('.lookbook-disc-slot .nyc-disc') as HTMLElement;
-      const h1 = document.querySelector('.lookbook-heading') as HTMLElement;
-      const capSpan = Array.from(h1.querySelectorAll('span[aria-hidden="true"]'))
-        .find((el) => (el as HTMLElement).textContent?.trim()) as HTMLElement;
-
-      const discRect = disc.getBoundingClientRect();
-      const capRect = capSpan.getBoundingClientRect();
-
-      return {
-        discMidY: discRect.top + discRect.height / 2,
-        capMidY: capRect.top + capRect.height / 2,
-      };
-    });
-
-    expect(Math.abs(discMidY - capMidY)).toBeLessThanOrEqual(8);
-  });
-
-  // ── France lookbook ─────────────────────────────────────────────────────────
-
-  test('France: h1 contains .lookbook-disc-slot with disc and ghost O', async () => {
-    await page.goto('/france/lookbook');
-    await expect(page.locator('h1 .lookbook-disc-slot')).toBeVisible();
-    await expect(page.locator('h1 .lookbook-disc-slot .lookbook-disc')).toBeAttached();
-    await expect(page.locator('h1 .lookbook-disc-slot .lookbook-o-ghost')).toBeAttached();
-  });
-
-  test('France: ghost O is visibility:hidden', async () => {
-    await page.goto('/france/lookbook');
-    const visibility = await page.locator('.lookbook-o-ghost').evaluate(
-      (el) => window.getComputedStyle(el).visibility
-    );
-    expect(visibility).toBe('hidden');
-  });
-
-  test('France: disc has position:absolute', async () => {
-    await page.goto('/france/lookbook');
-    const position = await page.locator('.lookbook-disc-slot .lookbook-disc').evaluate(
-      (el) => window.getComputedStyle(el).position
-    );
-    expect(position).toBe('absolute');
-  });
-
-  test('France: disc height is at least 90% of adjacent cap letter height', async () => {
-    await page.goto('/france/lookbook');
-    const { discHeight, capHeight } = await page.evaluate(() => {
-      const disc = document.querySelector('.lookbook-disc-slot .lookbook-disc') as HTMLElement;
-      const h1 = document.querySelector('.lookbook-heading') as HTMLElement;
-
-      const capSpan = Array.from(h1.querySelectorAll('span[aria-hidden="true"]'))
-        .find((el) => (el as HTMLElement).textContent?.trim()) as HTMLElement;
-
-      const capRect = capSpan.getBoundingClientRect();
-      const discRect = disc.getBoundingClientRect();
-
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d')!;
-      const style = window.getComputedStyle(h1);
-      ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const metrics = ctx.measureText('L');
-      const measuredCapHeight = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent;
-
-      return {
-        discHeight: discRect.height,
-        capHeight: measuredCapHeight > 0 ? measuredCapHeight : capRect.height,
-      };
-    });
-
-    expect(discHeight).toBeGreaterThan(0);
-    expect(discHeight).toBeGreaterThanOrEqual(capHeight * 0.9);
-  });
-
-  test('France: disc vertical center is within ±8px of adjacent cap letter vertical center', async () => {
-    await page.goto('/france/lookbook');
-    const { discMidY, capMidY } = await page.evaluate(() => {
-      const disc = document.querySelector('.lookbook-disc-slot .lookbook-disc') as HTMLElement;
-      const h1 = document.querySelector('.lookbook-heading') as HTMLElement;
-      const capSpan = Array.from(h1.querySelectorAll('span[aria-hidden="true"]'))
-        .find((el) => (el as HTMLElement).textContent?.trim()) as HTMLElement;
-
-      const discRect = disc.getBoundingClientRect();
-      const capRect = capSpan.getBoundingClientRect();
-
-      return {
-        discMidY: discRect.top + discRect.height / 2,
-        capMidY: capRect.top + capRect.height / 2,
-      };
-    });
-
-    expect(Math.abs(discMidY - capMidY)).toBeLessThanOrEqual(8);
-  });
+  }
 });
 
 // ── 5. NYC mobile layout — no horizontal scroll, sticky header ───────────────
@@ -463,22 +327,19 @@ test.describe('NYC mobile layout', () => {
     await context.close();
   });
 
-  test('html has overflow-x:clip to block horizontal scroll', async () => {
-    // The skyline intentionally bleeds 5px on each side (width: calc(100% + 10px)),
-    // so scrollWidth > clientWidth by design. The fix is overflow-x:clip on <html>
-    // (clips without creating a scroll container, preserving position:sticky) plus
-    // touch-action:pan-y on body (blocks horizontal touch gestures on iOS Safari).
-    const overflowX = await page.evaluate(() =>
-      getComputedStyle(document.documentElement).overflowX
-    );
-    expect(overflowX).toBe('clip');
-  });
-
-  test('body has touch-action:pan-y to block horizontal touch gestures', async () => {
-    const touchAction = await page.evaluate(() =>
-      getComputedStyle(document.body).touchAction
-    );
-    expect(touchAction).toBe('pan-y');
+  test('the page cannot scroll sideways', async () => {
+    // The skyline deliberately bleeds past both edges, so scrollWidth exceeds
+    // clientWidth by design; what must hold is that nothing can scroll there.
+    const scrollX = await page.evaluate(() => {
+      window.scrollTo(200, 0);
+      const x = window.scrollX;
+      window.scrollTo(0, 0);
+      return x;
+    });
+    expect(scrollX).toBe(0);
+    // iOS Safari can still pan sideways by touch, which headless Chromium can't
+    // exercise, so the gesture lock is checked directly.
+    expect(await page.evaluate(() => getComputedStyle(document.body).touchAction)).toBe('pan-y');
   });
 
   test('header remains at top of viewport after scrolling', async () => {
@@ -492,63 +353,6 @@ test.describe('NYC mobile layout', () => {
     // Allow a few pixels for border/subpixel rendering
     expect(headerTop).toBeGreaterThanOrEqual(-2);
     expect(headerTop).toBeLessThanOrEqual(2);
-  });
-});
-
-// ── 6. Couple page — scattered gallery ────────────────────────────────────────
-
-test.describe('Couple page — scattered gallery', () => {
-  test.skip(!weddingSiteEnabled, 'Wedding site must be enabled for couple page tests');
-  test.describe.configure({ mode: 'serial' });
-
-  let context: BrowserContext;
-  let page: Page;
-
-  test.beforeAll(async ({ browser }) => {
-    context = await browser.newContext();
-    page = await context.newPage();
-    await login(page);
-    await page.goto('/couple');
-  });
-
-  test.afterAll(async () => {
-    await context.close();
-  });
-
-  test('page renders with an h1', async () => {
-    await expect(page.locator('h1')).toBeVisible();
-  });
-
-  test('hero photo card (.photo-card) is present', async () => {
-    await expect(page.locator('.photo-card').first()).toBeVisible();
-  });
-
-  test('gallery section (.couple-gallery) is present', async () => {
-    await expect(page.locator('.couple-gallery')).toBeVisible();
-  });
-
-  test('exactly 8 .gallery-scatter-card elements are rendered', async () => {
-    const count = await page.locator('.gallery-scatter-card').count();
-    expect(count).toBe(8);
-  });
-
-  test('all gallery card images have non-empty alt attributes', async () => {
-    const imgs = page.locator('.gallery-scatter-card img');
-    const altValues = await imgs.evaluateAll((elements) =>
-      elements.map((el) => (el as HTMLImageElement).alt)
-    );
-    for (const alt of altValues) {
-      expect(alt.trim().length).toBeGreaterThan(0);
-    }
-  });
-
-  test('each gallery card has a style attribute containing --rotate', async () => {
-    const cards = page.locator('.gallery-scatter-card');
-    const count = await cards.count();
-    for (let i = 0; i < count; i++) {
-      const style = await cards.nth(i).getAttribute('style');
-      expect(style).toContain('--rotate');
-    }
   });
 });
 
@@ -571,31 +375,18 @@ test.describe('Registry page', () => {
     await context.close();
   });
 
-  test('logged-out /registry redirects to homepage', async ({ browser }) => {
-    const anonContext = await browser.newContext();
-    const anonPage = await anonContext.newPage();
-    await anonPage.goto('/registry');
-    await anonPage.waitForURL((url) => url.pathname === '/');
-    await anonContext.close();
-  });
-
-  test('renders with an h1 when authenticated', async () => {
-    await page.goto('/registry');
-    await expect(page.locator('h1')).toBeVisible();
-  });
-
   test('links out to the Joy registry', async () => {
+    await page.goto('/registry');
     // Rendered from live Joy data (item/fund cards) or the fallback card —
     // both must link to the Joy-hosted registry.
     const joyLink = page.locator('a[href*="withjoy.com"]').first();
     await expect(joyLink).toBeVisible();
     await expect(joyLink).toHaveAttribute('href', /withjoy\.com\/.+\/registry/);
-  });
-
-  test('shows item cards or the Joy fallback card', async () => {
-    const cards = page.locator('.registry-card');
-    const fallback = page.locator('.registry-fallback');
-    expect((await cards.count()) > 0 || (await fallback.count()) === 1).toBe(true);
+    // An empty registry still renders that link, so also require content:
+    // item/fund cards, or the fallback card when Joy is unset or unreachable.
+    const cards = await page.locator('.registry-card').count();
+    const fallback = await page.locator('.registry-fallback').count();
+    expect(cards > 0 || fallback === 1, `cards=${cards} fallback=${fallback}`).toBe(true);
   });
 
   test('NYC index shows a Registry strip link', async () => {

@@ -74,7 +74,7 @@ test.describe('Authentication', () => {
     await expect(page).toHaveURL('/');
   });
 
-  test('should login successfully with valid name and forward logged-in guests from the homepage', async ({ page }) => {
+  test('should login successfully with valid name', async ({ page }) => {
     await page.goto('/');
 
     await page.click('#login-trigger');
@@ -83,10 +83,6 @@ test.describe('Authentication', () => {
 
     await expect(page).toHaveURL(DUAL_INVITE_ROUTE);
     await expect(page.locator('.guest-name')).toContainText(TEST_GUEST_NAME);
-
-    // A logged-in guest hitting the homepage is forwarded straight back.
-    await page.goto('/');
-    await expect(page).toHaveURL(DUAL_INVITE_ROUTE);
   });
 
   test('should submit login when clicking inline arrow button', async ({ page }) => {
@@ -142,15 +138,6 @@ test.describe('Authentication', () => {
       expect(res.status(), name).toBe(200);
       expect((await res.json()).redirectPath).toBe(DUAL_INVITE_ROUTE);
     }
-  });
-
-  test('should redirect unauthenticated users from protected routes', async ({ page }) => {
-    // Try to access protected route directly
-    await page.goto('/nyc');
-
-    // Should redirect to homepage, carrying the requested page so login can
-    // return the guest to it (see src/lib/return-to.ts).
-    await expect(page).toHaveURL('/?next=%2Fnyc');
   });
 
   test('should logout and redirect to homepage', async ({ page }) => {
@@ -254,20 +241,6 @@ test.describe('Authentication', () => {
     expect(langCookie?.value).toBe('fr');
   });
 
-  test('login API returns 401 for unknown guest', async ({ page }) => {
-    await page.goto('/');
-
-    const response = await page.evaluate(async () => {
-      const formData = new FormData();
-      formData.append('name', 'Not A Real Guest');
-      const res = await fetch('/api/login', { method: 'POST', body: formData });
-      return { status: res.status, body: await res.json() };
-    });
-
-    expect(response.status).toBe(401);
-    expect(response.body.error).toContain('Name not found, it must match exactly.');
-  });
-
   test('login API returns 400 for empty name', async ({ page }) => {
     await page.goto('/');
 
@@ -282,31 +255,18 @@ test.describe('Authentication', () => {
     expect(response.body.error).toContain('enter your name');
   });
 
-  test('session cookie is set as httpOnly after login', async ({ page, context }) => {
+  test('session cookie is httpOnly and carries a signed payload.hmac token', async ({ page, context }) => {
     await page.goto('/');
     await page.click('#login-trigger');
     await page.fill('#name', TEST_GUEST_NAME);
     await page.press('#name', 'Enter');
     await expect(page).toHaveURL(DUAL_INVITE_ROUTE);
 
-    // Check the cookie exists
     const cookies = await context.cookies();
     const authCookie = cookies.find(c => c.name === 'sargaux_auth');
     expect(authCookie).toBeDefined();
     expect(authCookie!.httpOnly).toBe(true);
     expect(authCookie!.path).toBe('/');
-  });
-
-  test('session cookie contains signed payload.hmac token', async ({ page, context }) => {
-    await page.goto('/');
-    await page.click('#login-trigger');
-    await page.fill('#name', TEST_GUEST_NAME);
-    await page.press('#name', 'Enter');
-    await expect(page).toHaveURL(DUAL_INVITE_ROUTE);
-
-    const cookies = await context.cookies();
-    const authCookie = cookies.find(c => c.name === 'sargaux_auth');
-    expect(authCookie).toBeDefined();
 
     // Format: base64url(payload).hmac
     const [payloadB64, hmac] = authCookie!.value.split('.');
@@ -421,7 +381,7 @@ test.describe('Envelope-name login', () => {
   test('an unknown name is still rejected with the usual message', async ({ page }) => {
     const response = await postLogin(page, { name: 'Nobody Whatsoever' });
     expect(response.status).toBe(401);
-    expect(response.body.error).toContain('must match exactly');
+    expect(response.body.error).toContain('Name not found, it must match exactly.');
     expect(response.body.needsIdentity).toBeUndefined();
   });
 

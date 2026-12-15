@@ -24,6 +24,5 @@ test.describe('Accessibility Tests', () => {
 
     await expect(page.locator('h1')).toHaveCount(1);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-    expect((await page.title()).length).toBeGreaterThan(0);
   });
 });

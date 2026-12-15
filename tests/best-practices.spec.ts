@@ -31,7 +31,6 @@ test.describe('Best Practices Tests', () => {
     // Structure
     expect(await page.evaluate(() => document.doctype !== null)).toBe(true);
     expect(await page.locator('main').count()).toBeGreaterThanOrEqual(1);
-    expect(await page.locator('html').getAttribute('lang')).toMatch(/^[a-z]{2}(-[A-Z]{2})?$/);
 
     // Meta tags
     const title = await page.title();
