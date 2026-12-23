@@ -402,7 +402,8 @@ The project version in `package.json` follows semantic versioning with wedding m
 - `src/config/features.ts` - Build-time feature flags
 - `src/middleware.ts` - Route protection and auth context
 - `src/layouts/` - Page layouts (WireframeLayout, etc.)
-- `public/` - Static assets (served at root)
+- `public/` - Static assets (served at root). Everything here is deployed and publicly reachable without login, so only add files the site itself serves
+- `design-assets/` - Non-web assets (QR codes, invitation artwork, reference images, unused photos). Never deployed; put new print or design files here, not in the repo root, `docs/`, or `public/`
 - `tests/` - Playwright test suites
 - `docs/plans/` - Implementation plans
 - `astro.config.mjs` - Astro configuration
