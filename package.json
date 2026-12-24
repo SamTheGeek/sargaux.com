@@ -29,7 +29,7 @@
     "@astrojs/node": "^11.2.0",
     "@netlify/blobs": "^11.1.12",
     "@notionhq/client": "^5.34.0",
-    "astro": "^7.5.0",
+    "astro": "^7.5.2",
     "resend": "^6.42.0"
   },
   "devDependencies": {
