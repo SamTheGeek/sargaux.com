@@ -1,5 +1,18 @@
 name: Dependabot Auto-merge
 
+# Turns on GitHub auto-merge for Dependabot PRs as soon as they open. The
+# merge itself is gated by the "Protect Base Branch" ruleset on main: it waits
+# for every required status check (Netlify deploy preview, TypeScript, unit,
+# e2e, performance, secret scan) and for the branch to be up to date. That is
+# why this job neither builds the site nor polls for checks.
+#
+# Only first-party steps: an earlier version used a third-party wait-on-check
+# action, and every run ended in startup_failure from 2026-12-07 on, so no
+# Dependabot PR got auto-merge. Keep it to `gh` on the runner.
+#
+# pull_request_target runs with a write token against the base branch, so this
+# workflow must never check out or execute code from the PR.
+
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
@@ -11,34 +24,10 @@ permissions:
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: '.nvmrc'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build project
-        run: npm run build
-
-      - name: Wait for checks
-        uses: lewagon/wait-on-check-action@v1.9.1
-        with:
-          allowed-conclusions: success, skipped, neutral
-          ref: ${{ github.event.pull_request.head.sha }}
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          wait-interval: 10
-          running-workflow-name: 'auto-merge'
-
       - name: Enable auto-merge
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
