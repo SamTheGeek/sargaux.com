@@ -327,7 +327,7 @@ async function generateCSV(eventName) {
   // ── Build CSV rows ──────────────────────────────────────────────────────────
   const pieces = MAIL_PIECES[eventName];
   const headers = [
-    'EnvelopeName', 'Address1', 'Address2', 'Address3', 'City', 'State', 'Postcode', 'Country', 'HandDeliver',
+    'EnvelopeName', 'Address1', 'Address2', 'Address3', 'City', 'State', 'Postcode', 'Country',
     ...pieces.flatMap(piece => [`UspsSerial${piece}`, `UspsImbBarcode${piece}`]),
   ];
   const warnings = [];
@@ -360,7 +360,6 @@ async function generateCSV(eventName) {
     if (!addrSource) addrSource = allMembers.find(p => getAddress(p.properties));
 
     const addr = addrSource ? getAddress(addrSource.properties) : null;
-    const handDeliver = eventMembers.some(p => getCheckbox(p.properties, 'Hand-Deliver'));
 
     if (!addr) {
       warnings.push(`  ⚠️  No address: ${envelopeName}`);
@@ -370,7 +369,6 @@ async function generateCSV(eventName) {
     householdRows.push({
       envelopeName,
       addr,
-      handDeliver,
       sortKey: [...memberIds].sort().join('|'),
       memberIds,
     });
@@ -379,7 +377,7 @@ async function generateCSV(eventName) {
   householdRows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
 
   const rows = [csvRow(headers)];
-  for (const { envelopeName, addr, handDeliver, memberIds } of householdRows) {
+  for (const { envelopeName, addr, memberIds } of householdRows) {
     const pieceCells = [];
     for (const piece of pieces) {
       let serialStr = '';
@@ -416,7 +414,6 @@ async function generateCSV(eventName) {
       addr?.state ?? '',
       addr?.postcode ?? '',
       addr?.country ?? '',
-      handDeliver ? 'Yes' : '',
       ...pieceCells,
     ]));
   }
