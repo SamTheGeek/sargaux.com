@@ -76,11 +76,23 @@ jobs:
       # the full browser for headed debugging.
       - name: Install Playwright browsers
         if: steps.filter.outputs.docs_only != 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps --only-shell chromium
+        run: npx playwright install --only-shell chromium
 
-      - name: Install Playwright system dependencies
-        if: steps.filter.outputs.docs_only != 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+      # ubuntu-latest already ships the libraries Chromium needs (the image
+      # preinstalls Google Chrome), so try a real launch first and only fall
+      # back to apt when it fails. `install-deps` was an apt-get update +
+      # install on every run: 10-45 s normally, and once 6 minutes on a slow
+      # mirror. If an image update ever drops a library, the fallback runs and
+      # the job still passes, just slower.
+      - name: Ensure Chromium system dependencies
+        if: steps.filter.outputs.docs_only != 'true'
+        run: |
+          if node -e "require('@playwright/test').chromium.launch({ timeout: 30000 }).then(b => b.close())"; then
+            echo "Chromium launches; no system packages needed"
+          else
+            echo "::warning::Chromium failed to launch; installing system dependencies"
+            npx playwright install-deps chromium
+          fi
 
       # No separate build step — the Playwright webServer command runs
       # `npm run build` itself, so a standalone build would run twice.
