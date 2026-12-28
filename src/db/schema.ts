@@ -192,6 +192,9 @@ export const events = pgTable(
 
 // ── RSVPs ───────────────────────────────────────────────────────────────────
 
+/** How a reply reached us. Anything but `website` was entered by Sam or Margaux. */
+export const RECEIVED_VIA = ['website', 'in person', 'phone', 'text', 'email', 'mail', 'other'] as const;
+
 /** The guest-facing extras: accommodation, nights, allergens, transport. */
 export type SubmissionDetails = Record<string, unknown>;
 
@@ -209,6 +212,8 @@ export const rsvpSubmissions = pgTable(
       .references(() => households.id),
     kind: text('kind', { enum: ['reply', 'reset', 'import'] }).notNull(),
     channel: channel('channel').notNull(),
+    /** Null for resets, and for imports where Notion didn't record it. */
+    receivedVia: text('received_via', { enum: RECEIVED_VIA }),
     /** The guest who was signed in. Null for admin, script and import. */
     submittedByGuestId: uuid('submitted_by_guest_id').references(() => guests.id),
     submittedByAdminId: uuid('submitted_by_admin_id'),

@@ -1,0 +1,1 @@
+ALTER TABLE "rsvp_submissions" ADD COLUMN "received_via" text;

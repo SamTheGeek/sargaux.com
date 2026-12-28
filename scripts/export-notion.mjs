@@ -206,7 +206,14 @@ async function readDatabase({ id, title }) {
   const base = `${safeName(name)} ${id.slice(-6)}`;
   save(`databases/${base}.json`, { schema, rows });
   const columns = Object.keys(schema.properties);
-  const cell = (value) => `"${String(value).replaceAll('"', '""')}"`;
+  const cell = (value) => {
+    const text = String(value);
+    // Guests write some of this. A leading = + - @ would run as a formula in a
+    // spreadsheet, so mark it as text. Plain numbers stay numbers; the JSON files
+    // always keep the exact original.
+    const formula = /^\s*[=+\-@\t\r]/.test(text) && !/^-?\d+(\.\d+)?$/.test(text);
+    return `"${(formula ? `'${text}` : text).replaceAll('"', '""')}"`;
+  };
   const lines = [
     ['Notion ID', ...columns],
     ...rows.map((row) => [row.id, ...columns.map((column) => (row.properties[column] ? plain(row.properties[column]) : ''))]),

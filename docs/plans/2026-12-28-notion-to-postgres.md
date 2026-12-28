@@ -1,7 +1,7 @@
 # Leave Notion: Postgres, `/admin`, passkeys and MCP
 
 **Date written:** 2026-12-28 (third version, after verification)
-**Status:** Planned and verified. Nothing built yet
+**Status:** Building. Foundation done; the site still runs on Notion
 **Version:** ships as **3.0.0**. `CLAUDE.md` reserves 3.0 for the France launch, so that becomes 4.0
 
 ## Goal
@@ -406,11 +406,11 @@ commits in the morning. Merging and going live also wait for Sam.
 
 - [x] Notion on monthly billing; integration connected; inventory done.
 - [x] Sam: Neon account created.
-- [ ] Sam: two Neon projects (`sargaux` and `sargaux-test`), Postgres 18, AWS `us-east-2`.
+- [x] Sam: two Neon projects (`sargaux.com` and `sargaux.com-test`), Postgres 18, AWS `us-east-2`.
 - [ ] Sam: `DATABASE_URL` in Netlify; both direct strings in `.env.local`. GitHub needs only a
       read-only backup login, added with the backup job.
-- [ ] Sam: install Postgres 18 on this Mac with Homebrew. Same major version as Neon.
-- [ ] Agree the schema and function signatures.
+- [x] Sam: install Postgres 18 on this Mac with Homebrew. Same major version as Neon.
+- [x] Agree the schema and function signatures: `src/db/schema.ts` and `src/lib/store/contract.ts`.
 - [x] Download everything from Notion with `./scripts/export-notion.mjs`, including files and **every
       calculated budget value**: 628 pages, 17 tables, 68 files.
 - [ ] Sam: copy that export somewhere safe outside the repo, and request Notion's own export too.

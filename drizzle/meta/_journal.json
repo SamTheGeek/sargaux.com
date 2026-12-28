@@ -15,6 +15,13 @@
       "when": 1798497850686,
       "tag": "0001_protect_history",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798498888289,
+      "tag": "0002_received_via",
+      "breakpoints": true
     }
   ]
 }

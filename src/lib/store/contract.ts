@@ -69,7 +69,33 @@ export interface ChangePreview {
   fingerprint: string;
 }
 
+/** One person's answer, as told to Sam or Margaux. */
+export interface RecordedAnswer {
+  guestId: string;
+  attending: boolean;
+  /** Left out = every Core event of that wedding. */
+  eventIds?: string[];
+  stayingFriday?: boolean;
+  stayingSaturday?: boolean;
+}
+
 export type GuestActionInput =
+  /**
+   * A reply given in person, by phone, by text and so on. Unlike the website
+   * form it may cover only part of a household: the others stay "not replied".
+   * It works when online RSVPs are closed, sends no email, and pre-fills the
+   * form, so a guest who later replies online simply replaces it.
+   */
+  | {
+      action: 'rsvp.record';
+      wedding: Wedding;
+      answers: RecordedAnswer[];
+      receivedVia: 'in person' | 'phone' | 'text' | 'email' | 'mail' | 'other';
+      /** YYYY-MM-DD, when it wasn't today. */
+      receivedOn?: string;
+      /** For Sam and Margaux only. Goes in the submission's `notes`. */
+      note?: string;
+    }
   | { action: 'rsvp.reset'; guestIds: string[]; wedding: Wedding }
   /** `guestIds` move out together into one new household. */
   | { action: 'household.split'; householdId: string; guestIds: string[]; label?: string }
