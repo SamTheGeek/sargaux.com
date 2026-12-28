@@ -1,0 +1,30 @@
+---
+import AdminSignIn from '../../components/admin/AdminSignIn.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminSession } from '../../lib/admin/session';
+
+const admin = await getAdminSession(Astro);
+// Placeholder until the admin screens are built.
+const upcoming = ['Guests', 'RSVPs', 'Events', 'Budget', 'Tasks', 'Gifts', 'Planning pages', 'History'];
+---
+
+<AdminLayout title={admin ? 'Admin' : 'Sign in'} narrow={!admin}>
+  {
+    admin ? (
+      <>
+        <h1>Hello, {admin.name}</h1>
+        <ul class="admin-list">
+          <li><a href="/admin/security">Security</a></li>
+          {upcoming.map((name) => (
+            <li>
+              {name}
+              <span class="admin-detail">Coming soon</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ) : (
+      <AdminSignIn />
+    )
+  }
+</AdminLayout>

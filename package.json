@@ -32,6 +32,8 @@
     "@astrojs/node": "^11.2.0",
     "@netlify/blobs": "^11.1.12",
     "@notionhq/client": "^5.34.0",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "astro": "^7.5.0",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",

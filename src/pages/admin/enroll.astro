@@ -1,0 +1,52 @@
+---
+/**
+ * Where a one-time link leads. The token is after the `#`, so the server never
+ * sees it here and this page is the same for everyone.
+ */
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout title="Add a passkey" narrow>
+  <h1>Add a passkey</h1>
+  <p id="enroll-intro">This link works once, for 15 minutes.</p>
+  <div id="enroll-form">
+    <label class="admin-field">
+      Name this passkey
+      <input type="text" id="enroll-label" maxlength="60" autocomplete="off" />
+    </label>
+    <div class="admin-actions">
+      <button type="button" class="btn btn-primary" id="enroll-add">Add passkey</button>
+    </div>
+  </div>
+  <div class="admin-actions" id="enroll-done" hidden>
+    <a class="btn btn-primary" href="/admin">Sign in</a>
+  </div>
+  <p class="admin-status" id="enroll-status" role="status"></p>
+</AdminLayout>
+
+<script>
+  import { addPasskey, onPress } from '../../scripts/admin-access';
+
+  const token = location.hash.slice(1);
+  // Out of the address bar and the browser's history.
+  history.replaceState(null, '', location.pathname);
+
+  const button = document.querySelector<HTMLButtonElement>('#enroll-add');
+  const label = document.querySelector<HTMLInputElement>('#enroll-label');
+  const intro = document.querySelector<HTMLElement>('#enroll-intro');
+  const form = document.querySelector<HTMLElement>('#enroll-form');
+  const done = document.querySelector<HTMLElement>('#enroll-done');
+  const status = document.querySelector<HTMLElement>('#enroll-status');
+  if (button && label && intro && form && done && status) {
+    if (!token) {
+      form.hidden = true;
+      intro.textContent = 'This page needs a one-time link. Ask for a new one.';
+    }
+    onPress(button, status, async () => {
+      await addPasskey(token, label.value);
+      form.hidden = true;
+      done.hidden = false;
+      intro.textContent = 'Passkey added.';
+    });
+  }
+</script>

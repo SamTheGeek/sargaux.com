@@ -9,6 +9,11 @@ import { GALLERY_PASS_COOKIE, hasGalleryPass, isGalleryPassPath } from './lib/ga
 import { normalize } from './lib/normalize';
 import { detectLocaleFromAcceptLanguage } from './lib/locale-routing';
 import type { Lang } from './content/strings';
+import { crossSiteForbiddenResponse, isForbiddenCrossSitePost } from './lib/csrf';
+import { isAdminAreaPath, setAdminAreaHeaders } from './lib/admin/headers';
+
+/** Set by `vite.define` in astro.config.mjs. False only in Playwright builds. */
+declare const __CHECK_ORIGIN__: boolean;
 
 // Routes that require authentication are defined in src/lib/route-patterns.ts.
 
@@ -51,6 +56,11 @@ const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
+
+  // First, before anything reads the request. Replaces Astro's `checkOrigin`.
+  if (__CHECK_ORIGIN__ && isForbiddenCrossSitePost(context.request, context.url, context.isPrerendered)) {
+    return crossSiteForbiddenResponse(context.request);
+  }
 
   // Per-guest CDN cache variants (see astro.config.mjs routeRules).
   // Cached content pages must vary on the auth cookie — this keeps the login
@@ -97,6 +107,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
         response.headers.set(name, value);
       }
     }
+    // Admin pages and endpoints check the admin session themselves. What they
+    // share is never being cached, indexed or framed.
+    if (isAdminAreaPath(pathname)) setAdminAreaHeaders(response.headers);
     return response;
   };
   const withCacheVary = async (): Promise<Response> => withVary(await next());

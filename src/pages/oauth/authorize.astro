@@ -1,0 +1,86 @@
+---
+/**
+ * Where Claude and ChatGPT send you to connect. Signed out, it is only the
+ * sign-in: the request isn't even looked at, so a stranger can't make us fetch
+ * anything. The approval itself is POST /api/admin/oauth/decision.
+ */
+import AdminSignIn from '../../components/admin/AdminSignIn.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminSession } from '../../lib/admin/session';
+import { siteFor } from '../../lib/admin/site';
+import { checkAuthorizeRequest } from '../../lib/oauth/authorize';
+import { APP_NAMES, SCOPES } from '../../lib/oauth/config';
+
+const site = siteFor(Astro.url);
+const admin = await getAdminSession(Astro);
+const checked = admin && site ? await checkAuthorizeRequest(site, Astro.url.searchParams) : null;
+// Not an early return: those break pages with bundled scripts.
+if (checked?.kind === 'redirect') {
+  Astro.response.status = 302;
+  Astro.response.headers.set('Location', checked.location);
+}
+
+const request = checked?.kind === 'ok' ? checked.request : null;
+const app = request && APP_NAMES[request.client.app];
+---
+
+<AdminLayout title={app ? `Connect ${app}` : 'Connect an app'} narrow>
+  {!admin && <AdminSignIn />}
+  {
+    checked?.kind === 'refuse' && (
+      <>
+        <h1>Can’t connect</h1>
+        <p>{checked.message}</p>
+      </>
+    )
+  }
+  {
+    admin && request && (
+      <>
+        <h1>Connect {app}?</h1>
+        <p>
+          You’re signed in as {admin.name}. {app} will be able to:
+        </p>
+        <ul class="admin-list">
+          {request.scopes.map((scope) => (
+            <li>{SCOPES[scope]}</li>
+          ))}
+        </ul>
+        <p>
+          It can’t delete anything or email guests by itself. What it reads is sent to the company that runs it. You can
+          disconnect it at any time under Security.
+        </p>
+        <p>
+          Your approval goes to <strong>{new URL(request.redirectUri).hostname}</strong>. Only continue if you just
+          started this from {app}.
+        </p>
+        <div class="admin-actions">
+          <button type="button" class="btn btn-primary" data-approve="true">
+            Connect
+          </button>
+          <button type="button" class="btn btn-outline" data-approve="false">
+            Cancel
+          </button>
+        </div>
+        <p class="admin-status" id="consent-status" role="status" />
+      </>
+    )
+  }
+</AdminLayout>
+
+<script>
+  import { onPress, postWithPasskey } from '../../scripts/admin-access';
+
+  const status = document.querySelector<HTMLElement>('#consent-status');
+  if (status) {
+    document.querySelectorAll<HTMLButtonElement>('[data-approve]').forEach((button) => {
+      onPress(button, status, async () => {
+        const { location: next } = await postWithPasskey<{ location: string }>('/api/admin/oauth/decision', {
+          query: location.search.slice(1),
+          approve: button.dataset.approve === 'true',
+        });
+        location.assign(next);
+      });
+    });
+  }
+</script>

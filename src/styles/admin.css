@@ -1,0 +1,93 @@
+/* Shared by /admin and the OAuth consent page. All colors come from tokens.css,
+   so dark mode follows from there; only the exceptions are at the end. */
+
+.admin {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-lg) var(--page-margin-mobile) var(--space-2xl);
+}
+
+.admin--narrow {
+  max-width: 480px;
+}
+
+.admin h1 {
+  font-size: var(--font-size-h2);
+  margin-bottom: var(--space-md);
+}
+
+.admin h2 {
+  font-size: var(--font-size-h3);
+  margin: var(--space-lg) 0 var(--space-xs);
+}
+
+.admin p + p,
+.admin p + .admin-list,
+.admin-list + p,
+.admin-actions,
+.admin-status:not(:empty) {
+  margin-top: var(--space-sm);
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.admin-list {
+  list-style: none;
+  border-top: 1px solid var(--color-text-muted);
+}
+
+.admin-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--color-text-muted);
+}
+
+.admin-detail {
+  display: block;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-small {
+  flex: none;
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--font-size-caption);
+}
+
+.admin-field {
+  display: block;
+  margin-top: var(--space-md);
+}
+
+.admin-field input,
+.admin-link {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-xs);
+  padding: 12px var(--space-sm);
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: 1px solid var(--color-text-muted);
+  border-radius: 0;
+}
+
+.admin-status {
+  color: var(--color-error);
+}
+
+/* Both of these tokens are cream in dark mode, which would hide the label. */
+.admin .btn-primary,
+.admin .btn-primary:hover,
+.admin .btn-outline:hover {
+  color: var(--color-bg);
+}

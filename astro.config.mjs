@@ -56,18 +56,24 @@ export default defineConfig({
     '/france/details': contentPageCache,
     '/france/travel': contentPageCache,
     '/france/lookbook': contentPageCache,
+    // NOTE: `/admin` and `/oauth` must never be listed: an entry here would
+    // override the `private, no-store` that src/middleware.ts puts on them.
     // RSVP pages and confirmation pages are intentionally NOT cached: they
     // pre-fill live Notion RSVP state. /nyc/rsvp and /france/rsvp also set
     // `Cache-Control: private, no-store` themselves.
   },
   security: {
-    checkOrigin: process.env.ASTRO_CHECK_ORIGIN !== 'false',
+    // Off because src/middleware.ts runs the same check itself, with two OAuth
+    // paths exempt (src/lib/csrf.ts). Turning this on again breaks MCP sign-in.
+    checkOrigin: false,
   },
   server: {
     port: 1213
   },
   vite: {
     define: {
+      // Playwright builds set ASTRO_CHECK_ORIGIN=false; every other build checks.
+      __CHECK_ORIGIN__: JSON.stringify(process.env.ASTRO_CHECK_ORIGIN !== 'false'),
       // One random seed per build: `src/lib/build-shuffle.ts` uses it so the
       // France lookbook photo order changes on every build/deploy but stays
       // identical across requests (and CDN variants) within one deploy.
