@@ -28,6 +28,9 @@ export function initRsvpForm(): void {
   const emailRequiredShort = form.dataset.emailRequiredShort ?? 'Required';
   const emailInvalid = form.dataset.emailInvalid ?? 'Invalid email';
   const sessionExpired = form.dataset.sessionExpired ?? 'Your session has expired — please log in again.';
+  const householdChanged = form.dataset.householdChanged;
+  const noAnswerLabel = form.dataset.noAnswerLabel ?? 'No answer yet';
+  const answerForEveryone = form.dataset.answerForEveryone ?? 'Please choose an answer for each person.';
   const isLocalDev = form.dataset.isLocalDev === 'true';
 
   const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -45,7 +48,9 @@ export function initRsvpForm(): void {
     const checkbox = row.querySelector<HTMLInputElement>('.guest-attending');
     const status = row.querySelector('.guest-status');
     if (status && checkbox) {
-      status.textContent = checkbox.checked ? attendingLabel : notAttendingLabel;
+      status.textContent = checkbox.indeterminate
+        ? noAnswerLabel
+        : checkbox.checked ? attendingLabel : notAttendingLabel;
     }
   };
 
@@ -55,8 +60,11 @@ export function initRsvpForm(): void {
 
   const guestRows = form.querySelectorAll<HTMLElement>('[data-guest-row]');
   guestRows.forEach((row) => {
-    updateGuestStatus(row);
     const checkbox = row.querySelector<HTMLInputElement>('.guest-attending');
+    // Others here have replied, this person hasn't: neither on nor off until
+    // someone chooses. The browser clears `indeterminate` on the first click.
+    if (checkbox?.dataset.unanswered !== undefined) checkbox.indeterminate = true;
+    updateGuestStatus(row);
     checkbox?.addEventListener('change', () => {
       // A toggle the guest sets by hand wins over the automatic restore.
       preDeclineToggles?.delete(checkbox);
@@ -91,6 +99,8 @@ export function initRsvpForm(): void {
         const checkbox = row.querySelector<HTMLInputElement>('.guest-attending');
         if (!checkbox) return;
         toggles.set(checkbox, checkbox.checked);
+        // Declining every event answers for everyone on the form.
+        checkbox.indeterminate = false;
         checkbox.checked = false;
         updateGuestStatus(row);
       });
@@ -229,6 +239,15 @@ export function initRsvpForm(): void {
       return;
     }
 
+    const unanswered = form.querySelector<HTMLInputElement>('.guest-attending:indeterminate');
+    if (unanswered) {
+      showError(answerForEveryone);
+      unanswered.closest('[data-guest-row]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      unanswered.focus({ preventScroll: true });
+      restoreSubmitButton();
+      return;
+    }
+
     const anyAttending = Array.from(form.querySelectorAll<HTMLInputElement>('.guest-attending')).some((checkbox) => checkbox.checked);
 
     const guestsAttending = Array.from(form.querySelectorAll<HTMLElement>('[data-guest-row]')).map((row) => {
@@ -334,6 +353,8 @@ export function initRsvpForm(): void {
         // The API's error strings are English-only, so surface a translated
         // message instead: the one server rejection a guest can plausibly hit
         // is an expired session (401); everything else the form pre-validates.
+        // 409: the household was split or merged while this page was open.
+        if (response.status === 409 && householdChanged) throw new Error(householdChanged);
         throw new Error(response.status === 401 ? sessionExpired : defaultErrorMessage);
       }
 

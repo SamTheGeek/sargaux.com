@@ -1,6 +1,7 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
-import { getGuestParty, getGuestEvents, getLatestRSVPForParty } from '../../lib/notion';
+import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../lib/store';
+import { memberUnanswered } from '../../lib/rsvp-display';
 import { features } from '../../config/features';
 import { strings } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
@@ -121,7 +122,7 @@ if (isPreview) {
 } else if (guestId) {
   try {
     const [partyResult, allEvents] = await Promise.all([
-      getGuestParty(guestId),
+      getRsvpParty(guestId, 'france'),
       getGuestEvents(guestId),
     ]);
     party = partyResult;
@@ -158,9 +159,13 @@ const stayingOnSite = existingDetails.accommodation === 'yes';
 const emailRequiredShort = t(strings.global.emailRequiredShort);
 const emailInvalid = t(strings.global.emailInvalid);
 const sessionExpired = t(strings.global.sessionExpired);
+const householdChanged = t(strings.global.rsvpHouseholdChanged);
 // A stored response records a yes/no per event; without one every dropdown
 // starts blank and the guest must choose for each event.
-const hasEventSelections = existingRSVP?.eventsAttending !== undefined;
+const someUnanswered = party.some((member) => memberUnanswered(existingRSVP, member));
+// One person's "no" must not pre-fill every event as declined for the others.
+const hasEventSelections =
+  existingRSVP?.eventsAttending !== undefined && !(someUnanswered && existingRSVP.status === 'Declined');
 
 const submittedAtISO = existingRSVP?.submittedAt ?? null;
 const submittedAtFallback = submittedAtISO
@@ -215,6 +220,9 @@ const submittedAtFallback = submittedAtISO
             data-email-required-short={emailRequiredShort}
             data-email-invalid={emailInvalid}
             data-session-expired={sessionExpired}
+            data-household-changed={householdChanged}
+            data-no-answer-label={t(strings.global.noAnswerYet)}
+            data-answer-for-everyone={t(strings.global.answerForEveryone)}
             data-is-local-dev={import.meta.env.DEV}
           >
           <section class="form-section">
@@ -230,6 +238,7 @@ const submittedAtFallback = submittedAtISO
               // Also Known As form, a named +1) no longer matches the stored
               // attendee list, and pre-filling them as "not attending" lets
               // an unrelated update silently persist a decline for them.
+              const unanswered = memberUnanswered(existingRSVP, partyGuest);
               const isAttending = existingRSVP
                 ? memberAttendedResponse(existingRSVP, partyGuest)
                 : !partyGuest.isPlusOne;
@@ -241,6 +250,7 @@ const submittedAtFallback = submittedAtISO
                       type="checkbox"
                       class="guest-attending"
                       checked={isAttending}
+                      data-unanswered={unanswered || undefined}
                     />
                     <span class="toggle-slider"></span>
                   </label>
@@ -251,7 +261,7 @@ const submittedAtFallback = submittedAtISO
                       value={partyGuest.name}
                       data-plus-one={partyGuest.isPlusOne ? 'true' : 'false'}
                     />
-                    <span class="guest-status">{isAttending ? t(strings.global.attending) : t(strings.global.notAttending)}</span>
+                    <span class="guest-status">{unanswered ? t(strings.global.noAnswerYet) : isAttending ? t(strings.global.attending) : t(strings.global.notAttending)}</span>
                   </div>
                 </div>
               );
@@ -582,6 +592,10 @@ main {
     border-radius: 50%;
     background: var(--color-bg);
     transition: transform 0.2s;
+  }
+
+  .guest-toggle input:indeterminate + .toggle-slider::before {
+    transform: translateX(11px);
   }
 
   .guest-toggle input:checked + .toggle-slider {

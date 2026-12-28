@@ -23,7 +23,10 @@ import {
   getGuestParty,
   getGuestById,
   getGuestByIdUncached,
-} from '../../lib/notion';
+  getRsvpParty,
+  HOUSEHOLD_CHANGED_MESSAGE,
+  StaleChangeError,
+} from '../../lib/store';
 import { isEnabled, features } from '../../config/features';
 import { sendToGuests, withRecipient } from '../../lib/email';
 import { rsvpConfirmation, type EventInfo } from '../../lib/email-templates';
@@ -189,7 +192,7 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
 
   let party;
   try {
-    party = await getGuestParty(guestId);
+    party = await getRsvpParty(guestId, body.event);
   } catch (error) {
     console.error('Failed to load guest party for RSVP:', error);
     return jsonError(500, 'Failed to load guest party details');
@@ -208,6 +211,18 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   // otherwise the name must match the party roster (legacy clients without ids).
   const partyIdSet = new Set(party.map((m) => m.id));
   const partyNames = new Set(party.map((m) => m.normalizedName));
+
+  // On Postgres a household can be split, merged or changed while a form is
+  // open. A form that names the signed-in guest but not exactly this party is
+  // such a form, so say what to do. submitRSVP checks again under a lock.
+  if (features.global.postgresBackend) {
+    const submittedIds = new Set(
+      body.guestsAttending.map((entry: { guestId?: unknown } | null) => entry?.guestId).filter((id) => id !== undefined)
+    );
+    if (submittedIds.has(guestId) && (submittedIds.size !== partyIdSet.size || [...partyIdSet].some((id) => !submittedIds.has(id)))) {
+      return jsonError(409, HOUSEHOLD_CHANGED_MESSAGE);
+    }
+  }
   for (const entry of body.guestsAttending) {
     if (!entry || typeof entry.name !== 'string') {
       return jsonError(400, 'guestsAttending entries must include a name');
@@ -364,6 +379,7 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
 
     submitted = await submitRSVP(guestId, body);
   } catch (error) {
+    if (error instanceof StaleChangeError) return jsonError(409, error.message);
     console.error('RSVP submission error:', error);
     return jsonError(500, 'Failed to submit RSVP');
   }

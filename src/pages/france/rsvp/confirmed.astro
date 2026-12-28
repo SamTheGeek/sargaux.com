@@ -1,8 +1,8 @@
 ---
 import WireframeLayout from '../../../layouts/WireframeLayout.astro';
-import { getGuestParty, getGuestEvents, getLatestRSVPForParty } from '../../../lib/notion';
+import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../../lib/store';
 import { generateTokenIfPossible } from '../../../lib/calendar';
-import { getAttendingNames, redactEmail } from '../../../lib/rsvp-display';
+import { getAttendingNames, redactEmail, confirmedAttending, memberUnanswered } from '../../../lib/rsvp-display';
 import { strings } from '../../../content/strings';
 import { createTranslator } from '../../../lib/i18n';
 import { localizeEvent } from '../../../lib/event-i18n';
@@ -95,7 +95,7 @@ if (isDevMock) {
   };
 } else if (guestId) {
   try {
-    party = await getGuestParty(guestId);
+    party = await getRsvpParty(guestId, 'france');
     const events = (await getGuestEvents(guestId)).filter((event) => event.wedding === 'france');
     coreEvents = events.filter((event) => event.type === 'Core');
     optionalEvents = events.filter((event) => event.type === 'Optional');
@@ -202,7 +202,8 @@ function accommodationLabel(value?: string): string {
           <section class="form-section">
           <h2>{t(strings.france.rsvp.form.whosComing.heading)}</h2>
           {party.map((partyGuest) => {
-            const isAttending = attendingNames.has(partyGuest.name);
+            const isAttending = confirmedAttending(existingRSVP, partyGuest);
+            const unanswered = memberUnanswered(existingRSVP, partyGuest);
             return (
               <div
                 class:list={[
@@ -215,7 +216,7 @@ function accommodationLabel(value?: string): string {
                 <div class="guest-info">
                   <span class="guest-name-static">{partyGuest.name}</span>
                   <span class="guest-status">
-                    {isAttending ? t(strings.global.attending) : t(strings.global.notAttending)}
+                    {unanswered ? t(strings.global.noAnswerYet) : isAttending ? t(strings.global.attending) : t(strings.global.notAttending)}
                   </span>
                 </div>
               </div>

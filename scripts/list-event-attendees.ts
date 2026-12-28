@@ -50,7 +50,8 @@
  *   --include-test-guests  don't drop the synthetic 🤖 party (default: dropped)
  *
  * Reads NOTION_API_KEY, NOTION_GUEST_LIST_DB, NOTION_EVENT_CATALOG_DB and
- * NOTION_RSVP_RESPONSES_DB from .env.local.
+ * NOTION_RSVP_RESPONSES_DB from .env.local. With
+ * FEATURE_GLOBAL_POSTGRES_BACKEND=true it reads DATABASE_URL instead.
  *
  * PRIVACY: guest names and addresses are PII and this repo is public. The JSON
  * report lands in scripts/output/, which is gitignored and must stay that way.
@@ -59,7 +60,11 @@
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { fetchAllGuests, fetchAllLatestRSVPs, queryDatabase } from '../src/lib/notion';
+import { asc, isNull } from 'drizzle-orm';
+import { closeDb, getDb } from '../src/db/client';
+import { events as eventsTable } from '../src/db/schema';
+import { queryDatabase } from '../src/lib/notion';
+import { fetchAllGuests, fetchAllLatestRSVPs, postgresBackend } from '../src/lib/store';
 import { memberAttendedResponse } from '../src/lib/rsvp-attendance';
 import { excludeTestGuests } from '../src/lib/test-guests';
 import type { GuestRecord, RSVPResponse } from '../src/types';
@@ -193,6 +198,23 @@ function requireEnv(name: string): string {
  * script exists to report on are exactly the ones it would hide.
  */
 async function fetchCatalog(): Promise<CatalogRow[]> {
+  if (postgresBackend()) {
+    requireEnv('DATABASE_URL');
+    const rows = await getDb()
+      .select()
+      .from(eventsTable)
+      .where(isNull(eventsTable.removedAt))
+      .orderBy(asc(eventsTable.date), asc(eventsTable.name));
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      wedding: row.wedding,
+      type: row.type,
+      date: row.date ?? undefined,
+      live: row.showOnWebsite,
+    }));
+  }
+
   requireEnv('NOTION_API_KEY');
   const databaseId = requireEnv('NOTION_EVENT_CATALOG_DB');
 
@@ -444,7 +466,9 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);

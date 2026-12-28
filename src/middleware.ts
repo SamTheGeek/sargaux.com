@@ -4,7 +4,7 @@ import { getPrimaryEventRoute } from './lib/event-routing';
 import { loginUrlFor } from './lib/return-to';
 import { eventForPath, isProtectedPath } from './lib/route-patterns';
 import { isSiteEnabled, features } from './config/features';
-import { getGuestById } from './lib/notion';
+import { getGuestById } from './lib/store';
 import { GALLERY_PASS_COOKIE, hasGalleryPass, isGalleryPassPath } from './lib/gallery-pass';
 import { normalize } from './lib/normalize';
 import { detectLocaleFromAcceptLanguage } from './lib/locale-routing';
@@ -204,7 +204,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // with a stolen calendar notionId + arbitrary guest name must fail closed.
   let eventInvitations = auth.eventInvitations;
   let country = auth.country;
-  if (auth.notionId && features.global.notionBackend) {
+  if (auth.notionId && (features.global.notionBackend || features.global.postgresBackend)) {
     try {
       const record = await getGuestById(auth.notionId);
       if (record) {
@@ -235,6 +235,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
         }
         eventInvitations = record.eventInvitations;
         country = record.country ?? null;
+      } else if (features.global.postgresBackend) {
+        // Postgres never returns a removed guest, and answers this only from a
+        // complete guest list, so nothing here is a passing failure. Without
+        // this the cookie's own copy of the invitations would keep working.
+        console.warn(`Guest ${auth.notionId} no longer exists — clearing session`);
+        context.cookies.delete(AUTH_COOKIE_NAME, { path: '/' });
+        return withVary(context.redirect('/'));
       }
     } catch (error) {
       console.error('Live invitation lookup failed, falling back to session cookie:', error);

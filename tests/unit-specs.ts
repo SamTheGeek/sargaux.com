@@ -34,5 +34,6 @@ export const UNIT_SPECS = [
   'route-patterns-unit',
   'rsvp-attendance-unit',
   'rsvp-split-unit',
+  'snapshot-cache-unit',
   'test-suite-hygiene-unit',
 ].map((name) => `${name}.spec.ts`);

@@ -9,11 +9,11 @@
  */
 
 import type { APIRoute } from 'astro';
-import { fetchAllGuests, markInviteSent, clearGuestCache } from '../../../lib/notion';
+import { fetchAllGuests, markInviteSent, clearGuestCache } from '../../../lib/store';
 import { excludeTestGuests } from '../../../lib/test-guests';
 import { sendToGuests, withRecipient } from '../../../lib/email';
 import { saveTheDateNYC, saveTheDateFrance } from '../../../lib/email-templates';
-import { isEnabled } from '../../../config/features';
+import { features, isEnabled } from '../../../config/features';
 import { requireAdminAuth } from '../../../lib/admin-auth';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../../lib/rate-limit';
 
@@ -66,6 +66,8 @@ export const POST: APIRoute = async ({ request }) => {
     event === 'nyc' ? g.nycInviteStatus : g.franceSaveTheDateStatus;
   const pending = withEmail.filter((g) => {
     const status = inviteStatus(g);
+    // Postgres records an emailed invite as `Mailed`; Notion as `Sent`.
+    if (features.global.postgresBackend && status === 'Mailed') return false;
     return status !== 'Sent' && status !== 'Received';
   });
   const alreadySent = withEmail.length - pending.length;

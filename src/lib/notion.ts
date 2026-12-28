@@ -9,7 +9,8 @@ import { Client } from '@notionhq/client';
 import { getStore } from '@netlify/blobs';
 import type { GuestRecord, EventRecord, RSVPSubmission, RSVPResponse, RSVPDetails } from '../types';
 import { normalize } from './normalize';
-import { parseTime } from './calendar';
+import { blobStoreName } from './blob-store-name';
+import { compareEvents } from './event-order';
 import { isTestGuest, isTestGuestFromNotionProps } from './test-guests';
 import { envelopeTokens, findMatchingHousehold } from './envelope-name';
 import { matchGuestsFromRecords } from './auth';
@@ -323,7 +324,7 @@ interface GuestCacheBlob {
 
 async function readGuestCacheBlob(): Promise<GuestCacheBlob | null> {
   try {
-    const raw = await getStore(GUEST_CACHE_STORE).get(GUEST_CACHE_KEY, { type: 'json' });
+    const raw = await getStore(blobStoreName(GUEST_CACHE_STORE)).get(GUEST_CACHE_KEY, { type: 'json' });
     const blob = raw as GuestCacheBlob | null;
     if (!blob || !Array.isArray(blob.guests)) return null;
     if (Date.now() - blob.fetchedAt > GUEST_CACHE_TTL_MS) return null;
@@ -336,7 +337,7 @@ async function readGuestCacheBlob(): Promise<GuestCacheBlob | null> {
 async function writeGuestCacheBlob(guests: GuestRecord[]): Promise<void> {
   try {
     const blob: GuestCacheBlob = { fetchedAt: Date.now(), guests };
-    await getStore(GUEST_CACHE_STORE).setJSON(GUEST_CACHE_KEY, blob);
+    await getStore(blobStoreName(GUEST_CACHE_STORE)).setJSON(GUEST_CACHE_KEY, blob);
   } catch {
     // Best-effort — never fail the request over cache persistence
   }
@@ -344,7 +345,7 @@ async function writeGuestCacheBlob(guests: GuestRecord[]): Promise<void> {
 
 async function deleteGuestCacheBlob(): Promise<void> {
   try {
-    await getStore(GUEST_CACHE_STORE).delete(GUEST_CACHE_KEY);
+    await getStore(blobStoreName(GUEST_CACHE_STORE)).delete(GUEST_CACHE_KEY);
   } catch {
     // Best-effort
   }
@@ -844,19 +845,7 @@ export async function getEventCatalog(wedding: 'nyc' | 'france'): Promise<EventR
     cursor = response.has_more ? response.next_cursor : undefined;
   } while (cursor);
 
-  // Chronological order: Event Date first, then parsed Start Time.
-  // Events without a date sort last; same-date events without a parseable
-  // start time sort after timed ones.
-  events.sort((a, b) => {
-    const dateA = a.date ?? '9999-12-31';
-    const dateB = b.date ?? '9999-12-31';
-    if (dateA !== dateB) return dateA < dateB ? -1 : 1;
-    const timeA = a.startTime ? parseTime(a.startTime) : undefined;
-    const timeB = b.startTime ? parseTime(b.startTime) : undefined;
-    const minutesA = timeA ? timeA.hour * 60 + timeA.minute : Number.MAX_SAFE_INTEGER;
-    const minutesB = timeB ? timeB.hour * 60 + timeB.minute : Number.MAX_SAFE_INTEGER;
-    return minutesA - minutesB;
-  });
+  events.sort(compareEvents);
 
   eventCatalogCache.set(wedding, { at: Date.now(), events });
   return events;

@@ -1,4 +1,25 @@
 import type { EventRecord, RSVPResponse } from '../types';
+import { memberAttendedResponse } from './rsvp-attendance';
+import { postgresBackend } from './store/flags';
+
+/**
+ * True when others in the household have replied but this person hasn't: an
+ * answer taken by phone can cover one person, and a merge can join someone who
+ * never replied. They must not be shown as "not attending". On Notion a response
+ * always covers the whole household, so this is always false there.
+ */
+export function memberUnanswered(rsvp: RSVPResponse | null, member: { id: string }): boolean {
+  return postgresBackend() && !!rsvp?.attendanceById && !(member.id in rsvp.attendanceById);
+}
+
+/** For the confirmation page. Postgres knows by ID; Notion's page matched names. */
+export function confirmedAttending(
+  rsvp: RSVPResponse | null,
+  member: { id: string; name: string; normalizedName: string }
+): boolean {
+  if (!rsvp) return false;
+  return postgresBackend() ? memberAttendedResponse(rsvp, member) : getAttendingNames(rsvp).has(member.name);
+}
 
 export function getAttendingNames(rsvp: RSVPResponse | null): Set<string> {
   return new Set(

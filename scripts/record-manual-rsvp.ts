@@ -42,6 +42,7 @@
  *
  * Reads NOTION_API_KEY, NOTION_GUEST_LIST_DB, NOTION_EVENT_CATALOG_DB,
  * NOTION_RSVP_RESPONSES_DB and (for --sync) RESEND_ADMIN_SECRET from .env.local.
+ * With FEATURE_GLOBAL_POSTGRES_BACKEND=true it uses DATABASE_URL instead of Notion.
  *
  * Idempotent: re-running an entry updates that party's existing response row
  * rather than forking a second one, exactly as a guest re-submitting the form does.
@@ -54,16 +55,19 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { promises as dnsPromises } from 'node:dns';
 import { Client } from '@notionhq/client';
+import { closeDb } from '../src/db/client';
 import {
   submitRSVP,
   getGuestParty,
+  getRsvpParty,
+  postgresBackend,
   getGuestById,
   getGuestEvents,
   findGuestsByName,
   findHouseholdByEnvelopeName,
   updateGuestEmail,
   getLatestRSVPForParty,
-} from '../src/lib/notion';
+} from '../src/lib/store';
 import { generateAndStoreICSForGuest } from '../src/lib/ics-generator';
 import { normalize } from '../src/lib/normalize';
 import { isTestGuest } from '../src/lib/test-guests';
@@ -308,7 +312,7 @@ async function planEntry(
     throw new EntryError(`${primary.name} is a synthetic test guest — pass --allow-test-guests to include them.`);
   }
 
-  const party = await getGuestParty(primary.id);
+  const party = await getRsvpParty(primary.id, entry.event);
   const partyById = new Map(party.map((member) => [member.id, member]));
 
   if (!primary.eventInvitations.includes(entry.event)) {
@@ -488,6 +492,7 @@ function richText(props: any, key: string): string {
  * duplicating submitRSVP's resolution and would fail on correct data.
  */
 async function verify(plan: EntryPlan, responseId: string): Promise<boolean> {
+  if (postgresBackend()) return verifyPostgres(plan, responseId);
   const notion = notionClient();
   const { submission } = plan;
   let clean = true;
@@ -594,6 +599,29 @@ async function verify(plan: EntryPlan, responseId: string): Promise<boolean> {
   return clean;
 }
 
+/**
+ * The Postgres version is short because the save is one transaction: all of it
+ * landed or none did. Saving cleared the cache, so this reads the database.
+ */
+async function verifyPostgres(plan: EntryPlan, responseId: string): Promise<boolean> {
+  const { submission } = plan;
+  const stored = await getLatestRSVPForParty(plan.party.map((member) => member.id), submission.event);
+  const problems: string[] = [];
+  if (stored?.id !== responseId) problems.push('the RSVP page would show a different reply');
+  if (stored?.status !== plan.status) problems.push(`status is ${stored?.status ?? '(none)'}, expected ${plan.status}`);
+  for (const guest of submission.guestsAttending) {
+    if (stored?.attendanceById?.[guest.guestId!] !== guest.attending) problems.push(`${guest.name}: wrong answer stored`);
+  }
+  const storedEvents = new Set(stored?.eventsAttending ?? []);
+  const expected = plan.status === 'Declined' ? [] : submission.eventsAttending;
+  if (storedEvents.size !== expected.length || !expected.every((id) => storedEvents.has(id))) {
+    problems.push(`${storedEvents.size} events stored, expected ${expected.length}`);
+  }
+  for (const problem of problems) bad(problem);
+  if (problems.length === 0) ok('reply stored, and the RSVP page shows it');
+  return problems.length === 0;
+}
+
 // ── scaffold ───────────────────────────────────────────────────────────────
 
 /**
@@ -626,7 +654,7 @@ async function scaffold(): Promise<void> {
   for (const name of names) {
     try {
       const primary = await resolvePrimary(name);
-      const party = await getGuestParty(primary.id);
+      const party = await getRsvpParty(primary.id, event);
       if (!primary.eventInvitations.includes(event)) {
         throw new EntryError(`invited to ${primary.eventInvitations.join(', ') || 'nothing'}, not ${event}`);
       }
@@ -780,11 +808,11 @@ async function apply(): Promise<void> {
     console.log(`\n▸ ${plan.primary.name} — ${plan.submission.event.toUpperCase()}`);
     try {
       for (const emailWrite of plan.emailWrites) {
-        await updateGuestEmail(emailWrite.guestId, emailWrite.email);
+        await updateGuestEmail(emailWrite.guestId, emailWrite.email, { channel: 'script' });
         ok(`email recorded for ${emailWrite.name}`);
       }
 
-      const written = await submitRSVP(plan.primary.id, plan.submission);
+      const written = await submitRSVP(plan.primary.id, plan.submission, { channel: 'script' });
       ok(`submitRSVP wrote response ${shortId(written.id)}`);
 
       // Regenerate calendars from the response just written, as POST /api/rsvp
@@ -830,18 +858,25 @@ async function main(): Promise<void> {
   loadEnvLocal();
 
   const command = process.argv[2];
+  if (postgresBackend()) {
+    requireEnv('DATABASE_URL');
+    // Say which database, since local and live are one setting apart.
+    console.log(`Database: ${new URL(process.env.DATABASE_URL!).hostname}`);
+  }
   if (command === 'scaffold') {
-    requireEnv('NOTION_API_KEY', 'NOTION_GUEST_LIST_DB', 'NOTION_EVENT_CATALOG_DB');
+    if (!postgresBackend()) requireEnv('NOTION_API_KEY', 'NOTION_GUEST_LIST_DB', 'NOTION_EVENT_CATALOG_DB');
     await scaffold();
     return;
   }
   if (command === 'apply') {
-    requireEnv(
-      'NOTION_API_KEY',
-      'NOTION_GUEST_LIST_DB',
-      'NOTION_EVENT_CATALOG_DB',
-      'NOTION_RSVP_RESPONSES_DB'
-    );
+    if (!postgresBackend()) {
+      requireEnv(
+        'NOTION_API_KEY',
+        'NOTION_GUEST_LIST_DB',
+        'NOTION_EVENT_CATALOG_DB',
+        'NOTION_RSVP_RESPONSES_DB'
+      );
+    }
     await apply();
     return;
   }
@@ -854,7 +889,9 @@ async function main(): Promise<void> {
   process.exit(1);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);

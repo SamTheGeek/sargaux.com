@@ -1,4 +1,5 @@
 import { getStore } from '@netlify/blobs';
+import { blobStoreName } from './blob-store-name';
 
 const STORE_NAME = 'ics';
 
@@ -13,7 +14,7 @@ function store() {
       set: async (key: string, value: string) => { _testStore.set(key, value); },
     };
   }
-  return getStore(STORE_NAME);
+  return getStore(blobStoreName(STORE_NAME));
 }
 
 /**
