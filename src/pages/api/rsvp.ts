@@ -34,6 +34,7 @@ import { generateToken } from '../../lib/calendar';
 import { generateAndStoreICSForGuest } from '../../lib/ics-generator';
 import { normalize } from '../../lib/normalize';
 import { verifyAdminBearer } from '../../lib/admin-auth';
+import { rsvpMaintenanceResponse } from '../../lib/rsvp-maintenance';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../lib/rate-limit';
 import type { RSVPSubmission } from '../../types';
 
@@ -103,6 +104,8 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   const ip = clientIp(request);
   const limit = checkRateLimit(`rsvp:${ip}`, 30, 60_000);
   if (!limit.ok) return rateLimitResponse(limit.retryAfterSec);
+
+  if (features.global.rsvpMaintenance) return rsvpMaintenanceResponse();
 
   const authCookie = cookies.get('sargaux_auth');
   if (!authCookie) {
@@ -583,6 +586,7 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
   if (!deleteAllowed) {
     return jsonError(403, 'RSVP delete is disabled');
   }
+  if (features.global.rsvpMaintenance) return rsvpMaintenanceResponse();
 
   const authCookie = cookies.get('sargaux_auth');
   if (!authCookie) {

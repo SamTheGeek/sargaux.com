@@ -69,6 +69,9 @@ export const strings = {
   global: {
     siteName:     s('Chez Sargaux', 'Chez Sargaux'),
     rsvpBtn:      s('RSVP', 'RSVP'),
+    // Shown while `global.rsvpMaintenance` is on. English on both sites until Sam
+    // or Margaux supplies the French; then change `en(` to `s(`.
+    rsvpMaintenance: en("RSVPs are paused for a short while as we do some upkeep. Anything you've already sent us is safe. Please try again in an hour or two."),
     registry:     s('Registry', 'Liste de mariage'),
     logout:       s('Logout', 'Se déconnecter'),
     explore:      s('Explore', 'Explorer'),

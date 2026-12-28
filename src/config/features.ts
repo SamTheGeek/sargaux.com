@@ -30,6 +30,11 @@ type FeatureFlags = {
     rsvpRequireAllEmails: boolean;
     /** When true, authenticated guests may DELETE /api/rsvp (local/test only). */
     rsvpDeleteEnabled: boolean;
+    /**
+     * Closes RSVPs for both weddings with a notice, so nothing changes while
+     * guest data is copied between backends (docs/rollback-to-notion.md).
+     */
+    rsvpMaintenance: boolean;
     /** Accept envelope names and first-name combinations at login. */
     envelopeLogin: boolean;
     /**
@@ -107,6 +112,9 @@ const features: FeatureFlags = {
     emailEnabled: flag(import.meta.env.FEATURE_GLOBAL_EMAIL_ENABLED, false),
     rsvpRequireAllEmails: flag(import.meta.env.FEATURE_GLOBAL_RSVP_REQUIRE_ALL_EMAILS, false),
     rsvpDeleteEnabled: flag(import.meta.env.FEATURE_GLOBAL_RSVP_DELETE_ENABLED, false),
+    // Not in netlify.toml's [build.environment] on purpose: it is turned on for an
+    // hour from Netlify's settings, and a value in the file could override that.
+    rsvpMaintenance: flag(import.meta.env.FEATURE_GLOBAL_RSVP_MAINTENANCE, false),
     envelopeLogin: flag(import.meta.env.FEATURE_GLOBAL_ENVELOPE_LOGIN, false),
     // Deliberately NOT listed in netlify.toml's deploy-preview environment:
     // previews are shareable URLs, so the bots must be refused there too.

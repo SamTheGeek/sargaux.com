@@ -10,6 +10,8 @@
  * build time, and the `export` keeps it a module rather than a global script.
  */
 
+import { RSVP_MAINTENANCE_CODE } from '../lib/rsvp-maintenance';
+
 export function initRsvpForm(): void {
   const form = document.getElementById('rsvp-form');
   if (!form || form.dataset.rsvpInitialized) return;
@@ -31,6 +33,7 @@ export function initRsvpForm(): void {
   const householdChanged = form.dataset.householdChanged;
   const noAnswerLabel = form.dataset.noAnswerLabel ?? 'No answer yet';
   const answerForEveryone = form.dataset.answerForEveryone ?? 'Please choose an answer for each person.';
+  const maintenanceMessage = form.dataset.maintenance;
   const isLocalDev = form.dataset.isLocalDev === 'true';
 
   const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
@@ -350,6 +353,8 @@ export function initRsvpForm(): void {
           markEmailError(data.fieldGuestId, emailInvalid);
           scrollToFirstError();
         }
+        // RSVPs were paused after this page was opened.
+        if (data?.code === RSVP_MAINTENANCE_CODE && maintenanceMessage) throw new Error(maintenanceMessage);
         // The API's error strings are English-only, so surface a translated
         // message instead: the one server rejection a guest can plausibly hit
         // is an expired session (401); everything else the form pre-validates.

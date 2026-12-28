@@ -37,8 +37,11 @@ let existingRSVP: RSVPResponse | null = null;
 let loadError: string | null = null;
 
 const isPreview = features.nyc.rsvpPreview && !guestId;
+const rsvpsPaused = features.global.rsvpMaintenance;
 
-if (isPreview) {
+if (rsvpsPaused) {
+  // Only the notice is shown, so there is nothing to load.
+} else if (isPreview) {
   party = [
     {
       id: 'preview-sam',
@@ -191,7 +194,16 @@ const submittedAtFallback = submittedAtISO
       </div>
     </div>
 
-    {!guestId && !isPreview ? (
+    {rsvpsPaused ? (
+      <div class="page-content">
+        <div class="rsvp-error-wrap">
+          <div class="error-card" data-testid="rsvp-maintenance">
+            <h2>{t(strings.nyc.rsvp.unavailable.heading)}</h2>
+            <p>{t(strings.global.rsvpMaintenance)}</p>
+          </div>
+        </div>
+      </div>
+    ) : !guestId && !isPreview ? (
       <div class="page-content">
         <div class="rsvp-error-wrap">
           <div class="error-card" data-testid="notion-required">
@@ -228,6 +240,7 @@ const submittedAtFallback = submittedAtISO
           data-household-changed={householdChanged}
           data-no-answer-label={t(strings.global.noAnswerYet)}
           data-answer-for-everyone={t(strings.global.answerForEveryone)}
+          data-maintenance={t(strings.global.rsvpMaintenance)}
           data-is-local-dev={import.meta.env.DEV}
         >
 
