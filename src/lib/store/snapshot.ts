@@ -69,6 +69,10 @@ export function disabledWeddings(row: Pick<GuestRow, 'disabledNycAt' | 'disabled
   return WEDDINGS.filter((wedding) => (wedding === 'nyc' ? row.disabledNycAt : row.disabledFranceAt) !== null);
 }
 
+/** Invited to this wedding, and the invitation hasn't been withdrawn. */
+export const isInvitedNow = (row: GuestRow, wedding: Wedding): boolean =>
+  (wedding === 'nyc' ? row.invitedNyc : row.invitedFrance) && !disabledWeddings(row).includes(wedding);
+
 /** The guest as the site knows them. Null for a row with no name at all, as in Notion. */
 export function toGuestRecord(row: GuestRow, householdIds: string[]): GuestRecord | null {
   const name = fullName(row);
@@ -211,14 +215,15 @@ export class SnapshotView {
 
   /**
    * The household: the guest first, then the others, plus-ones last. With a
-   * wedding, leaves out anyone whose invitation to it was withdrawn.
+   * wedding, only those invited to it: a household may be invited to one wedding
+   * together and to the other only in part.
    */
   party(guestId: string, wedding?: Wedding): GuestRecord[] {
     const guest = this.guestsById.get(guestId);
     if (!guest) return [];
     return this.households
       .get(guest.householdId)!
-      .filter((member) => !wedding || !member.disabled.includes(wedding))
+      .filter((member) => !wedding || member.record.eventInvitations.includes(wedding))
       .map((member) => member.record)
       .sort((a, b) => {
         if (a.id === guestId) return -1;

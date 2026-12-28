@@ -68,17 +68,10 @@ export function countGuests(input: BudgetInput, rules: CountingRules): Headcount
     }
   }
 
-  const weddingOfDay = new Map(input.days.map((day) => [day.id, day.wedding]));
   const isExpected = (guest: GuestFacts, day: DayFacts): boolean => {
     if (guest.disabled[day.wedding]) return false;
-    const listed = guest.dayIds.includes(day.id);
-    if (rules.invited === 'listed-on-day') return listed;
-    if (!isInvited(guest, day.wedding)) return false;
-    return (
-      listed ||
-      (!guest.dayIds.some((id) => weddingOfDay.get(id) === day.wedding) &&
-        input.events.some((event) => event.dayId === day.id && event.type === 'Core'))
-    );
+    if (rules.invited === 'listed-on-day') return guest.notionDayIds?.includes(day.id) ?? false;
+    return isInvited(guest, day.wedding);
   };
 
   const { assumptions } = input;

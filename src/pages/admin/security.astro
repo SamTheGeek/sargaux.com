@@ -109,7 +109,7 @@ const day = (date: Date | null) =>
       onPress(button, status, async () => {
         const { revoke: kind, id } = button.dataset;
         const warning =
-          'Remove this passkey? It stops working at once, everywhere. If it is your last one, you will need a new link to get back in.';
+          'Remove this passkey? It stops working at once, everywhere, and its owner’s connected apps and unused sign-in links stop too. If it is your last one, you will need a new link to get back in.';
         if (kind === 'passkey' && !confirm(warning)) return;
         await postWithPasskey('/api/admin/auth/revoke', { kind, id });
         location.reload();

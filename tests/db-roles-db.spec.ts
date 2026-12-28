@@ -97,6 +97,10 @@ test('the MCP login can work with the data but never delete, rewrite history or 
     await mcp.update(s.emailDrafts).set({ testedHash: 'h', testedAt: new Date() });
     await refused(mcp.update(s.emailDrafts).set({ approvedHash: 'h' }));
     await refused(mcp.insert(s.emailDrafts).values({ ...draft, approvedHash: 'h' }));
+    // Once approved, the text and recipients are fixed for this login.
+    await db.update(s.emailDrafts).set({ approvedHash: 'h', approvedAt: new Date() });
+    await refused(mcp.update(s.emailDrafts).set({ body: 'Something else' }));
+    await refused(mcp.update(s.emailDrafts).set({ recipientGuestIds: [] }));
     await refused(mcp.insert(s.emailSends).values({ draftId: randomUUID(), guestId: guest.id, status: 'pending' }));
   });
 });

@@ -1,7 +1,7 @@
 /** What the security screen shows and can revoke. Both admins see and can revoke everything. */
-import { and, desc, eq, exists, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, exists, gt, isNull, or } from 'drizzle-orm';
 import { getDb } from '../../db/client';
-import { adminSessions, admins, oauthClients, oauthGrants, oauthTokens, passkeys } from '../../db/schema';
+import { adminEnrollments, adminSessions, admins, oauthClients, oauthGrants, oauthTokens, passkeys } from '../../db/schema';
 import { logAccess } from './audit';
 
 export async function listAccess() {
@@ -60,7 +60,11 @@ export async function listAccess() {
   return { people, passkeys: keys, sessions, apps };
 }
 
-/** Also ends every session that passkey opened. */
+/**
+ * Also ends everything the passkey may have opened: its sessions, and its owner's
+ * unused sign-in links and connected apps. A lost phone could have made either,
+ * and connecting an app again takes a minute.
+ */
 export async function revokePasskey(id: string, byAdminId: string): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const now = new Date();
@@ -68,12 +72,26 @@ export async function revokePasskey(id: string, byAdminId: string): Promise<bool
       .update(passkeys)
       .set({ revokedAt: now })
       .where(and(eq(passkeys.id, id), isNull(passkeys.revokedAt)))
-      .returning({ id: passkeys.id });
+      .returning({ id: passkeys.id, adminId: passkeys.adminId });
     if (!row) return false;
     await tx
       .update(adminSessions)
       .set({ revokedAt: now })
       .where(and(eq(adminSessions.passkeyId, id), isNull(adminSessions.revokedAt)));
+    await tx
+      .update(adminEnrollments)
+      .set({ expiresAt: now })
+      .where(
+        and(
+          or(eq(adminEnrollments.adminId, row.adminId), eq(adminEnrollments.createdByAdminId, row.adminId)),
+          isNull(adminEnrollments.usedAt),
+          gt(adminEnrollments.expiresAt, now)
+        )
+      );
+    await tx
+      .update(oauthGrants)
+      .set({ revokedAt: now })
+      .where(and(eq(oauthGrants.adminId, row.adminId), isNull(oauthGrants.revokedAt)));
     await logAccess(tx, { action: 'access.passkey-revoked', adminId: byAdminId, table: 'passkeys', rowKey: id });
     return true;
   });

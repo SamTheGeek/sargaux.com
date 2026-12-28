@@ -40,7 +40,7 @@ const guest = (facts: Partial<GuestFacts> = {}): GuestFacts => ({
   isTest: false,
   invited: { nyc: false, france: true },
   disabled: { nyc: false, france: false },
-  dayIds: FRANCE_DAYS,
+  notionDayIds: FRANCE_DAYS,
   eventIds: [],
   replies: {},
   stayingFriday: false,
@@ -258,7 +258,7 @@ test.describe('who counts', () => {
       ...COMING,
       invited: { nyc: true, france: true },
       disabled: { nyc: false, france: true },
-      dayIds: [...FRANCE_DAYS, NYC_DAY],
+      notionDayIds: [...FRANCE_DAYS, NYC_DAY],
       eventIds: ['party', 'cocktails'],
       stayingSaturday: true,
     });
@@ -293,21 +293,21 @@ test.describe('who counts', () => {
   });
 
   test('two core events on one day: Notion counts the guest twice', () => {
-    const people = guests(1, { invited: { nyc: true, france: false }, dayIds: [NYC_DAY], eventIds: ['cocktails', 'dancing'] });
+    const people = guests(1, { invited: { nyc: true, france: false }, notionDayIds: [NYC_DAY], eventIds: ['cocktails', 'dancing'] });
     expect(day({ guests: people }, NYC_DAY, NOTION_RULES).confirmed.adults).toBe(2);
     expect(day({ guests: people }, NYC_DAY).confirmed.adults).toBe(1);
   });
 
-  test('invitations outrank the list of days, but a shorter list of days is respected', () => {
+  test('everyone invited is invited to every day, whatever Notion listed', () => {
     const people = [
       guest({ invited: { nyc: true, france: false } }),
-      ...guests(2, { dayIds: [NYC_DAY] }),
-      ...guests(4, { dayIds: [SATURDAY] }),
+      ...guests(2, { notionDayIds: [NYC_DAY] }),
+      ...guests(4, { notionDayIds: [SATURDAY] }),
     ];
     const invited = (rules: CountingRules) =>
       [FRIDAY, SATURDAY].map((dayId) => day({ guests: people }, dayId, rules).invited.adults);
     expect(invited(NOTION_RULES)).toEqual([1, 5]);
-    expect(invited(PER_WEDDING_RULES)).toEqual([2, 6]);
+    expect(invited(PER_WEDDING_RULES)).toEqual([6, 6]);
   });
 
   test('test guests are counted by Notion only', () => {
@@ -399,7 +399,7 @@ test.describe('categories and totals', () => {
 });
 
 test("New York's per-guest lines are blank in Notion and priced in the corrected budget", () => {
-  const people = guests(3, { invited: { nyc: true, france: false }, dayIds: [NYC_DAY], eventIds: ['cocktails'] });
+  const people = guests(3, { invited: { nyc: true, france: false }, notionDayIds: [NYC_DAY], eventIds: ['cocktails'] });
   const line: Partial<ExpenseFacts> = { wedding: 'nyc', dayId: NYC_DAY, perGuestPrice: true };
   expect(priced(line, { guests: people }, NOTION_RULES)).toEqual({ units: [null, null, null], cents: [0, 0, 0] });
   expect(priced(line, { guests: people }).cents).toEqual([30_00, 30_00, 20_00]);
@@ -415,7 +415,8 @@ test.describe('one guest at a time', () => {
     expect(status({ ...COMING, invited: { nyc: true, france: false } })).toBe('not-invited');
     expect(status(COMING)).toBe('accepted');
     expect(status({ ...COMING, eventIds: ['party'] })).toBe('partial');
-    expect(status({ ...COMING, eventIds: ['party'], dayIds: [SATURDAY] })).toBe('accepted');
+    expect(status({ ...COMING, eventIds: ['party'], notionDayIds: [SATURDAY] })).toBe('accepted');
+    expect(status({ ...COMING, eventIds: ['party'], notionDayIds: [SATURDAY] }, PER_WEDDING_RULES)).toBe('partial');
     expect(status({ ...COMING, eventIds: ['excursion'] })).toBe('declined');
     expect(status({})).toBe('no-response');
     // Declined by phone: Notion's column misses it.

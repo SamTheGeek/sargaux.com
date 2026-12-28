@@ -15,10 +15,10 @@ import { envelopeTokens, findMatchingHousehold } from '../envelope-name';
 import { memberAttendedResponse } from '../rsvp-attendance';
 import { isUuid, lockRow, notRemoved, runBatch } from './changes';
 import type { Actor, Wedding } from './contract';
-import { InvalidChangeError, StaleChangeError } from './errors';
+import { HOUSEHOLD_CHANGED_MESSAGE, InvalidChangeError, StaleChangeError } from './errors';
 import { toSnapshotGuests, WEDDINGS } from './snapshot';
 import { clearSnapshot, getSnapshot } from './snapshot-cache';
-import { lockParty, resetAnswers, submit } from './submit';
+import { lockHousehold, lockParty, resetAnswers, submit } from './submit';
 
 export async function fetchAllGuests(): Promise<GuestRecord[]> {
   return (await getSnapshot()).data.guests.map((guest) => guest.record);
@@ -60,7 +60,7 @@ export async function getGuestParty(guestId: string): Promise<GuestRecord[]> {
   return (await getSnapshot()).party(guestId);
 }
 
-/** The people who reply together for one wedding: the household without anyone disabled for it. */
+/** The people who reply together for one wedding: everyone in the household invited to it. */
 export async function getRsvpParty(guestId: string, wedding: Wedding): Promise<GuestRecord[]> {
   return (await getSnapshot()).party(guestId, wedding);
 }
@@ -68,7 +68,11 @@ export async function getRsvpParty(guestId: string, wedding: Wedding): Promise<G
 async function updateGuest(guestId: string, actor: Actor, action: string, patch: (row: Record<string, unknown>) => Record<string, unknown>) {
   if (!isUuid(guestId)) throw new InvalidChangeError('No such guest.');
   await runBatch(actor, action, async (batch) => {
+    // A guest may only change people in their own household. A form can stay open while
+    // its household is split, so check once the household is held, as `submitRSVP` does.
+    const household = actor.channel === 'website' && actor.guestId ? await lockHousehold(batch.tx, actor.guestId) : null;
     const row = await lockRow(batch.tx, 'guests', guestId);
+    if (household && row?.householdId !== household) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
     if (!row || row.removedAt) throw new InvalidChangeError('No such guest.');
     await batch.update('guests', row, patch(row));
   });

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { getTableColumns, getTableName } from 'drizzle-orm';
-import { days, events, guestDays, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../src/db/schema';
+import { days, events, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../src/db/schema';
 import { DAY_FIELDS, EVENT_FIELDS, GUEST_FIELDS, LINKED_COLUMNS, SKIPPED_COLUMNS } from '../scripts/lib/copy-back';
 import { notionApi } from '../scripts/lib/notion-api';
 
@@ -10,7 +10,7 @@ const RULES: Record<string, Record<string, { from: string[]; value: (row: never)
   days: DAY_FIELDS,
 };
 
-for (const table of [households, guests, days, guestDays, events, rsvpSubmissions, rsvpAnswers, rsvpEventChoices]) {
+for (const table of [households, guests, days, events, rsvpSubmissions, rsvpAnswers, rsvpEventChoices]) {
   const name = getTableName(table);
   test(`rollback: every ${name} column is copied back or skipped with a reason`, () => {
     const direct = Object.values(RULES[name] ?? {}).flatMap((rule) => rule.from);

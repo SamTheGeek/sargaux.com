@@ -13,7 +13,7 @@ test('a reply keeps the whole request, records every no, and logs each change un
   const events = await addEvents(db);
   const { guests: [ada, bo] } = await addHousehold(db, [
     { firstName: 'Ada', lastName: 'Quill', mailStatusFrance: 'Mailed' },
-    { firstName: 'Bo', lastName: 'Quill', invitedFrance: false },
+    { firstName: 'Bo', lastName: 'Quill' },
   ]);
   const submission = reply('france', [[ada, true], [bo, false]], [events.Ceremony], {
     dietary: 'Vegan', details: { accommodation: 'yes' },
@@ -29,9 +29,9 @@ test('a reply keeps the whole request, records every no, and logs each change un
   expect(Object.fromEntries(choices.map((row) => [row.eventId, row.attending]))).toEqual({
     [events.Ceremony]: false, [events.Brunch]: true, [events['Welcome dinner']]: false,
   });
-  // Received only for someone invited to this wedding, and the second reply cleared dietary and nights.
+  // Both have their invitation, and the second reply cleared dietary and nights.
   const rows = await db.select().from(guests).orderBy(asc(guests.firstName));
-  expect(rows.map((row) => [row.mailStatusFrance, row.dietary])).toEqual([['Received', null], ['N/A', null]]);
+  expect(rows.map((row) => [row.mailStatusFrance, row.dietary])).toEqual([['Received', null], ['Received', null]]);
   expect((await db.select().from(rsvpAnswers)).every((row) => !row.stayingFriday && !row.stayingSaturday)).toBe(true);
 
   const log = await db.select().from(auditLog).orderBy(asc(auditLog.id));
@@ -124,6 +124,35 @@ test('someone disabled for a wedding leaves its form and keeps their answer', as
   await guestActions.apply({ ...disable, action: 'guest.enable' }, admin);
   expect((await store.getLatestRSVPForParty([ada.id, bo.id], 'france'))?.attendanceById).toEqual({ [ada.id]: false, [bo.id]: true });
   expect((await store.getAttendingEvents(bo.id)).map((event) => event.name)).toEqual(['Ceremony']);
+});
+
+test('a household invited only in part to a wedding shows only those invited, until the rest are', async ({ db }) => {
+  const events = await addEvents(db);
+  const { guests: [ada, bo] } = await addHousehold(db, [
+    { firstName: 'Ada', lastName: 'Quill' }, { firstName: 'Bo', lastName: 'Quill', invitedFrance: false },
+  ]);
+  const party = async (wedding: 'nyc' | 'france') => (await store.getRsvpParty(ada.id, wedding)).map((guest) => guest.id);
+  expect(await party('france')).toEqual([ada.id]);
+  expect(await party('nyc')).toEqual([ada.id, bo.id]);
+  await expect(store.submitRSVP(bo.id, reply('france', [[bo, true]], [events.Ceremony]))).rejects.toThrow(StaleChangeError);
+  await store.submitRSVP(ada.id, reply('france', [[ada, true]], [events.Ceremony]));
+
+  await guestActions.apply({ action: 'guest.enable', guestIds: [bo.id], weddings: ['france'] }, admin);
+  expect(await party('france')).toEqual([ada.id, bo.id]);
+  expect((await store.getLatestRSVPForParty([ada.id, bo.id], 'france'))?.attendanceById).toEqual({ [ada.id]: true });
+});
+
+test('a guest can only change email addresses in their own household', async ({ db }) => {
+  const { guests: [ada, bo] } = await addHousehold(db, [
+    { firstName: 'Ada', lastName: 'Quill' }, { firstName: 'Bo', lastName: 'Quill' },
+  ]);
+  const as = { channel: 'website', guestId: ada.id } as const;
+  await store.updateGuestEmail(bo.id, 'bo@example.com', as);
+  const { householdId } = (await db.select().from(guests).where(eq(guests.id, ada.id)))[0];
+  await guestActions.apply({ action: 'household.split', householdId, guestIds: [bo.id] }, admin);
+
+  await expect(store.updateGuestEmail(bo.id, 'ada@example.com', as)).rejects.toThrow(StaleChangeError);
+  expect((await store.getGuestByIdUncached(bo.id))?.email).toBe('bo@example.com');
 });
 
 test('removed guests disappear, unknown IDs are harmless, and marking an invite sent never goes back', async ({ db }) => {

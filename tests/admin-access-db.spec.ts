@@ -6,6 +6,8 @@ import {
   auditLog,
   guests,
   households,
+  oauthClients,
+  oauthGrants,
   passkeys,
   webauthnChallenges,
 } from '../src/db/schema';
@@ -229,6 +231,26 @@ test.describe('revoking', () => {
     expect(await session(browser)).not.toBeNull();
     expect((await listAccess()).passkeys).toHaveLength(1);
     expect((await db.select().from(auditLog)).map((row) => row.action)).toContain('access.passkey-revoked');
+  });
+
+  test('removing a passkey also ends its owner’s unused sign-in links and connected apps, and nobody else’s', async ({ db }) => {
+    const { sam, margaux } = await people(db);
+    const lost = await signedIn(db, margaux.id);
+    const { browser } = await signedIn(db, sam.id);
+    const expiresAt = new Date(Date.now() + 60_000);
+    await db.insert(adminEnrollments).values([
+      { tokenHash: 'for-herself', adminId: margaux.id, createdByAdminId: margaux.id, expiresAt },
+      { tokenHash: 'made-by-her', adminId: sam.id, createdByAdminId: margaux.id, expiresAt },
+      { tokenHash: 'his-own', adminId: sam.id, createdByAdminId: sam.id, expiresAt },
+    ]);
+    await db.insert(oauthClients).values({ id: 'app', name: 'App', registration: 'dcr', app: 'claude' });
+    await db.insert(oauthGrants).values([sam, margaux].map(({ id }) => ({ clientId: 'app', adminId: id, resource: 'mcp' })));
+
+    expect((await browser.post(revoke, { kind: 'passkey', id: lost.passkey.id })).status).toBe(200);
+
+    const usable = (await db.select().from(adminEnrollments)).filter((row) => !row.usedAt && row.expiresAt > new Date());
+    expect(usable.map((row) => row.tokenHash)).toEqual(['his-own']);
+    expect((await db.select().from(oauthGrants)).filter((row) => !row.revokedAt).map((row) => row.adminId)).toEqual([sam.id]);
   });
 
   test('a revoked session stops working and the passkey keeps working', async ({ db }) => {

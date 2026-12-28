@@ -42,9 +42,8 @@ export const fetchAllLatestRSVPs: GuestStore['fetchAllLatestRSVPs'] = () => back
 export const deleteRSVP: GuestStore['deleteRSVP'] = (id, event) => backend().deleteRSVP(id, event);
 
 /**
- * The people on one RSVP form. On Postgres this leaves out anyone whose
- * invitation to that wedding was disabled. Notion can't disable, so it is the
- * whole household.
+ * The people on one RSVP form. On Postgres, only those invited to that wedding.
+ * On Notion, the whole household, as the site always did.
  */
 export const getRsvpParty = (id: string, wedding: Wedding): Promise<GuestRecord[]> =>
   postgresBackend() ? postgres.getRsvpParty(id, wedding) : notion.getGuestParty(id);

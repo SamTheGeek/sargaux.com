@@ -11,7 +11,18 @@ import { normalize } from '../normalize';
 import { notRemoved, readGuests, readHouseholds, type ChangeBatch, type GuestRow, type Row } from './changes';
 import type { GuestActionInput, Wedding } from './contract';
 import { HOUSEHOLD_CHANGED_MESSAGE, StaleChangeError } from './errors';
-import { disabledWeddings, fullName, savedAt, WEDDINGS } from './snapshot';
+import { fullName, isInvitedNow, savedAt, WEDDINGS } from './snapshot';
+
+/** Holds this guest's household, so nobody can be moved in or out, and returns its ID. */
+export async function lockHousehold(tx: Tx, guestId: string): Promise<string> {
+  const [found] = await tx
+    .select({ householdId: guests.householdId })
+    .from(guests)
+    .where(and(eq(guests.id, guestId), notRemoved));
+  if (!found) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
+  await readHouseholds(tx, [found.householdId], true);
+  return found.householdId;
+}
 
 /** Everyone who replies with this guest for this wedding, locked with their household. */
 export async function lockParty(
@@ -19,17 +30,12 @@ export async function lockParty(
   guestId: string,
   wedding: Wedding
 ): Promise<{ householdId: string; party: GuestRow[] }> {
-  const [found] = await tx
-    .select({ householdId: guests.householdId })
-    .from(guests)
-    .where(and(eq(guests.id, guestId), notRemoved));
-  if (!found) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
-  await readHouseholds(tx, [found.householdId], true);
+  const householdId = await lockHousehold(tx, guestId);
   // Read again now that the household is held: a split may have finished while waiting.
-  const members = await readGuests(tx, and(eq(guests.householdId, found.householdId), notRemoved)!, true);
-  const party = members.filter((member) => !disabledWeddings(member).includes(wedding));
+  const members = await readGuests(tx, and(eq(guests.householdId, householdId), notRemoved)!, true);
+  const party = members.filter((member) => isInvitedNow(member, wedding));
   if (!party.some((member) => member.id === guestId)) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
-  return { householdId: found.householdId, party };
+  return { householdId, party };
 }
 
 /** Current answers and event choices for these guests, by guest. */

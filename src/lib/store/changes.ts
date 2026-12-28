@@ -30,7 +30,6 @@ export const TABLES = {
   households: info(schema.households),
   guests: info(schema.guests),
   days: info(schema.days),
-  guest_days: info(schema.guestDays, ['guestId', 'dayId']),
   events: info(schema.events),
   rsvp_answers: info(schema.rsvpAnswers, ['guestId', 'wedding'], false),
   rsvp_event_choices: info(schema.rsvpEventChoices, ['guestId', 'eventId'], false),

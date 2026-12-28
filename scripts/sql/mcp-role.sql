@@ -27,7 +27,7 @@ revoke all on all tables in schema public from :"role";
 grant usage on schema public to :"role";
 
 grant select, insert, update on
-  households, guests, days, guest_days, events,
+  households, guests, days, events,
   rsvp_answers, rsvp_event_choices,
   budget_categories, vendors, expenses, payments, price_tiers, budget_assumptions,
   tasks, itinerary_items, planning_pages, file_links,

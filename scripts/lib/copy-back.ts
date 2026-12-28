@@ -132,7 +132,7 @@ function mailingPlace(guest: Guest): Place | null {
   return { lat: pin?.lat ?? 0, lon: pin?.lon ?? 0, address: guest.mailingAddress };
 }
 
-/** `Days Invited`, `Related Guests` and the reply fields need other rows, so `planCopyBack` adds them. */
+/** `Related Guests` and the reply fields need other rows, so `planCopyBack` adds them. */
 export const GUEST_FIELDS: Record<string, FieldRule<Guest>> = {
   'First Name': { from: ['firstName'], value: (guest) => text(guest.firstName) },
   'Last Name': { from: ['lastName'], value: (guest) => text(guest.lastName) },
@@ -182,7 +182,6 @@ export const LINKED_COLUMNS: Record<string, Record<string, string>> = {
   guests: { id: 'page ID, or the ID map', householdId: 'Related Guests' },
   events: { id: 'page ID, or the ID map', dayId: 'Day' },
   days: { id: 'page ID, or the ID map' },
-  guest_days: { guestId: 'Days Invited', dayId: 'Days Invited', removedAt: 'Days Invited' },
   households: { id: 'Related Guests' },
   rsvp_submissions: {
     id: 'one response page each',
@@ -240,10 +239,10 @@ export const SKIPPED_COLUMNS: Record<string, Record<string, string>> = {
     updatedAt: STAMP,
     removedAt: 'Days are planning data with expenses linked to them in Notion, so a removed day keeps its page',
   },
-  guest_days: { notes: NOTES, createdAt: STAMP, updatedAt: STAMP },
   events: { notes: NOTES, createdAt: STAMP, updatedAt: STAMP },
   rsvp_submissions: {
     channel: 'Notion has no column for it. It stays in the backup',
+    receivedVia: 'Notion has no column for how a reply arrived. It stays in the backup',
     submittedByAdminId: 'Notion has no record of admins',
     payload: 'The raw request. Everything the old site reads is copied from the other columns',
     notes: NOTES,
@@ -270,7 +269,6 @@ async function loadRows(db: Database) {
     async (tx) => ({
       guests: await tx.select().from(schema.guests),
       days: await tx.select().from(schema.days),
-      guestDays: await tx.select().from(schema.guestDays),
       events: await tx.select().from(schema.events),
       submissions: await tx.select().from(schema.rsvpSubmissions),
       answers: await tx.select().from(schema.rsvpAnswers),
@@ -294,7 +292,6 @@ async function changedSince(db: Database, rows: Awaited<ReturnType<typeof loadRo
     const [key] = entry.rowKey.split(':');
     switch (snake(entry.tableName)) {
       case 'guests':
-      case 'guest_days':
       case 'rsvp_answers':
       case 'rsvp_event_choices':
         guests.add(key);
@@ -317,7 +314,7 @@ async function changedSince(db: Database, rows: Awaited<ReturnType<typeof loadRo
 
   const recent = (row: { createdAt: Date; updatedAt?: Date }) => row.createdAt >= since || (row.updatedAt ?? row.createdAt) >= since;
   for (const row of rows.guests) if (recent(row)) guests.add(row.id);
-  for (const row of [...rows.guestDays, ...rows.answers, ...rows.choices]) if (recent(row)) guests.add(row.guestId);
+  for (const row of [...rows.answers, ...rows.choices]) if (recent(row)) guests.add(row.guestId);
   for (const row of rows.households) if (recent(row)) households.add(row.id);
   for (const row of rows.submissions) if (recent(row) || row.submittedAt >= since) households.add(row.householdId);
   for (const row of rows.events) if (recent(row)) events.add(row.id);
@@ -487,10 +484,6 @@ export async function planCopyBack({
     !pageOf[table].has(id) && Boolean(rows[table].find((row) => row.id === id)?.removedAt);
   const answersOf = Map.groupBy(rows.answers, (answer) => answer.guestId);
   const choicesOf = Map.groupBy(rows.choices, (choice) => choice.guestId);
-  const daysOf = Map.groupBy(
-    rows.guestDays.filter((row) => !row.removedAt && !gone('days', row.dayId)),
-    (row) => row.guestId
-  );
   const submissionById = new Map(rows.submissions.map((submission) => [submission.id, submission]));
   /** Replies that still count: not reset, and the invitation not withdrawn. */
   const standing = (guest: Guest) =>
@@ -527,10 +520,6 @@ export async function planCopyBack({
         : (membersOf.get(guest.householdId) ?? [])
             .filter((other) => other.id !== guest.id && !other.removedAt)
             .map((other) => link('guests', other.id)),
-    };
-    wanted['Days Invited'] = {
-      kind: 'relation',
-      value: (daysOf.get(guest.id) ?? []).map((row) => link('days', row.dayId)),
     };
 
     // Someone who never answered may have a status typed by hand. Leave it.

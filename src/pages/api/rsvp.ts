@@ -377,7 +377,7 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
     await Promise.all(
       partyContacts
         .filter((guest) => submittedGuestEmails.has(guest.id) && guest.email !== guest.currentEmail)
-        .map((guest) => updateGuestEmail(guest.id, guest.email ?? null))
+        .map((guest) => updateGuestEmail(guest.id, guest.email ?? null, { channel: 'website', guestId }))
     );
 
     submitted = await submitRSVP(guestId, body);

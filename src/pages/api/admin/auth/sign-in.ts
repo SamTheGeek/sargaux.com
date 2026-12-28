@@ -4,7 +4,7 @@ import { issueGuestCookie } from '../../../../lib/admin/guest-cookie';
 import { fail, guarded, json, limited, readJson, requireOwnPage } from '../../../../lib/admin/http';
 import { verifySignIn } from '../../../../lib/admin/passkeys';
 import { startSession } from '../../../../lib/admin/session';
-import { store } from '../../../../lib/store';
+import { getGuestById } from '../../../../lib/store';
 
 export const POST: APIRoute = guarded(async (context) => {
   const tooMany = limited(context.request, 'admin-sign-in', 20);
@@ -16,6 +16,6 @@ export const POST: APIRoute = guarded(async (context) => {
   if (!verified) return fail(401, 'unauthorized', 'That passkey didn’t work.');
 
   await startSession(context, site, { adminId: verified.adminId, passkeyId: verified.passkeyId });
-  await issueGuestCookie(context.cookies, site, verified.guestId, (id) => store.getGuestById(id));
+  await issueGuestCookie(context.cookies, site, verified.guestId, getGuestById);
   return json({ ok: true });
 });

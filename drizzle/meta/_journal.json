@@ -22,6 +22,20 @@
       "when": 1798498888289,
       "tag": "0002_received_via",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798499496111,
+      "tag": "0003_everyone_every_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798499553838,
+      "tag": "0004_lock_approved_email",
+      "breakpoints": true
     }
   ]
 }

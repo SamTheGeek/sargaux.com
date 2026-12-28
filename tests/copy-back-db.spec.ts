@@ -247,7 +247,6 @@ test('new guests and events get pages, and every link uses the new IDs', async (
   const [day] = await db.insert(s.days).values({ wedding: 'france', name: 'Saturday', date: '2027-05-29' }).returning();
   const [party] = await db.insert(s.events).values({ wedding: 'france', name: 'Pool party', dayId: day.id, showOnWebsite: true }).returning();
   const [ana, ben] = await household(db, [{ firstName: 'Ana', mailingAddress: '1 Rue Inventée' }, { firstName: 'Ben', isPlusOne: true }], LATER);
-  await db.insert(s.guestDays).values({ guestId: ana.id, dayId: day.id });
   await reply(db, [ana, ben], [ana, ben], [party.id]);
 
   const planned = await copy(db);
@@ -256,7 +255,6 @@ test('new guests and events get pages, and every link uses the new IDs', async (
   expect(Object.keys(idMap.guests).sort()).toEqual([ana.id, ben.id].sort());
   expect(linked(ana)).toEqual([idMap.guests[ben.id]]);
   expect(props(ana)).toMatchObject({
-    'Days Invited': { relation: [{ id: idMap.days[day.id] }] },
     'Events Attending': { relation: [{ id: idMap.events[party.id] }] },
     'Mailing Address': { place: { address: '1 Rue Inventée' } },
   });

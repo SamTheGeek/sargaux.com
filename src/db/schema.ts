@@ -132,7 +132,10 @@ export const guests = pgTable(
   (t) => [index('guests_household_idx').on(t.householdId)]
 );
 
-/** `Wedding Timeline`: one row per day of either wedding. */
+/**
+ * `Wedding Timeline`: one row per day of either wedding. Everyone invited to a
+ * wedding is invited to all of its days, so guests are never listed per day.
+ */
 export const days = pgTable('days', {
   id: id(),
   wedding: wedding('wedding').notNull(),
@@ -145,22 +148,6 @@ export const days = pgTable('days', {
   notes: notes(),
   ...removable(),
 });
-
-/** `Days Invited`. */
-export const guestDays = pgTable(
-  'guest_days',
-  {
-    guestId: uuid('guest_id')
-      .notNull()
-      .references(() => guests.id),
-    dayId: uuid('day_id')
-      .notNull()
-      .references(() => days.id),
-    notes: notes(),
-    ...removable(),
-  },
-  (t) => [primaryKey({ columns: [t.guestId, t.dayId] }), index('guest_days_day_idx').on(t.dayId)]
-);
 
 /** `Event Catalog`. Clearing `showOnWebsite` cancels an event everywhere at once. */
 export const events = pgTable(

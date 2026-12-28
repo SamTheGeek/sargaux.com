@@ -24,7 +24,8 @@ export interface GuestFacts {
   invited: Record<Wedding, boolean>;
   /** Invitation withdrawn. The guest leaves every count for that wedding. */
   disabled: Record<Wedding, boolean>;
-  dayIds: string[];
+  /** Notion's old `Days Invited` list. Only `prove-budget.ts` fills it in. */
+  notionDayIds?: string[];
   /** Only events they said yes to. */
   eventIds: string[];
   /** `reset` = replied once, then cleared: not replied, but no longer untouched. */

@@ -58,10 +58,6 @@ test('reads the live rows and leaves out everything removed', async ({ db }) => 
       { wedding: 'france', name: 'Removed event', dayId: friday.id, removedAt: GONE },
     ])
     .returning();
-  await db.insert(schema.guestDays).values([
-    ...everyone.map((guest) => ({ guestId: guest.id, dayId: friday.id })),
-    { guestId: coming.id, dayId: oldDay.id },
-  ]);
   const [submission] = await db
     .insert(schema.rsvpSubmissions)
     .values({ wedding: 'france', householdId: household.id, kind: 'import', channel: 'import', status: 'Attending', payload: {} })
@@ -120,7 +116,6 @@ test('reads the live rows and leaves out everything removed', async ({ db }) => 
     isTest: false,
     invited: { nyc: false, france: true },
     disabled: { nyc: false, france: false },
-    dayIds: [friday.id],
     eventIds: [dinner.id],
     replies: { france: 'answered' },
     stayingFriday: true,

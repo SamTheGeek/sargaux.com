@@ -185,7 +185,7 @@ function guestFacts(row: Row): GuestFacts {
     isTest: isTestGuest({ name: fullName(row) }),
     invited: { nyc: invitations.includes('NYC'), france: invitations.includes('France') },
     disabled: { nyc: false, france: false },
-    dayIds: daysByGuest.get(row.id) ?? [],
+    notionDayIds: daysByGuest.get(row.id) ?? [],
     eventIds: links(row, 'Events Attending'),
     replies: Object.fromEntries([...(replies.get(row.id) ?? [])].map((wedding) => [wedding, 'answered' as const])),
     stayingFriday: flag(row, 'Staying Fri Night'),
@@ -316,7 +316,7 @@ for (const row of TABLES.guests.rows) {
   put('Headcount Staying Fri', one(guest.stayingFriday && age !== 'baby'));
   put('Headcount Staying Sat', one(guest.stayingSaturday && age !== 'baby'));
   put('Est Night Weight', nightWeight(guest, input.assumptions));
-  put('France Days Invited', guest.dayIds.filter((id) => found(daysById, id).wedding === 'france').length);
+  put('France Days Invited', guest.notionDayIds!.filter((id) => found(daysById, id).wedding === 'france').length);
   put(
     'France Core Events Attending',
     attending.filter((event) => event.wedding === 'france' && event.type === 'Core').length
@@ -351,7 +351,7 @@ for (const row of TABLES.events.rows) {
 
 for (const row of TABLES.days.rows) {
   const day = found(dayCounts, row.id);
-  const listed = input.guests.filter((guest) => guest.dayIds.includes(row.id));
+  const listed = input.guests.filter((guest) => guest.notionDayIds!.includes(row.id));
   const staying = (night: 'stayingFriday' | 'stayingSaturday') =>
     listed.filter((guest) => guest[night] && !guest.isBaby).length;
   const put = (column: string, ours: unknown) => check(TABLES.days, row, column, ours);
@@ -497,7 +497,7 @@ const SWITCHES: [string, Partial<CountingRules>][] = [
   ['Pending: from replies to either wedding', { pending: 'any-wedding' }],
   ['Pending: counted per wedding', { pending: 'per-wedding' }],
   ['Each guest counted once per day', { confirmed: 'each-guest-once' }],
-  ['Invitations decide who is invited, not days', { invited: 'invitation-decides' }],
+  ['Everyone is invited to the whole wedding', { invited: 'whole-wedding' }],
   ['Test guests left out', { testGuests: 'skip' }],
   ['New York per-guest lines repaired', { nycPerGuestLines: 'headcount' }],
   ['Room repayments from pending guests', { projectedHousing: 'include-pending' }],
@@ -506,7 +506,7 @@ const SWITCHES: [string, Partial<CountingRules>][] = [
 ];
 const names = new Map(TABLES.guests.rows.map((row) => [row.id, fullName(row)]));
 const listedFor = (guest: GuestFacts, wedding: Wedding) =>
-  guest.dayIds.some((id) => found(daysById, id).wedding === wedding);
+  guest.notionDayIds!.some((id) => found(daysById, id).wedding === wedding);
 const guestsWhere = (match: (guest: GuestFacts) => boolean) =>
   input.guests.filter(match).map((guest) => ({ id: guest.id, name: names.get(guest.id) }));
 const pendingBy = (guest: GuestFacts, wedding: Wedding, rule: CountingRules['pending']) =>
@@ -543,7 +543,7 @@ const lists = {
   'Attending a France core event on a day they are not listed for': guestsWhere((guest) =>
     guest.eventIds.some((id) => {
       const event = found(eventsById, id);
-      return event.wedding === 'france' && event.type === 'Core' && !guest.dayIds.includes(event.dayId ?? '');
+      return event.wedding === 'france' && event.type === 'Core' && !guest.notionDayIds!.includes(event.dayId ?? '');
     })
   ),
 };

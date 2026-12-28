@@ -15,12 +15,10 @@ export interface CountingRules {
   /** Notion adds up a day's core events, so a guest at two of them counts twice. */
   confirmed: 'sum-of-events' | 'each-guest-once';
   /**
-   * Who a day's invited guests are. Notion uses only its `Days Invited` list, which
-   * disagrees with the invitations for some guests. `invitation-decides` leaves out
-   * guests listed on a day of a wedding they aren't invited to, and counts invited
-   * guests with no day listed on every day that has a core event.
+   * Who a day's invited guests are. Everyone invited to a wedding is invited to every
+   * day of it. Notion used a `Days Invited` list instead, which only the proof reads.
    */
-  invited: 'listed-on-day' | 'invitation-decides';
+  invited: 'listed-on-day' | 'whole-wedding';
   /** Notion counts the 🤖 test guests. */
   testGuests: 'count' | 'skip';
   /** New York's per-guest lines read deleted Notion columns, so they show nothing. */
@@ -47,7 +45,7 @@ export const NOTION_RULES: Readonly<CountingRules> = {
 export const PER_WEDDING_RULES: Readonly<CountingRules> = {
   pending: 'per-wedding',
   confirmed: 'each-guest-once',
-  invited: 'invitation-decides',
+  invited: 'whole-wedding',
   testGuests: 'skip',
   nycPerGuestLines: 'headcount',
   projectedHousing: 'confirmed-only',

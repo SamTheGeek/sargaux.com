@@ -14,7 +14,6 @@ import {
   expenses,
   giftGuests,
   gifts,
-  guestDays,
   guests,
   payments,
   priceTiers,
@@ -49,11 +48,6 @@ export async function loadBudget(db: Executor): Promise<BudgetInput> {
         .from(guests)
         .where(isNull(guests.removedAt))
         .orderBy(guests.id);
-      const dayLinks = await tx
-        .select({ guestId: guestDays.guestId, dayId: guestDays.dayId })
-        .from(guestDays)
-        .innerJoin(days, eq(days.id, guestDays.dayId))
-        .where(and(isNull(guestDays.removedAt), isNull(days.removedAt)));
       const choices = await tx
         .select({ guestId: rsvpEventChoices.guestId, eventId: rsvpEventChoices.eventId })
         .from(rsvpEventChoices)
@@ -85,7 +79,6 @@ export async function loadBudget(db: Executor): Promise<BudgetInput> {
             isTest: row.isTest,
             invited: { nyc: row.invitedNyc, france: row.invitedFrance },
             disabled: { nyc: row.disabledNycAt !== null, france: row.disabledFranceAt !== null },
-            dayIds: [],
             eventIds: [],
             replies: {},
             stayingFriday: false,
@@ -97,7 +90,6 @@ export async function loadBudget(db: Executor): Promise<BudgetInput> {
           },
         ])
       );
-      for (const { guestId, dayId } of dayLinks) byId.get(guestId)?.dayIds.push(dayId);
       for (const { guestId, eventId } of choices) byId.get(guestId)?.eventIds.push(eventId);
       for (const { guestId, giftId } of giftLinks) byId.get(guestId)?.giftIds.push(giftId);
       for (const answer of answers) {

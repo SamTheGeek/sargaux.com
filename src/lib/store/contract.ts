@@ -102,6 +102,7 @@ export type GuestActionInput =
   /** Everyone moves into `intoHouseholdId`. */
   | { action: 'household.merge'; intoHouseholdId: string; householdIds: string[] }
   | { action: 'guest.disable'; guestIds: string[]; weddings: Wedding[] }
+  /** Restores a withdrawn invitation, or invites someone who never had one. */
   | { action: 'guest.enable'; guestIds: string[]; weddings: Wedding[] };
 
 /**

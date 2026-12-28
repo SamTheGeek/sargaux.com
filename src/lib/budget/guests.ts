@@ -48,7 +48,7 @@ export function isPending(
   return rule === 'per-wedding' ? !settled(wedding) : !settled('nyc') && !settled('france');
 }
 
-/** Notion's `France RSVP`: core events accepted, against the France days they are invited to. */
+/** Notion's `France RSVP`: whether they accepted every core event, some or none. */
 export function franceRsvp(
   guest: GuestFacts,
   days: ReadonlyMap<string, DayFacts>,
@@ -60,7 +60,10 @@ export function franceRsvp(
     const event = events.get(id);
     return event?.wedding === 'france' && event.type === 'Core';
   }).length;
-  const invited = guest.dayIds.filter((id) => days.get(id)?.wedding === 'france').length;
+  const invited =
+    rules.invited === 'listed-on-day'
+      ? (guest.notionDayIds ?? []).filter((id) => days.get(id)?.wedding === 'france').length
+      : [...events.values()].filter((event) => event.wedding === 'france' && event.type === 'Core').length;
   if (attending > 0) return attending >= invited ? 'accepted' : 'partial';
   if (guest.replies.france === 'answered') return 'declined';
   return rules.pending !== 'notion-status' && declinedByHand(guest) ? 'declined' : 'no-response';

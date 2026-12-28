@@ -49,6 +49,7 @@ interface Plan {
 
 const names = (rows: GuestRow[]): string => rows.map(fullName).join(', ');
 const disabledColumn = (wedding: Wedding) => (wedding === 'nyc' ? 'disabledNycAt' : 'disabledFranceAt');
+const invitedColumn = (wedding: Wedding) => (wedding === 'nyc' ? 'invitedNyc' : 'invitedFrance');
 const isInvited = (row: GuestRow, wedding: Wedding) => (wedding === 'nyc' ? row.invitedNyc : row.invitedFrance);
 
 function uniqueIds(ids: unknown, what: string): string[] {
@@ -352,12 +353,14 @@ async function planInvitations(
   const warnings: string[] = [];
   const changes = rows.map((row) => ({
     row,
-    // An uninvited guest is left alone: enabling restores an invitation, it never creates one.
-    weddings: weddings.filter((wedding) => isInvited(row, wedding) && (row[disabledColumn(wedding)] !== null) === enable),
+    weddings: weddings.filter((wedding) => {
+      const active = isInvited(row, wedding) && row[disabledColumn(wedding)] === null;
+      return enable ? !active : active;
+    }),
   }));
   for (const wedding of weddings) {
     const uninvited = rows.filter((row) => !isInvited(row, wedding));
-    if (uninvited.length > 0) warnings.push(`Not invited to ${WEDDING_NAME[wedding]}, so nothing changes: ${names(uninvited)}.`);
+    if (uninvited.length > 0 && !enable) warnings.push(`Not invited to ${WEDDING_NAME[wedding]}, so nothing changes: ${names(uninvited)}.`);
   }
   if (!enable) {
     const lockedOut = rows.filter((row) =>
@@ -368,7 +371,7 @@ async function planInvitations(
   const places = weddings.map((wedding) => WEDDING_NAME[wedding]).join(' and ');
   return {
     summary: enable
-      ? `Restore the ${places} invitation of ${names(rows)}, with their earlier answers.`
+      ? `Invite ${names(rows)} to ${places}. Any earlier answers come back.`
       : `Withdraw the ${places} invitation of ${names(rows)}. Their answers are kept.`,
     warnings,
     rows: changes
@@ -377,7 +380,7 @@ async function planInvitations(
         table: 'guests',
         key: change.row.id,
         label: fullName(change.row),
-        before: Object.fromEntries(change.weddings.map((wedding) => [WEDDING_NAME[wedding], enable ? 'disabled' : 'invited'])),
+        before: Object.fromEntries(change.weddings.map((wedding) => [WEDDING_NAME[wedding], enable ? 'not invited' : 'invited'])),
         after: Object.fromEntries(change.weddings.map((wedding) => [WEDDING_NAME[wedding], enable ? 'invited' : 'disabled'])),
       })),
     depends: [rows],
@@ -387,7 +390,12 @@ async function planInvitations(
         await batch.update(
           'guests',
           change.row,
-          Object.fromEntries(change.weddings.map((wedding) => [disabledColumn(wedding), enable ? null : now]))
+          Object.assign(
+            {},
+            ...change.weddings.map((wedding) =>
+              enable ? { [invitedColumn(wedding)]: true, [disabledColumn(wedding)]: null } : { [disabledColumn(wedding)]: now }
+            )
+          )
         );
       }
     },

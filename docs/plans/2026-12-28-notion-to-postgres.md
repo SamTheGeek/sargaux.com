@@ -193,7 +193,7 @@ Drizzle for schema and migrations, with the ordinary `pg` driver.
 
 | Area | Tables |
 |---|---|
-| Guests | `households`, `guests`, `events`, `days`, `guest_days` |
+| Guests | `households`, `guests`, `events`, `days` |
 | RSVPs | `rsvp_submissions` (append-only), `rsvp_answers` (one per guest per wedding), `rsvp_event_choices` |
 | Budget | `budget_categories`, `expenses`, `vendors`, `payments`, `price_tiers`, `estimate_archive` |
 | Planning | `tasks`, `itinerary_items`, `planning_pages`, `file_links`, `gifts`, `gift_guests`, `seating_tables`, `seats` |
@@ -321,7 +321,9 @@ disabling, event times, and names or login aliases. Bulk edits show every row an
 1. The AI drafts the message and picks the guests. Test guests and disabled guests are always left out.
 2. The server sends a test of the exact email to Sam and Margaux.
 3. The AI gives you a link showing the text and recipient count. **You approve it with your passkey**,
-   and only then does it send. Changing one word means a new test.
+   and only then does it send. Changing one word means a new test. The database refuses edits to an
+   approved email, and the sender works out the hash again from the exact text and recipients it is
+   about to send, because the stored hash can be written by the AI's login.
 
 The passkey step is deliberate. Guests write free text (messages, dietary notes) that the AI reads,
 and someone could type instructions into it. The AI can complete a two-step call by itself, but it

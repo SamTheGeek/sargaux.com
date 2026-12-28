@@ -177,8 +177,6 @@ test('requests that make no sense are refused in words', async ({ db }) => {
     [record('nyc', [{ guestId: ids[0], attending: true }, { guestId: ids[0], attending: false }]), /listed twice/],
     [record('nyc', [{ guestId: ids[0], attending: true }], { receivedOn: '2999-01-01' }), /future/],
     [record('nyc', [{ guestId: ids[0], attending: true }], { receivedVia: 'website' as 'other' }), /how they told you/],
-    // Enabling restores an invitation. It never makes one.
-    [{ action: 'guest.enable', guestIds: [other.guests[0].id], weddings: ['nyc'] }, /Not invited to NYC/],
   ];
   for (const [input, message] of cases) await expect(apply(input, admin), JSON.stringify(input)).rejects.toThrow(message);
   expect((await preview({ action: 'guest.disable', guestIds: [ids[0]], weddings: ['nyc', 'france'] })).warnings.join()).toMatch(/no longer log in/);
