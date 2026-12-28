@@ -16,6 +16,7 @@
     "test": "playwright test",
     "pretest:unit": "node scripts/check-node-version.mjs",
     "test:unit": "playwright test -c playwright.unit.config.ts",
+    "test:db": "playwright test -c playwright.db.config.ts",
     "test:ui": "playwright test --ui",
     "pretest:quick": "node scripts/check-node-version.mjs",
     "test:quick": "playwright test tests/accessibility.spec.ts",
