@@ -182,12 +182,12 @@ function lastNameTokens(guest: GuestRecord): string[] {
  *
  *   "PJ"              → given name "pj"
  *   "Bitsy"           → given name "bitsy"
- *   "Camille Garnier" → given name "camille", surname "garnier"
+ *   "Odile Lacombe"   → given name "odile", surname "lacombe"
  *
  * Surnames join the *household's* pool rather than the individual's, matching
  * how `matchesFirstNameCombination` already treats a partner's surname — which
- * is what makes "Camille Garnier", "Camille Muller" and "Camille Garnier
- * Muller" all resolve from the single line above.
+ * is what makes "Odile Lacombe", "Odile Fournel" and "Odile Lacombe
+ * Fournel" all resolve from the single line above.
  */
 function akaParts(guest: GuestRecord): { givenNames: string[][]; surnames: string[] } {
   const givenNames: string[][] = [];

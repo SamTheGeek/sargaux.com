@@ -122,11 +122,11 @@ test.describe('guestNameEdit — leaving a name alone', () => {
 
 test.describe('preserveFormerName', () => {
   test('keeps the previous name so the guest can still log in as it', () => {
-    expect(preserveFormerName('Matthew Gavin', undefined)).toBe('Matthew Gavin');
+    expect(preserveFormerName('Matthew Halden', undefined)).toBe('Matthew Halden');
   });
 
   test('appends to existing alternates rather than replacing them', () => {
-    expect(preserveFormerName('Camille Muller', ['Bitsy'])).toBe('Bitsy\nCamille Muller');
+    expect(preserveFormerName('Odile Fournel', ['Bitsy'])).toBe('Bitsy\nOdile Fournel');
   });
 
   test('does not preserve an unnamed plus-one placeholder', () => {
@@ -136,8 +136,8 @@ test.describe('preserveFormerName', () => {
   });
 
   test('does not duplicate a name already listed', () => {
-    expect(preserveFormerName('Camille Muller', ['Camille Muller'])).toBeNull();
-    expect(preserveFormerName('Camille Muller', ['camille muller'])).toBeNull();
+    expect(preserveFormerName('Odile Fournel', ['Odile Fournel'])).toBeNull();
+    expect(preserveFormerName('Odile Fournel', ['odile fournel'])).toBeNull();
   });
 
   test('ignores a blank stored name', () => {
