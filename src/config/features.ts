@@ -22,6 +22,8 @@ type FeatureFlags = {
   global: {
     weddingSiteEnabled: boolean;
     notionBackend: boolean;
+    /** Read and write guests, RSVPs and events in Postgres instead of Notion. Turning it off is the rollback. */
+    postgresBackend: boolean;
     i18n: boolean;
     contentLabelsRemoved: boolean;
     emailEnabled: boolean;
@@ -99,6 +101,7 @@ const features: FeatureFlags = {
   global: {
     weddingSiteEnabled: flag(import.meta.env.FEATURE_GLOBAL_WEDDING_SITE_ENABLED, false) || import.meta.env.DEV,
     notionBackend: flag(import.meta.env.FEATURE_GLOBAL_NOTION_BACKEND, false),
+    postgresBackend: flag(import.meta.env.FEATURE_GLOBAL_POSTGRES_BACKEND, false),
     i18n: flag(import.meta.env.FEATURE_GLOBAL_I18N, false),
     contentLabelsRemoved: flag(import.meta.env.FEATURE_GLOBAL_CONTENT_LABELS_REMOVED, false),
     emailEnabled: flag(import.meta.env.FEATURE_GLOBAL_EMAIL_ENABLED, false),

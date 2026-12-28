@@ -22,7 +22,9 @@
     "test:install": "playwright install --with-deps chromium",
     "test:security": "playwright test tests/security.spec.ts tests/security-headers.spec.ts tests/auth.spec.ts tests/auth-unit.spec.ts tests/rate-limit-unit.spec.ts tests/rsvp-api.spec.ts tests/access-control.spec.ts",
     "secret-scan": "bash scripts/secret-scan.sh",
-    "verify": "npm run build && npm test"
+    "verify": "npm run build && npm test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx scripts/db-migrate.ts"
   },
   "dependencies": {
     "@astrojs/netlify": "^8.2.15",
@@ -30,6 +32,8 @@
     "@netlify/blobs": "^11.1.12",
     "@notionhq/client": "^5.34.0",
     "astro": "^7.5.0",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
     "resend": "^6.42.0"
   },
   "devDependencies": {
@@ -39,9 +43,11 @@
     "@netlify/functions": "^6.2.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
+    "@types/pg": "^8.23.1",
     "aws4fetch": "1.0.20",
     "axe-core": "^4.14.1",
     "chrome-launcher": "1.2.3",
+    "drizzle-kit": "^0.31.11",
     "exceljs": "^4.4.0",
     "lighthouse": "13.7.0",
     "node-gyp": "^13.1.0",

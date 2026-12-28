@@ -36,6 +36,7 @@ interface ImportMetaEnv {
   readonly FEATURE_GLOBAL_WEDDING_SITE_ENABLED?: string;
   readonly FEATURE_DEV_LOGIN_DELAY?: string;
   readonly FEATURE_GLOBAL_NOTION_BACKEND?: string;
+  readonly FEATURE_GLOBAL_POSTGRES_BACKEND?: string;
   readonly FEATURE_GLOBAL_I18N?: string;
   readonly FEATURE_GLOBAL_CONTENT_LABELS_REMOVED?: string;
   readonly FEATURE_HOMEPAGE_TEASER?: string;

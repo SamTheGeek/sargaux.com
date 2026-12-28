@@ -12,6 +12,7 @@
  */
 export const UNIT_SPECS = [
   'auth-unit',
+  'db-schema-unit',
   'calendar-unit',
   'email-unit',
   'envelope-login-unit',
