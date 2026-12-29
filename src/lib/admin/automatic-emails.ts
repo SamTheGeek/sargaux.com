@@ -1,6 +1,6 @@
 /** The automatic emails as guests would get them, to look at and to send to ourselves. */
 import type { Lang } from '../../content/strings';
-import { withSaved } from '../../content/site-text';
+import { withSaved, type SavedText } from '../../content/site-text';
 import { withRecipient } from '../email';
 import { frenchReady, rsvpConfirmation, saveTheDateFrance, type AutomaticEmail, type EmailTemplate } from '../email-templates';
 import { mailOwners, type Sender } from '../guest-email';
@@ -13,9 +13,13 @@ export const isSample = (value: unknown): value is Sample => typeof value === 's
 
 const kindOf = (sample: Sample): AutomaticEmail => (sample === 'save-the-date' ? 'saveTheDate' : 'confirmation');
 
-/** Built by the code that sends, with the text as it is saved now. Shows French even before it is approved. */
-export async function sampleEmail(sample: Sample, lang: Lang): Promise<{ frenchReady: boolean; compose: (guestName: string) => EmailTemplate }> {
-  const texts = withSaved(await getSavedText()).emails;
+/** The one that shows this text. */
+export const sampleFor = (key: string): Sample =>
+  key.startsWith('emails.saveTheDate.') ? 'save-the-date' : /notAttending$/i.test(key) ? 'not-coming' : 'coming';
+
+/** Built by the code that sends, with the text as it is saved now unless given. Shows French even before it is approved. */
+export async function sampleEmail(sample: Sample, lang: Lang, saved?: SavedText): Promise<{ frenchReady: boolean; compose: (guestName: string) => EmailTemplate }> {
+  const texts = withSaved(saved ?? (await getSavedText())).emails;
   const events = await getEventCatalog('france');
   return {
     frenchReady: frenchReady(kindOf(sample), texts),

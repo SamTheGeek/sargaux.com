@@ -2,17 +2,41 @@
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { getAdminSession, signInFirst } from '../../../lib/admin/session';
 import { WEDDING_LABEL } from '../../../lib/admin/tables';
+import { listSuggestions } from '../../../lib/admin/email-words';
 import { listDrafts } from '../../../lib/guest-email';
 
 const admin = await getAdminSession(Astro);
 if (!admin) return signInFirst(Astro);
 
 const drafts = await listDrafts();
+const suggestions = await listSuggestions();
 const day = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' });
 ---
 
-<AdminLayout title="Guest email" section="/admin/email">
-  <h1>Guest email</h1>
+<AdminLayout title="Email" section="/admin/email">
+  <h1>Email</h1>
+  {
+    suggestions.length > 0 && (
+      <>
+        <h2>New words to approve ({suggestions.length})</h2>
+        <p>Suggested for the automatic emails. Guests keep getting the old words until you approve.</p>
+        <ul class="admin-list">
+          {suggestions.map((one) => (
+            <li>
+              <span>
+                <a href={`/admin/email/words/${one.id}`}>{one.text.name}</a>
+                <span class="admin-detail">
+                  {one.channel === 'chatgpt' ? 'ChatGPT' : 'Claude'}, for {one.by}, {day(one.createdAt)}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+  <p><a href="/admin/text/emails">See the automatic emails</a></p>
+  <h2>Emails you write</h2>
   <p>Ask Claude or ChatGPT to write one. It sends you both a test, then you approve it here.</p>
   <ul class="admin-list">
     {
