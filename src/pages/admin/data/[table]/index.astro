@@ -14,6 +14,7 @@ if (!admin) return signInFirst(Astro);
 const { table } = Astro.params;
 const known = isScreenTable(table) ? table : null;
 if (!known) Astro.response.status = 404;
+if (known === 'siteText') return Astro.redirect(SCREENS.siteText.path);
 const screen = known && SCREENS[known];
 const rows = known ? await listRows(known) : [];
 const removed = known ? await listRows(known, { removed: true }) : [];

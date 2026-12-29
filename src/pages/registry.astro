@@ -1,13 +1,13 @@
 ---
 import WireframeLayout from '../layouts/WireframeLayout.astro';
 import SiteFooter from '../components/SiteFooter.astro';
-import { strings } from '../content/strings';
 import Text from '../components/Text.astro';
 import { createTranslator } from '../lib/i18n';
 import { getPrimaryEventRoute } from '../lib/event-routing';
 import { fetchJoyRegistry, joyItemUrl, JOY_REGISTRY_URL } from '../lib/joy';
 import '../styles/registry.css';
 
+const { strings } = Astro.locals;
 const lang = Astro.locals.lang ?? 'en';
 const t = createTranslator(lang);
 const guest = Astro.locals.guest;

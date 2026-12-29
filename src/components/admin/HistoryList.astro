@@ -1,5 +1,6 @@
 ---
 /** Changes, newest first, each with what it did and an Undo button. */
+import Marked from './Marked.astro';
 import { moment } from '../../lib/admin/format';
 import { undoQuestion, type HistoryItem } from '../../lib/admin/history';
 
@@ -29,7 +30,7 @@ const { items } = Astro.props;
                     {row.href ? <a href={row.href}>{row.label}</a> : row.label}
                     {row.changes.map((change) => (
                       <span class="admin-detail">
-                        {change.label}: {!row.added && <del>{change.before}</del>} <ins>{change.after}</ins>
+                        {change.label}: {!row.added && <del><Marked text={change.before} /></del>} <ins><Marked text={change.after} /></ins>
                       </span>
                     ))}
                   </li>

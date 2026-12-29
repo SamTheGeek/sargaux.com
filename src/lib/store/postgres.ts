@@ -6,6 +6,7 @@
  * don't touch the database. Writes never rely on it: they lock and read the
  * rows they change, then clear it.
  */
+import type { SavedText } from '../../content/site-text';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { guests } from '../../db/schema';
@@ -99,6 +100,7 @@ export async function getEventCatalog(wedding: Wedding): Promise<EventRecord[]> 
 }
 
 /** Set at `/admin/housing`. In euros. */
+export const getSavedText = async (): Promise<SavedText> => (await getSnapshot()).data.siteText;
 export const getNightlyRoomPrice = async (): Promise<number> => (await getSnapshot()).data.nightlyRoomPrice;
 
 export async function getGuestEvents(guestId: string): Promise<EventRecord[]> {

@@ -39,6 +39,7 @@ export async function addWorld(db: Database) {
     payments: await add('payments', { vendorId: vendor, title: 'Deposit', amount: 40.5, paidOn: '2026-11-01' }),
     priceTiers: (await db.select().from(priceTiers).limit(1))[0].id,
     budgetAssumptions: Object.keys(DEFAULT_ASSUMPTIONS)[0],
+    siteText: 'france.faq.items.wifi.a',
     planningPages: await add('planningPages', { title: 'Music', body: '## Songs\n\n- One\n- Two' }),
     fileLinks: await add('fileLinks', { ownerTable: 'events', ownerId: eventIds.Ceremony, name: 'Quote', path: 'Wedding/quote.pdf' }),
     gifts: await add('gifts', { name: 'Lamp' }),

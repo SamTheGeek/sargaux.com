@@ -1,7 +1,10 @@
 /**
- * Centralised copy for all user-visible text on the site.
+ * The site's text, in English ('en') and French ('fr').
  *
- * Every string has an English ('en') and French ('fr') variant.
+ * THIS IS ONLY THE STARTING TEXT. Sam and Margaux edit it at /admin/text, and an
+ * entry they have edited says what the database says: changing its words here does
+ * nothing. This file still decides which entries exist, and their format.
+ * `text-names.ts` names them for that screen.
  *
  * IMPORTANT: French copy has been reviewed by a native French speaker
  * (see French_Location_Implementation_NY.md, June 2026). Do not regenerate,
@@ -9,7 +12,7 @@
  * Only change French text in response to an explicit, human-provided update.
  *
  * Usage in Astro pages:
- *   import { strings } from '../../content/strings';
+ *   const { strings } = Astro.locals;   // never import `strings`: it misses the edits
  *   import { createTranslator } from '../../lib/i18n';
  *   const t = createTranslator(Astro.locals.lang ?? 'en');
  *   <h1>{t(strings.nyc.rsvp.heading)}</h1>
@@ -1294,3 +1297,4 @@ export const siteText = {
 };
 
 export const strings = fillShared(siteText);
+export type SiteStrings = typeof strings;

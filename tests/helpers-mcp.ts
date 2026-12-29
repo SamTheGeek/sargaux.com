@@ -63,6 +63,7 @@ export class FakeApp {
           this.mail.push(payload);
           return 'fake';
         },
+        clearPages: async () => true,
         rebuildCalendars: async (ids) => void this.rebuilt.push(...ids),
       }
     );

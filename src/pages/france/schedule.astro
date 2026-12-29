@@ -4,7 +4,6 @@ import { generateTokenIfPossible } from '../../lib/calendar';
 import { getGuestParty, getLatestRSVPForParty } from '../../lib/store';
 import { memberUnanswered } from '../../lib/rsvp-display';
 import { memberAttendedResponse } from '../../lib/rsvp-attendance';
-import { strings } from '../../content/strings';
 import Text from '../../components/Text.astro';
 import type { LocalizedString } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
@@ -13,6 +12,7 @@ import CalendarCta from '../../components/CalendarCta.astro';
 import { features } from '../../config/features';
 import '../../styles/france-details.css';
 
+const { strings } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const guestId = Astro.locals.guestId;

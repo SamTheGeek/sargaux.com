@@ -41,6 +41,7 @@ export const TABLES = {
   payments: info(schema.payments),
   price_tiers: info(schema.priceTiers),
   budget_assumptions: info(schema.budgetAssumptions, ['key'], false),
+  site_text: info(schema.siteText, ['key'], false),
   planning_pages: info(schema.planningPages),
   file_links: info(schema.fileLinks),
   gifts: info(schema.gifts),
@@ -112,7 +113,7 @@ interface Entry {
 }
 
 /** Changing any of these can change what the guest site shows. */
-const SNAPSHOT_TABLES = new Set(['guests', 'households', 'events', 'rsvp_answers', 'rsvp_event_choices', 'budget_assumptions']);
+const SNAPSHOT_TABLES = new Set(['guests', 'households', 'events', 'rsvp_answers', 'rsvp_event_choices', 'budget_assumptions', 'site_text']);
 const CALENDAR_GUEST_COLUMNS = ['country', 'invitedNyc', 'invitedFrance', 'disabledNycAt', 'disabledFranceAt', 'removedAt'];
 const CALENDAR_EVENT_COLUMNS = [
   'wedding', 'name', 'nameFr', 'date', 'startTime', 'duration', 'location', 'locationFr',
@@ -252,6 +253,13 @@ export class ChangeBatch {
     return [...this.entries.values()].some((entry) => SNAPSHOT_TABLES.has(entry.tableName));
   }
 
+  /** Changed something the cached pages show. The RSVP pages, never cached, are the only others with event details. */
+  get pagesStale(): boolean {
+    return [...this.entries.values()].some(
+      ({ tableName, rowKey: key }) => tableName === 'site_text' || (tableName === 'budget_assumptions' && key === 'nightlyRepayment')
+    );
+  }
+
   /** Guests whose calendar file no longer matches the data. */
   async calendarGuestIds(): Promise<string[]> {
     const ids = new Set<string>();
@@ -280,7 +288,7 @@ export async function runBatch<T>(
   action: string,
   work: (batch: ChangeBatch) => Promise<T>,
   undoesBatchId?: string
-): Promise<{ value: T; batchId: string; calendarGuestIds: string[] }> {
+): Promise<{ value: T; batchId: string; calendarGuestIds: string[]; pagesStale: boolean }> {
   const { affectsSite, ...result } = await getDb().transaction(async (tx) => {
     const batch = new ChangeBatch(tx, actor, action, undoesBatchId);
     const value = await work(batch);
@@ -289,6 +297,7 @@ export async function runBatch<T>(
       value,
       batchId: batch.batchId,
       calendarGuestIds: await batch.calendarGuestIds(),
+      pagesStale: batch.pagesStale,
       affectsSite: batch.affectsSite,
     };
   });

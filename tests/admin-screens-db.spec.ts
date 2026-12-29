@@ -133,9 +133,9 @@ test.describe('pages', () => {
 
     const { ids } = await addWorld(db);
     await openLists();
-    const own: Record<string, string> = { guests: 'guests', households: 'households', events: 'events', planningPages: 'planning' };
+    const own: Record<string, string> = { guests: 'guests', households: 'households', events: 'events', planningPages: 'planning', siteText: 'text' };
     for (const [table, id] of Object.entries(ids)) {
-      expect((await open('data/[table]/index.astro', `/admin/data/${table}`, { table })).status, table).toBe(200);
+      expect((await open('data/[table]/index.astro', `/admin/data/${table}`, { table })).status, table).toBe(table === 'siteText' ? 302 : 200);
       const generic = await open('data/[table]/[id].astro', `/admin/data/${table}/${id}`, { table, id });
       if (own[table]) expect(generic.location).toBe(`/admin/${own[table]}/${id}`);
       const file = own[table] ? `${own[table]}/[id].astro` : 'data/[table]/[id].astro';

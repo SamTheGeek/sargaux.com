@@ -30,7 +30,7 @@ grant select, insert, update on
   households, guests, days, events,
   rsvp_answers, rsvp_event_choices,
   budget_categories, vendors, expenses, payments, price_tiers, budget_assumptions,
-  planning_pages, file_links,
+  site_text, planning_pages, file_links,
   gifts, gift_guests, seating_tables, seats,
   pending_changes
 to :"role";

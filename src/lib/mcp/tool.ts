@@ -16,6 +16,8 @@ export interface ToolOutput {
   data: Record<string, unknown>;
   /** Rebuilt once the change is saved. */
   calendarGuestIds?: string[];
+  /** Cached pages are cleared once the change is saved. */
+  pagesStale?: boolean;
 }
 
 export interface Tool {
@@ -61,6 +63,7 @@ export const changed = (result: ChangeResult & { id?: string }, summary?: string
     undo: 'Call undo_change with this batchId.',
   },
   calendarGuestIds: result.calendarGuestIds,
+  pagesStale: result.pagesStale,
 });
 
 export const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}… (${text.length} characters)` : text);

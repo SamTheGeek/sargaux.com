@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import netlify from '@astrojs/netlify';
 import { cacheNetlify } from '@astrojs/netlify/cache';
 import node from '@astrojs/node';
+import { PAGES_TAG } from './src/lib/page-cache.ts';
 
 // https://astro.build/config
 const useNodeAdapter = process.env.ASTRO_ADAPTER === 'node';
@@ -17,9 +18,10 @@ const useNodeAdapter = process.env.ASTRO_ADAPTER === 'node';
  * authenticated guest's cached copy.
  *
  * Netlify purges the CDN cache (including durable) on every deploy, so long
- * windows are safe: content only changes via deploys.
+ * windows are safe. Text edited in /admin clears every page with the tag
+ * (src/lib/page-cache.ts).
  */
-const contentPageCache = { maxAge: 3600, swr: 86400 };
+const contentPageCache = { maxAge: 3600, swr: 86400, tags: [PAGES_TAG] };
 
 export default defineConfig({
   output: 'server',

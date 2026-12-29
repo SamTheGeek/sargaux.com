@@ -5,10 +5,11 @@ import faviconDark from '../assets/common/favicon-dark.svg?url';
 import { getAuthenticatedGuest, AUTH_COOKIE_NAME } from '../lib/auth';
 import { isSiteEnabled, features } from '../config/features';
 import { RETURN_TO_PARAM, resolveLoginDestination } from '../lib/return-to';
-import { strings } from '../content/strings';
 import { createTranslator } from '../lib/i18n';
+import { PAGES_TAG } from '../lib/page-cache';
 import SiteFooter from '../components/SiteFooter.astro';
 
+const { strings } = Astro.locals;
 // Only redirect if site is enabled and user is logged in
 if (isSiteEnabled()) {
   const authGuest = getAuthenticatedGuest(Astro.cookies);
@@ -35,7 +36,7 @@ if (isSiteEnabled()) {
 // the middleware's Netlify-Vary header). The logged-in redirect above returns
 // before this, so authenticated variants are never cached from here.
 if (Astro.cache.enabled) {
-  Astro.cache.set({ maxAge: 3600, swr: 86400, tags: ['home'] });
+  Astro.cache.set({ maxAge: 3600, swr: 86400, tags: ['home', PAGES_TAG] });
 }
 
 const t = createTranslator(Astro.locals.lang ?? 'en');

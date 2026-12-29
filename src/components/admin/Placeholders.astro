@@ -1,0 +1,27 @@
+---
+/** The values a text can hold. Choosing one adds it (admin-text.ts). */
+import type { PlaceholderInfo } from '../../lib/admin/texts';
+
+interface Props {
+  list: PlaceholderInfo[];
+  /** Leave out the French value. */
+  english?: boolean;
+}
+const { list, english } = Astro.props;
+---
+
+<ul class="admin-list">
+  {
+    list.map((one) => (
+      <li>
+        <div>
+          <button type="button" class="admin-value" data-insert={`{${one.name}}`}>{one.name}</button>
+          <span class="admin-detail">
+            {one.meaning}. {one.example ? 'For example' : 'Now'}: {one.en}{!english && one.fr !== one.en && ` / ${one.fr}`}
+          </span>
+        </div>
+        {one.href && <a href={one.href}>Change<span class="admin-hidden"> {one.name}</span></a>}
+      </li>
+    ))
+  }
+</ul>

@@ -2,6 +2,7 @@
 import type { APIContext } from 'astro';
 import { generateToken } from '../calendar';
 import { generateAndStoreICSForGuest } from '../ics-generator';
+import { clearPages, PAGES_LATE } from '../page-cache';
 import type { Actor, AdminSession, ChangePreview, ChangeResult } from '../store/contract';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
 import { postgresBackend } from '../store/flags';
@@ -38,12 +39,6 @@ async function refreshCalendars(guestIds: string[], cache: APIContext['cache'] |
     }
   }
   return failed ? [CALENDARS_LATE] : [];
-}
-
-/** The France details page states the room price and is cached for an hour. If this fails, it catches up then. */
-async function refreshRoomPrice(cache: APIContext['cache'] | undefined): Promise<void> {
-  if (!postgresBackend() || !cache?.enabled) return;
-  await cache.invalidate({ path: '/france/details' }).catch((error) => console.error('Room price refresh failed:', error));
 }
 
 /** A preview as the confirmation window shows it. */
@@ -92,9 +87,9 @@ export async function respondToChange(
   table?: ScreenTable
 ): Promise<Response> {
   return explained(async () => {
-    const { batchId, warnings, calendarGuestIds, id } = await change();
+    const { batchId, warnings, calendarGuestIds, pagesStale, id } = await change();
     const late = await refreshCalendars(calendarGuestIds, context.cache);
-    if (table === 'budgetAssumptions') await refreshRoomPrice(context.cache);
+    if (pagesStale && postgresBackend() && !(await clearPages(context.cache))) late.push(PAGES_LATE);
     return json({ batchId, warnings: [...warnings, ...late], ...(id && { id }) } satisfies Changed);
   }, table);
 }

@@ -1,11 +1,12 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
-import { strings, type PlainString, type RichString } from '../../content/strings';
+import type { PlainString, RichString } from '../../content/strings';
 import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import { getRegistryLink } from '../../lib/registry-routing';
 
+const { strings } = Astro.locals;
 const t = createTranslator(Astro.locals.lang ?? 'en');
 const guest = Astro.locals.guest;
 const faq = strings.france.faq;

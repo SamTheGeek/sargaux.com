@@ -1,0 +1,10 @@
+---
+/** Text from the site, or from history, with its {placeholders} marked. */
+import { TEXT_VALUES } from '../../content/text-values';
+import { markedHtml } from '../../lib/admin/text-preview';
+
+interface Props {
+  text: string;
+}
+---
+<Fragment set:html={markedHtml(Astro.props.text, TEXT_VALUES)} />

@@ -5,7 +5,7 @@ import { getDb, type Executor } from '../../db/client';
 import * as schema from '../../db/schema';
 import { isUuid } from '../store/changes';
 import { fullName } from '../store/snapshot';
-import { SCREENS, WEDDING_LABEL, type Option, type ScreenTable } from './tables';
+import { SCREENS, textTitle, WEDDING_LABEL, type Option, type ScreenTable } from './tables';
 
 export type Row = Record<string, unknown>;
 
@@ -18,7 +18,7 @@ export const sqlName = (table: ScreenTable): string => getTableName(dynamic(tabl
 const BY_SQL_NAME = new Map((Object.keys(SCREENS) as ScreenTable[]).map((table) => [sqlName(table), table]));
 export const screenFor = (name: string): ScreenTable | undefined => BY_SQL_NAME.get(name);
 
-export const keyColumn = (table: ScreenTable): string => (table === 'budgetAssumptions' ? 'key' : 'id');
+export const keyColumn = (table: ScreenTable): string => (['budgetAssumptions', 'siteText'].includes(table) ? 'key' : 'id');
 
 const ORDER: Partial<Record<ScreenTable, string[]>> = {
   guests: ['lastName', 'firstName'],
@@ -29,6 +29,7 @@ const ORDER: Partial<Record<ScreenTable, string[]>> = {
   payments: ['paidOn', 'title'],
   priceTiers: ['rule', 'minGuests'],
   budgetAssumptions: ['label'],
+  siteText: ['key'],
   planningPages: ['sortOrder', 'title'],
   gifts: ['receivedDate', 'name'],
 };
@@ -44,7 +45,7 @@ export async function listRows(table: ScreenTable, { removed = false } = {}, db:
 
 /** One row, removed or not. Null for an ID that can't exist. */
 export async function getRow(table: ScreenTable, id: string | undefined, db: Executor = getDb()): Promise<Row | null> {
-  if (!id || (table !== 'budgetAssumptions' && !isUuid(id))) return null;
+  if (!id || (keyColumn(table) === 'id' && !isUuid(id))) return null;
   const source = dynamic(table);
   const [row] = await db.select().from(source).where(eq(source[keyColumn(table)], id));
   return row ?? null;
@@ -59,7 +60,9 @@ export function rowTitle(table: ScreenTable, row: Row): string {
       ? fullName(row as Parameters<typeof fullName>[0])
       : table === 'priceTiers'
         ? `${text(row.rule)}, from ${row.minGuests}`
-        : text(row.name) || text(row.title) || text(row.label);
+        : table === 'siteText'
+          ? textTitle(row.key as string)
+          : text(row.name) || text(row.title) || text(row.label);
   return title || `Untitled ${SCREENS[table].one}`;
 }
 

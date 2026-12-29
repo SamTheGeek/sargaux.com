@@ -15,11 +15,12 @@ export const NAV = [
   ['All tables', '/admin/data'],
   ['History', '/admin/history'],
   ['Events', '/admin/events'],
+  ['Site text', '/admin/text'],
   ['Security', '/admin/security'],
 ] as const;
 
 /** Kept under "More", at the end of the menu. */
-const MORE: readonly string[] = ['/admin/data', '/admin/history', '/admin/events', '/admin/security'];
+const MORE: readonly string[] = ['/admin/data', '/admin/history', '/admin/events', '/admin/text', '/admin/security'];
 export const isUnderMore = (section: string): boolean => MORE.includes(section);
 
 export type Section = (typeof NAV)[number][1];

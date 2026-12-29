@@ -2,7 +2,6 @@
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/france-lookbook.css';
 import '../../styles/lookbook.css';
-import { strings } from '../../content/strings';
 import Text from '../../components/Text.astro';
 import type { LocalizedString } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
@@ -11,6 +10,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import { buildShuffle } from '../../lib/build-shuffle';
 
+const { strings } = Astro.locals;
 const guest = Astro.locals.guest;
 const t = createTranslator(Astro.locals.lang ?? 'en');
 const lb = strings.france.lookbook;
