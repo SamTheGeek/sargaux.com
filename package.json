@@ -29,7 +29,7 @@
     "db:import": "tsx scripts/import-notion-export.ts"
   },
   "dependencies": {
-    "@astrojs/netlify": "^8.2.15",
+    "@astrojs/netlify": "^8.3.0",
     "@astrojs/node": "^11.2.0",
     "@netlify/blobs": "^11.1.12",
     "@notionhq/client": "^5.35.2",
