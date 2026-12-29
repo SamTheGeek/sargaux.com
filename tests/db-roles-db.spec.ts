@@ -85,7 +85,8 @@ test('the backup login reads every table and changes none', async ({ db }) => {
     for (const never of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) expect(await tablesWith(db, role, never)).toEqual([]);
 
     // The one job it has: a dump fails on anything it can't read or lock.
-    execFileSync('pg_dump', ['--format=custom', '--file=/dev/null', url], { stdio: 'pipe' });
+    // Linux can't flush /dev/null to disk, hence --no-sync.
+    execFileSync('pg_dump', ['--format=custom', '--no-sync', '--file=/dev/null', url], { stdio: 'pipe' });
 
     // It can switch its session back to read-write, but the grants still say no.
     await reader.execute(sql`set default_transaction_read_only = off`);
