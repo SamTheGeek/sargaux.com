@@ -281,6 +281,51 @@ test.describe('changing', () => {
     expect((await app.tool('change_record', { ...row, id: 'turnout', values: { value: 0.8 } })).done).toBe(true);
   });
 
+  test('website text is found in either language, and changes only after a preview', async ({ db }) => {
+    const { app, sam } = await setUp(db);
+    const key = 'france.faq.items.wifi.a';
+    const stored = async () => (await db.select().from(s.siteText).where(eq(s.siteText.key, key)))[0];
+    const found = await app.tool('find_site_text', { search: 'wi-fi GRATUITEMENT' });
+    expect(found.rows).toMatchObject([{ key, page: 'France › FAQ', frenchStatus: 'ready', format: 'markdown' }]);
+    const priced = await app.tool('find_site_text', { search: '{room price} booking' });
+    expect(priced.placeholders['room price'].now).toEqual({ english: expect.stringMatching(/^€\d/), french: expect.stringContaining('€') });
+    const toDo = (await app.tool('find_site_text', { frenchToDo: true })).rows;
+    expect(toDo.length).toBeGreaterThan(0);
+    expect(toDo.every((row: { frenchStatus: string }) => row.frenchStatus !== 'ready')).toBe(true);
+
+    // The English alone: the French stays, to be checked.
+    const long = `Yes. ${'Everywhere. '.repeat(40)}`;
+    const preview = await app.tool('edit_site_text', { key, english: long });
+    expect(preview.rows[0]).toMatchObject({ before: { frenchStatus: 'ready' }, after: { english: long, french: found.rows[0].french, frenchStatus: 'check' } });
+    expect(await stored()).toBeUndefined();
+    expect(app.cleared).toBe(0);
+    const { batchId } = await app.tool('edit_site_text', { key, english: long, code: preview.code });
+    expect(await stored()).toMatchObject({ en: long, frenchStatus: 'check' });
+    expect((await db.select().from(s.auditLog).where(eq(s.auditLog.batchId, batchId)))[0]).toMatchObject({ channel: 'claude', adminId: sam.id });
+    expect(app.cleared).toBe(1);
+
+    // An edit on /admin after the preview wins.
+    const late = await app.tool('edit_site_text', { key, english: 'No.' });
+    await recordStore.update('siteText', key, { en: 'Yes!' }, { channel: 'admin' });
+    expect((await app.tool('edit_site_text', { key, english: 'No.', code: late.code })).isError).toBe(true);
+    expect((await stored()).en).toBe('Yes!');
+
+    await app.twice('edit_site_text', { key, french: 'Oui.', frenchFrom: 'assistant' });
+    expect(await stored()).toMatchObject({ fr: 'Oui.', frenchStatus: 'check' });
+    const given = await app.twice('edit_site_text', { key, french: 'Oui !', frenchFrom: 'person' });
+    expect(await stored()).toMatchObject({ fr: 'Oui !', frenchStatus: 'ready' });
+    await app.twice('edit_site_text', { key, english: 'Yes, all over.', frenchStillRight: true });
+    expect((await stored()).frenchStatus).toBe('ready');
+    expect((await app.tool('undo_change', { batchId: given.applied.batchId })).isError).toBe(true);
+
+    const refused: Record<string, unknown>[] = [
+      { key }, { key: 'nope', english: 'x' }, { key, french: 'Oui' }, { key, frenchFrom: 'person', english: 'x' },
+      { key: priced.rows[0].key, english: 'Cheap' }, { key, english: ' ' }, { key: toDo[0].key, english: 'x', frenchStillRight: true },
+    ];
+    for (const input of refused) expect((await app.tool('edit_site_text', input)).isError, JSON.stringify(input)).toBe(true);
+    expect((await app.tool('change_record', { table: 'siteText', id: key, values: { en: 'x' } })).isError).toBe(true);
+  });
+
   test('details that decide who is counted, or where email goes, need a preview', async ({ db }) => {
     const { app, home } = await setUp(db);
     const [odile] = home.guests;

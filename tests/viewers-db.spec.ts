@@ -78,8 +78,8 @@ test.describe('what a viewer’s app can see', () => {
     ]);
     expect(tools.every((tool: { annotations: { readOnlyHint: boolean } }) => tool.annotations.readOnlyHint)).toBe(true);
     const about = JSON.stringify((await app.request('server/discover')).body) + JSON.stringify(tools);
-    expect(about).not.toMatch(/budget|gift|history|vendor|expense|wedding:(read|write)/i);
-    for (const name of ['get_budget', 'edit_guest', 'list_email_drafts', 'send_test_email', 'read_notes']) {
+    expect(about).not.toMatch(/budget|gift|history|vendor|expense|website text|wedding:(read|write)/i);
+    for (const name of ['get_budget', 'edit_guest', 'list_email_drafts', 'send_test_email', 'read_notes', 'find_site_text', 'edit_site_text']) {
       const refused = await app.request('tools/call', { name, arguments: {} });
       expect(refused.body.error, name).toMatchObject({ code: -32602 });
       expect(refused.headers.get('www-authenticate')).toBeNull();

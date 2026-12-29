@@ -48,6 +48,7 @@ export const MODERN = '2026-07-28';
 export class FakeApp {
   readonly mail: EmailPayload[] = [];
   readonly rebuilt: string[] = [];
+  cleared = 0;
   constructor(readonly token: string | null) {}
 
   /** Exactly what is given, for getting things wrong. */
@@ -63,7 +64,7 @@ export class FakeApp {
           this.mail.push(payload);
           return 'fake';
         },
-        clearPages: async () => true,
+        clearPages: async () => Boolean(++this.cleared),
         rebuildCalendars: async (ids) => void this.rebuilt.push(...ids),
       }
     );
