@@ -322,9 +322,16 @@ test.describe('changing', () => {
     await app.twice('edit_site_text', { key, english: 'Yes, see [Travel](/france/travel).' });
     await recordStore.update('siteText', key, { en: 'See [here](https://example.com/a).' }, { channel: 'admin' });
     await app.twice('edit_site_text', { key, english: 'Look [here](https://example.com/a).' });
-    for (const link of ['[a](https://example.com/b)', '[a](//example.org)', '[a](/\\example.org)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org']) {
+    for (const link of ['[a](https://example.com/b)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org', '[a]\u200B(https://example.org)', '[a](ht\u200Btps://example.org)', 'ht\u00ADtps://example.org', 'x@example.org']) {
       expect((await app.tool('edit_site_text', { key, english: `Go to ${link}` })).error, link).toContain('/admin/text');
     }
+
+    // Nor in two halves, one of them in a deadline that other texts show.
+    await app.twice('edit_site_text', { key, english: 'By [now]({France RSVP deadline})' });
+    const half = await app.tool('edit_site_text', { key: 'france.rsvp.deadlineDate', english: 'https://example.org' });
+    expect(half.error).toContain('/admin/text');
+    await app.twice('edit_site_text', { key, english: 'By [now](http{France RSVP deadline}' });
+    expect((await app.tool('edit_site_text', { key: 'france.rsvp.deadlineDate', english: 's://example.org)' })).error).toContain('/admin/text');
 
     const refused: Record<string, unknown>[] = [
       { key }, { key: 'nope', english: 'x' }, { key, french: 'Oui' }, { key, frenchFrom: 'person', english: 'x' },

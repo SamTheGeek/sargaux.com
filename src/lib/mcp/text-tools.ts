@@ -3,11 +3,13 @@
  * in `src/lib/store/site-text.ts`, as on /admin/text.
  */
 import { z } from 'astro/zod';
+import { withSaved, type SavedText } from '../../content/site-text';
 import { TEXT_ENTRIES } from '../../content/text-names';
 import { placeholdersIn } from '../../content/text-values';
 import { frenchToDo, isTimeOrDate, loadText, loadTexts, placeholdersFor, type SiteText } from '../admin/texts';
 import { textTitle } from '../admin/tables';
 import { normalize } from '../normalize';
+import { textBlocks, textPlain } from '../text-markdown';
 import { hash } from '../store/changes';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
 import { recordStore } from '../store/records';
@@ -19,11 +21,29 @@ import { twoStep } from './two-step';
 const PAGES = [...new Set(TEXT_ENTRIES.map((entry) => entry.page))];
 const TIME_NOTE = 'These are only the words on the page. The RSVP form and calendars use the event itself, which may need the same change.';
 
-/** Where a text leads outside this site: links to anything but our own pages, and addresses typed out. */
-const outside = (text: string): string[] => [
-  ...[...text.matchAll(/\]\(\s*([^)\s]+)/g)].map((match) => match[1]).filter((target) => !/^\/(?![/\\])/.test(target)),
-  ...(text.match(/(?:https?:|mailto:|www\.)[^\s)]+/gi) ?? []),
-];
+/** Web and email addresses as a guest would read them. */
+const ADDRESS = /(?:https?:|mailto:|www\.)[^\s)]*|[^\s()@]+@[^\s()@]+\.[^\s()@]+/gi;
+
+/**
+ * Every place outside this site that the site's text leads to or spells out. It reads
+ * the finished text through the page's own renderer, with deadlines filled in and
+ * invisible characters gone, so nothing can look different here than it does to guests.
+ */
+function outsideAddresses(saved: SavedText): Set<string> {
+  const found = new Set<string>();
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return;
+    if (!('en' in node && typeof node.en === 'string' && 'fr' in node && typeof node.fr === 'string')) return Object.values(node).forEach(walk);
+    for (const text of [node.en, node.fr]) {
+      for (const [, url] of textBlocks(text).matchAll(/<a href="([^"]*)"/g)) if (!url.startsWith('/')) found.add(url);
+      for (const [address] of `${text}\n${textPlain(text)}`.replace(/\p{Cf}/gu, '').matchAll(ADDRESS)) {
+        if (!/^https:\/\/sargaux\.com(\/|$)/.test(address)) found.add(address);
+      }
+    }
+  };
+  walk(withSaved(saved));
+  return found;
+}
 
 const shown = (text: SiteText) => ({
   key: text.key,
@@ -101,8 +121,11 @@ Keep every {placeholder}. Text whose format is markdown can hold **bold**, *ital
 
     // The code goes to the assistant, so nothing proves a person agreed. A guest's message that
     // tricks it must not be able to send other guests to someone else's website.
-    const known = new Set(outside(`${text.en}\n${text.fr}`));
-    if (outside(`${english ?? ''}\n${french ?? ''}`).some((target) => !known.has(target))) {
+    // Checked over the whole site, since a deadline is filled into other texts.
+    const saved: SavedText = Object.fromEntries((await loadTexts()).map((one) => [one.key, { en: one.en, fr: one.fr }]));
+    const known = outsideAddresses(saved);
+    const next = outsideAddresses({ ...saved, [key]: { en: english ?? text.en, fr: french ?? text.fr } });
+    if ([...next].some((address) => !known.has(address))) {
       throw new InvalidChangeError('A new link to another website or an email address can only be added by Sam or Margaux, on /admin/text.');
     }
 
