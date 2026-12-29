@@ -1,0 +1,39 @@
+---
+/** Which nights each person in a household sleeps at the Village. */
+export interface Sleeper {
+  id: string;
+  name: string;
+  friday: boolean;
+  saturday: boolean;
+  /** They haven’t said, which isn’t the same as not staying. */
+  unknown: boolean;
+}
+interface Props {
+  people: Sleeper[];
+}
+const { people } = Astro.props;
+const OPTIONS = [['both', 'Friday and Saturday'], ['friday', 'Friday only'], ['saturday', 'Saturday only'], ['none', 'Not staying']];
+const current = ({ friday, saturday, unknown }: Sleeper) =>
+  friday && saturday ? 'both' : friday ? 'friday' : saturday ? 'saturday' : unknown ? '' : 'none';
+---
+
+<details>
+  <summary>Change nights<span class="admin-hidden">: {people.map((person) => person.name).join(', ')}</span></summary>
+  <form class="admin-form" data-nights>
+    {
+      people.map((person) => (
+        <label class="admin-field" data-field={person.id}>
+          {person.name}
+          {/* Firefox would otherwise keep an old choice after a reload. */}
+          <select autocomplete="off">
+            {current(person) === '' && <option value="" selected>Hasn’t said</option>}
+            {OPTIONS.map(([value, label]) => <option value={value} selected={value === current(person)}>{label}</option>)}
+          </select>
+        </label>
+      ))
+    }
+    <div class="admin-actions">
+      <button type="submit" class="btn btn-primary admin-small">Save nights</button>
+    </div>
+  </form>
+</details>

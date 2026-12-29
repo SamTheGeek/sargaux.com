@@ -73,6 +73,9 @@ export async function loadFacts(db: Executor): Promise<BudgetFacts> {
           stayingFriday: rsvpAnswers.stayingFriday,
           stayingSaturday: rsvpAnswers.stayingSaturday,
           accommodation: sql<string | null>`${rsvpSubmissions.details} ->> 'accommodation'`,
+          // The room request is the household's. This is one person said to stay neither night.
+          stayingNeither: sql<boolean>`coalesce(${rsvpSubmissions.payload} @> jsonb_build_object('answers', jsonb_build_array(
+            jsonb_build_object('guestId', ${rsvpAnswers.guestId}, 'stayingFriday', false, 'stayingSaturday', false))), false)`,
         })
         .from(rsvpAnswers)
         .innerJoin(rsvpSubmissions, eq(rsvpSubmissions.id, rsvpAnswers.submissionId));
@@ -117,7 +120,7 @@ export async function loadFacts(db: Executor): Promise<BudgetFacts> {
         if (answer.wedding === 'france') {
           guest.stayingFriday = answer.stayingFriday;
           guest.stayingSaturday = answer.stayingSaturday;
-          guest.nightsUnknown = !answer.stayingFriday && !answer.stayingSaturday && answer.accommodation !== 'no';
+          guest.nightsUnknown = !answer.stayingFriday && !answer.stayingSaturday && answer.accommodation !== 'no' && !answer.stayingNeither;
         }
       }
 

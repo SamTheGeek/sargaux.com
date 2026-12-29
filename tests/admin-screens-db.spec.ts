@@ -150,6 +150,21 @@ test.describe('pages', () => {
     expect(await waiting('nyc')).not.toContain('Quill');
   });
 
+  test('Housing offers nights for everyone coming, and nobody else', async ({ db }) => {
+    const { ids } = await addWorld(db);
+    const html = await (await pages.open('admin/housing.astro', await adminBrowser(db), '/admin/housing')).text();
+    const offered = [...html.matchAll(/<label[^>]* data-field="([^"]{36})"/g)].map((match) => match[1]);
+    expect(offered).toEqual([ids.guests]);
+  });
+
+  test('More is marked only on the pages inside it', async ({ db }) => {
+    await addWorld(db);
+    const browser = await adminBrowser(db);
+    const marked = async (file: string) => (await (await pages.open(`admin/${file}`, browser, '/admin/x')).text()).includes('data-current');
+    expect(await marked('history.astro')).toBe(true);
+    expect(await marked('housing.astro')).toBe(false);
+  });
+
   test('guest filters', async ({ db }) => {
     await addWorld(db);
     const browser = await adminBrowser(db);

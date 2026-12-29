@@ -123,6 +123,18 @@ function normalizeInput(input: GuestActionInput): GuestActionInput {
         note: input.note === undefined ? undefined : plainText(input.note, 'note', 10_000),
       };
     }
+    case 'rsvp.nights': {
+      if (!Array.isArray(input.nights)) throw new InvalidChangeError('Choose at least one guest.');
+      const ids = uniqueIds(input.nights.map((one) => one?.guestId), 'guest');
+      if (ids.length !== input.nights.length) throw new InvalidChangeError('Someone is listed twice.');
+      const nights = input.nights.map(({ guestId, stayingFriday, stayingSaturday }) => {
+        if (typeof stayingFriday !== 'boolean' || typeof stayingSaturday !== 'boolean') {
+          throw new InvalidChangeError('Say for each night whether they are staying.');
+        }
+        return { guestId: guestId.toLowerCase(), stayingFriday, stayingSaturday };
+      });
+      return { action: input.action, nights: nights.sort((a, b) => (a.guestId < b.guestId ? -1 : 1)) };
+    }
     case 'rsvp.reset':
       if (!isWedding(input.wedding)) throw new InvalidChangeError('Choose NYC or France.');
       return { action: input.action, guestIds: uniqueIds(input.guestIds, 'guest'), wedding: input.wedding };
@@ -244,6 +256,51 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
       ],
       async execute(batch) {
         await recordAnswers(batch, input, recorded, household);
+      },
+    };
+  },
+
+  async 'rsvp.nights'(tx, { nights }, lock) {
+    const wedding = 'france';
+    const rows = await requireGuests(tx, nights.map((one) => one.guestId), lock);
+    const household = await readGuests(tx, and(inArray(guests.householdId, rows.map((row) => row.householdId)), notRemoved)!, lock);
+    const { answers, choices } = await readAnswers(tx, household.map((row) => row.id), wedding);
+    // Cancelled events included, so their choices survive if the event comes back.
+    const chosenBy = (row: GuestRow) => choices.filter((choice) => choice.guestId === row.id && choice.attending).map((choice) => choice.eventId);
+    // Some answers came from Notion as events they were coming to, without a reply.
+    const isComing = (row: GuestRow) =>
+      isInvited(row, wedding) && !disabledWeddings(row).includes(wedding) && (answers.get(row.id)?.attending ?? chosenBy(row).length > 0);
+    const absent = rows.filter((row) => !isComing(row));
+    if (absent.length > 0) {
+      throw new InvalidChangeError(`Not recorded as coming to France: ${names(absent)}. Record their reply first.`);
+    }
+    const recorded = rows.map((guest): FullAnswer => {
+      const { stayingFriday, stayingSaturday } = nights.find((one) => one.guestId === guest.id)!;
+      return { guest, attending: true, eventIds: chosenBy(guest), stayingFriday, stayingSaturday };
+    });
+    const say = (friday: unknown, saturday: unknown, neither: string) =>
+      [friday && 'Friday', saturday && 'Saturday'].filter(Boolean).join(' and ') || neither;
+    return {
+      summary: `Change the nights at the Village for ${names(rows)}. The rest of their reply stays the same and no email is sent.`,
+      warnings: [],
+      rows: recorded.map(({ guest, stayingFriday, stayingSaturday }) => {
+        const before = answers.get(guest.id);
+        return {
+          table: 'rsvp_answers',
+          key: `${guest.id}:${wedding}`,
+          label: fullName(guest),
+          before: say(before?.stayingFriday, before?.stayingSaturday, 'no nights recorded'),
+          after: say(stayingFriday, stayingSaturday, 'not staying'),
+        };
+      }),
+      depends: [
+        household,
+        household.map((row) => answers.get(row.id) ?? null),
+        choices.sort((a, b) => (a.guestId + a.eventId < b.guestId + b.eventId ? -1 : 1)),
+      ],
+      async execute(batch) {
+        const told = recorded.map(({ guest, ...answer }) => ({ guestId: guest.id, ...answer }));
+        await recordAnswers(batch, { action: 'rsvp.record', wedding, answers: told, receivedVia: 'other', note: 'Only the nights were changed.' }, recorded, household);
       },
     };
   },

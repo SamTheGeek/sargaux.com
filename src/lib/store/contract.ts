@@ -96,6 +96,8 @@ export type GuestActionInput =
       /** For Sam and Margaux only. Goes in the submission's `notes`. */
       note?: string;
     }
+  /** Which nights people already coming to France sleep at the Village. The rest of their answer stays. */
+  | { action: 'rsvp.nights'; nights: { guestId: string; stayingFriday: boolean; stayingSaturday: boolean }[] }
   | { action: 'rsvp.reset'; guestIds: string[]; wedding: Wedding }
   /** `guestIds` move out together into one new household. */
   | { action: 'household.split'; householdId: string; guestIds: string[]; label?: string }

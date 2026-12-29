@@ -434,6 +434,7 @@ It must be set for Builds **and** Functions, or the scheduled calendar refresh k
 - **A guest is at most one of** plus-one, child, baby or staff (`src/lib/guest-kind.ts`; the database refuses two).
 - **Nobody can be newly invited to a wedding that has taken place** (`src/lib/store/over.ts`).
 - **France rooms**: `guests.room_paid` is what someone paid us back for their bed, marked at `/admin/housing`. **The nightly price is set only there** (`budget_assumptions.nightlyRepayment`). The budget, what households owe, the RSVP form and the France details page all read it through `getNightlyRoomPrice()` or the budget; a price on a "Per housed guest" expense is ignored. On Notion the site uses `DEFAULT_ASSUMPTIONS`. The budget's totals already have the money we expect back taken off, including an average stay for guests who haven't said which nights.
+- **France nights** are changed at `/admin/housing` (`rsvp.nights` in `src/lib/store/actions.ts`), for people already recorded as coming. It keeps the rest of their reply. "Not staying" and "hasn't said" are different: the budget expects an average stay from the second, and `loadFacts` tells them apart by the reply on record.
 - **Tests don't use either real backend**: the browser suite and the `*-db` specs each make a throwaway Postgres database (see "Test infrastructure notes").
 - **Adding a guest, RSVP or event column**: `tests/copy-back-unit.spec.ts` fails until `scripts/lib/copy-back.ts` copies it to Notion or says why not.
 

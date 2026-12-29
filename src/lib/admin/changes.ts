@@ -57,7 +57,7 @@ export interface Question {
 
 /** One side of a preview row in words. Empty when the summary already says it. */
 function tell(table: string, value: unknown): string {
-  if (table === 'rsvp_answers') {
+  if (table === 'rsvp_answers' && typeof value !== 'string') {
     const answer = value as { attending: boolean | null; events?: string[]; stayingFriday?: boolean; stayingSaturday?: boolean } | null;
     if (!answer || answer.attending === null) return 'no reply';
     if (!answer.attending) return 'not coming';
