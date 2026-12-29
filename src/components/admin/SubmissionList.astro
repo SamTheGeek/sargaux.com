@@ -1,0 +1,37 @@
+---
+/** Every reply and reset on record. What guests wrote is marked as theirs. */
+import { moment } from '../../lib/admin/format';
+import { renderMarkdown } from '../../lib/admin/markdown';
+import type { Submission } from '../../lib/admin/people';
+import { WEDDING_LABEL } from '../../lib/admin/tables';
+
+interface Props {
+  submissions: Submission[];
+}
+const { submissions } = Astro.props;
+const HOW: Record<string, string> = { website: 'on the website', other: 'another way', phone: 'by phone', text: 'by text', email: 'by email', mail: 'by mail' };
+const STATUS: Record<string, string> = { Attending: 'Coming', Declined: 'Not coming', Partial: 'Some coming' };
+---
+
+{submissions.length === 0 && <p>None yet.</p>}
+<ul class="admin-list" hidden={submissions.length === 0}>
+  {
+    submissions.map((submission) => (
+      <li>
+        <div class="admin-grow">
+          <strong>
+            {WEDDING_LABEL[submission.wedding]}: {submission.kind === 'reset' ? 'reset to no reply' : STATUS[submission.status ?? '']}
+          </strong>
+          <span class="admin-detail">
+            {moment(submission.submittedAt)}
+            {submission.receivedVia && `, ${HOW[submission.receivedVia] ?? submission.receivedVia}`}
+          </span>
+          {submission.guestsAttending && <span class="admin-detail">Coming: {submission.guestsAttending}</span>}
+          {submission.dietary && <span class="admin-detail">Dietary, as they wrote it: {submission.dietary}</span>}
+          {submission.message && <span class="admin-detail">Message from them: {submission.message}</span>}
+          {submission.notes && <div class="admin-detail admin-prose">Your note: <Fragment set:html={renderMarkdown(submission.notes)} /></div>}
+        </div>
+      </li>
+    ))
+  }
+</ul>

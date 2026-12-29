@@ -69,6 +69,12 @@ export const strings = {
   global: {
     siteName:     s('Chez Sargaux', 'Chez Sargaux'),
     rsvpBtn:      s('RSVP', 'RSVP'),
+    // Shown while `global.rsvpMaintenance` is on.
+    // French provided by Sam (2026-12-29) — do not machine-translate
+    rsvpMaintenance: s(
+      "RSVPs are paused for a short while as we do some upkeep. Anything you've already sent us is safe. Please try again in an hour or two.",
+      'Les réponses sont temporairement suspendues pendant que nous effectuons une petite maintenance. Pas d’inquiétude, toutes les réponses que vous nous avez déjà envoyées sont bien enregistrées. Merci de réessayer dans une heure ou deux !'
+    ),
     registry:     s('Registry', 'Liste de mariage'),
     logout:       s('Logout', 'Se déconnecter'),
     explore:      s('Explore', 'Explorer'),
@@ -86,6 +92,12 @@ export const strings = {
     emailRequiredShort: s('Required', 'Champ obligatoire'),
     emailInvalid:       s('Invalid email', 'Adresse e-mail invalide'),
     sessionExpired:     s('Your session has expired — please log in again.', 'Votre session a expiré — veuillez vous reconnecter'),
+    rsvpHouseholdChanged: s(
+      'Your invitation has changed since you opened this page. Please reload the page and send your RSVP again.',
+      'Votre invitation a changé depuis l’ouverture de cette page. Veuillez recharger la page et renvoyer votre RSVP.'
+    ),
+    noAnswerYet: s('No answer yet', 'Pas encore de réponse'),
+    answerForEveryone: s('Please choose an answer for each person.', 'Veuillez indiquer une réponse pour chaque personne.'),
     // French provided by Sam (2026-07-04) — do not machine-translate
     savingBtn:    s('Saving', 'Enregistrement'),
     toggle: {

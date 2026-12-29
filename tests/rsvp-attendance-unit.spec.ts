@@ -20,14 +20,14 @@ function member(name: string, id = `guest-${normalize(name).replace(/\s+/g, '-')
   return { id, name, normalizedName: normalize(name) };
 }
 
-const camille = member('Camille Muller');
-const theo = member('Théo Muller');
+const odile = member('Odile Fournel');
+const theo = member('Théo Fournel');
 
 function response(overrides: Partial<StoredAttendance>): StoredAttendance {
   return {
     status: 'Attending',
-    guestIds: [camille.id, theo.id],
-    guestsAttending: 'Camille Muller, Théo Muller',
+    guestIds: [odile.id, theo.id],
+    guestsAttending: 'Odile Fournel, Théo Fournel',
     ...overrides,
   };
 }
@@ -36,8 +36,8 @@ test.describe('memberAttendedResponse — recorded attendance', () => {
   test('an explicit true wins over a Declined status', () => {
     expect(
       memberAttendedResponse(
-        response({ status: 'Declined', guestsAttending: '', attendanceById: { [camille.id]: true } }),
-        camille
+        response({ status: 'Declined', guestsAttending: '', attendanceById: { [odile.id]: true } }),
+        odile
       )
     ).toBe(true);
   });
@@ -45,15 +45,15 @@ test.describe('memberAttendedResponse — recorded attendance', () => {
   test('an explicit false wins over an Attending status and a matching name', () => {
     expect(
       memberAttendedResponse(
-        response({ attendanceById: { [camille.id]: false } }),
-        camille
+        response({ attendanceById: { [odile.id]: false } }),
+        odile
       )
     ).toBe(false);
   });
 
   test('a member missing from the recorded map falls through to Status', () => {
     expect(
-      memberAttendedResponse(response({ attendanceById: { [theo.id]: false } }), camille)
+      memberAttendedResponse(response({ attendanceById: { [theo.id]: false } }), odile)
     ).toBe(true);
   });
 });
@@ -61,15 +61,15 @@ test.describe('memberAttendedResponse — recorded attendance', () => {
 test.describe('memberAttendedResponse — Status against the relation', () => {
   test('Attending settles a member on the relation without reading names', () => {
     // Her Guest List surname has changed since she replied.
-    const renamed = member('Camille Garnier', camille.id);
+    const renamed = member('Odile Lacombe', odile.id);
     expect(memberAttendedResponse(response({}), renamed)).toBe(true);
   });
 
   test('Declined settles a member on the relation even if still named', () => {
     expect(
       memberAttendedResponse(
-        response({ status: 'Declined', guestsAttending: 'Camille Muller' }),
-        camille
+        response({ status: 'Declined', guestsAttending: 'Odile Fournel' }),
+        odile
       )
     ).toBe(false);
   });
@@ -77,13 +77,13 @@ test.describe('memberAttendedResponse — Status against the relation', () => {
   test('Partial falls through to the attendee names', () => {
     expect(
       memberAttendedResponse(
-        response({ status: 'Partial', guestsAttending: 'Théo Muller' }),
-        camille
+        response({ status: 'Partial', guestsAttending: 'Théo Fournel' }),
+        odile
       )
     ).toBe(false);
     expect(
       memberAttendedResponse(
-        response({ status: 'Partial', guestsAttending: 'Théo Muller' }),
+        response({ status: 'Partial', guestsAttending: 'Théo Fournel' }),
         theo
       )
     ).toBe(true);
@@ -91,10 +91,10 @@ test.describe('memberAttendedResponse — Status against the relation', () => {
 
   test('a Partial row still cannot resolve a renamed member', () => {
     // The one gap names cannot close, and why the recorded map exists.
-    const renamed = member('Camille Garnier', camille.id);
+    const renamed = member('Odile Lacombe', odile.id);
     expect(
       memberAttendedResponse(
-        response({ status: 'Partial', guestsAttending: 'Camille Muller' }),
+        response({ status: 'Partial', guestsAttending: 'Odile Fournel' }),
         renamed
       )
     ).toBe(false);
@@ -106,13 +106,13 @@ test.describe('memberAttendedResponse — Status against the relation', () => {
     // recorded map says so — name matching alone would show them unchecked,
     // and an unrelated update (dietary edit, partner change) would then
     // silently persist a decline for them.
-    const renamed = member('Camille Garnier', camille.id);
+    const renamed = member('Odile Lacombe', odile.id);
     expect(
       memberAttendedResponse(
         response({
           status: 'Partial',
-          guestsAttending: 'Camille Muller',
-          attendanceById: { [camille.id]: true, [theo.id]: false },
+          guestsAttending: 'Odile Fournel',
+          attendanceById: { [odile.id]: true, [theo.id]: false },
         }),
         renamed
       )
@@ -124,15 +124,15 @@ test.describe('memberAttendedResponse — members off the relation', () => {
   test('Status is not applied to someone the response does not cover', () => {
     // A household can be wider than the party that submitted; an Attending
     // response must not sweep in a member it never asked.
-    const cousin = member('Amandine Muller');
+    const cousin = member('Amandine Fournel');
     expect(memberAttendedResponse(response({}), cousin)).toBe(false);
   });
 
   test('but their name still counts if the response lists them', () => {
-    const cousin = member('Amandine Muller');
+    const cousin = member('Amandine Fournel');
     expect(
       memberAttendedResponse(
-        response({ guestsAttending: 'Camille Muller, Amandine Muller' }),
+        response({ guestsAttending: 'Odile Fournel, Amandine Fournel' }),
         cousin
       )
     ).toBe(true);
@@ -141,7 +141,7 @@ test.describe('memberAttendedResponse — members off the relation', () => {
   test('matches names through accents and casing', () => {
     expect(
       memberAttendedResponse(
-        response({ guestIds: [], guestsAttending: 'theo muller' }),
+        response({ guestIds: [], guestsAttending: 'theo fournel' }),
         theo
       )
     ).toBe(true);

@@ -1,0 +1,33 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { WEDDING_LABEL } from '../../../lib/admin/tables';
+import { listDrafts } from '../../../lib/guest-email';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const drafts = await listDrafts();
+const day = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' });
+---
+
+<AdminLayout title="Guest email" section="/admin/email">
+  <h1>Guest email</h1>
+  <p>Ask Claude or ChatGPT to write one. It sends you both a test, then you approve it here.</p>
+  <ul class="admin-list">
+    {
+      drafts.map((draft) => (
+        <li>
+          <span>
+            <a href={`/admin/email/${draft.id}`}>{draft.subject}</a>
+            <span class="admin-detail">
+              {WEDDING_LABEL[draft.wedding]}, {draft.language === 'fr' ? 'French' : 'English'}, {draft.stage}, {draft.sent > 0 ? `${draft.sent} of ` : ''}
+              {draft.recipients} {draft.recipients === 1 ? 'person' : 'people'}, {day(draft.createdAt)}
+            </span>
+          </span>
+        </li>
+      ))
+    }
+    {drafts.length === 0 && <li>No emails yet.</li>}
+  </ul>
+</AdminLayout>

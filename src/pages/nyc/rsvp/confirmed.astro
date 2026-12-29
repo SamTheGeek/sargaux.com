@@ -1,8 +1,8 @@
 ---
 import WireframeLayout from '../../../layouts/WireframeLayout.astro';
-import { getGuestParty, getGuestEvents, getLatestRSVPForParty } from '../../../lib/notion';
+import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../../lib/store';
 import { generateTokenIfPossible } from '../../../lib/calendar';
-import { getAttendingNames, formatEventDate, redactEmail, sortEventsByDateTime } from '../../../lib/rsvp-display';
+import { getAttendingNames, formatEventDate, redactEmail, sortEventsByDateTime, confirmedAttending, memberUnanswered } from '../../../lib/rsvp-display';
 import { localizeEvent } from '../../../lib/event-i18n';
 import mBulletSrc from '../../../assets/nyc/subway-bullet-m.svg?url';
 import sfBulletSrc from '../../../assets/nyc/subway-bullet-sf.svg?url';
@@ -99,7 +99,7 @@ if (isDevMock) {
   };
 } else if (guestId) {
   try {
-    party = await getGuestParty(guestId);
+    party = await getRsvpParty(guestId, 'nyc');
     const events = (await getGuestEvents(guestId)).filter((event) => event.wedding === 'nyc');
     coreEvents = sortEventsByDateTime(events.filter((event) => event.type === 'Core'));
     optionalEvents = sortEventsByDateTime(events.filter((event) => event.type === 'Optional'));
@@ -229,7 +229,8 @@ const submittedAtFallback = submittedAtISO
         <section class="rsvp-section page-content">
           <div class="guest-list">
             {party.map((partyGuest) => {
-              const isAttending = attendingNames.has(partyGuest.name);
+              const isAttending = confirmedAttending(existingRSVP, partyGuest);
+              const unanswered = memberUnanswered(existingRSVP, partyGuest);
               return (
                 <div
                   class:list={[
@@ -242,7 +243,7 @@ const submittedAtFallback = submittedAtISO
                   <div class="guest-info guest-info--static">
                     <span class="guest-name-static">{partyGuest.name}</span>
                     <span class="guest-status">
-                      {isAttending ? t(strings.global.attending) : t(strings.global.notAttending)}
+                      {unanswered ? t(strings.global.noAnswerYet) : isAttending ? t(strings.global.attending) : t(strings.global.notAttending)}
                     </span>
                   </div>
                 </div>

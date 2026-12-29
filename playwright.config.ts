@@ -92,7 +92,8 @@ export default defineConfig({
     {
       name: 'chromium',
       // The mutating suite is excluded here and runs as its own project below
-      testIgnore: [MUTATING_SPEC, ...unitSpecIgnore],
+      // Database specs need local Postgres and run with `npm run test:db`.
+      testIgnore: [MUTATING_SPEC, '**/*-db.spec.ts', ...unitSpecIgnore],
       use: {
         ...devices['Desktop Chrome'],
         ...(preinstalledChromium

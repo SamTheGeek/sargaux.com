@@ -162,6 +162,13 @@ test.describe('reminder-general body Markdown', () => {
     expect(html).toContain('&quot;quoted&quot;');
   });
 
+  test('a body of brackets takes no time', () => {
+    const start = performance.now();
+    render('['.repeat(200_000));
+    render('[a](https://'.repeat(20_000));
+    expect(performance.now() - start).toBeLessThan(4000);
+  });
+
   test('stray indentation and invisible paste characters are dropped', () => {
     const { html, text } = render('First.\n\u2800\n Second.');
     expect(html).toContain('>First.</p>');

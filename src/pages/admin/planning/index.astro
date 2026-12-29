@@ -1,0 +1,29 @@
+---
+import PageTree from '../../../components/admin/PageTree.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { listRows, rowTitle } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath } from '../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const pages = await listRows('planningPages');
+const removed = await listRows('planningPages', { removed: true });
+---
+
+<AdminLayout title="Planning pages" section="/admin/planning">
+  <h1>Planning pages</h1>
+  <p><a href="/admin/planning/new">Add a page</a></p>
+  <PageTree pages={pages} parent={null} />
+  {
+    removed.length > 0 && (
+      <details>
+        <summary>Removed pages ({removed.length})</summary>
+        <ul class="admin-list">
+          {removed.map((page) => <li><a href={editPath('planningPages', page.id as string)}>{rowTitle('planningPages', page)}</a></li>)}
+        </ul>
+      </details>
+    )
+  }
+</AdminLayout>

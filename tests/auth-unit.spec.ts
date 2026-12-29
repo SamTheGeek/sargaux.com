@@ -186,12 +186,12 @@ test.describe('Auth Module — Name Normalization', () => {
   test('removes apostrophes regardless of form', async () => {
     // iOS smart punctuation types U+2019 (’) when the guest presses ' — all
     // apostrophe-like characters must collapse to the same normalized name.
-    expect(normalize("Rebecca O'Reilly")).toBe('rebecca oreilly'); // straight U+0027
-    expect(normalize('Rebecca O’Reilly')).toBe('rebecca oreilly'); // curly U+2019
-    expect(normalize('Rebecca O‘Reilly')).toBe('rebecca oreilly'); // curly U+2018
-    expect(normalize('Rebecca OʼReilly')).toBe('rebecca oreilly'); // modifier U+02BC
-    expect(normalize('Rebecca O`Reilly')).toBe('rebecca oreilly'); // backtick U+0060
-    expect(normalize('Rebecca O´Reilly')).toBe('rebecca oreilly'); // acute U+00B4
+    expect(normalize("Fiona O'Halloran")).toBe('fiona ohalloran'); // straight U+0027
+    expect(normalize('Fiona O’Halloran')).toBe('fiona ohalloran'); // curly U+2019
+    expect(normalize('Fiona O‘Halloran')).toBe('fiona ohalloran'); // curly U+2018
+    expect(normalize('Fiona OʼHalloran')).toBe('fiona ohalloran'); // modifier U+02BC
+    expect(normalize('Fiona O`Halloran')).toBe('fiona ohalloran'); // backtick U+0060
+    expect(normalize('Fiona O´Halloran')).toBe('fiona ohalloran'); // acute U+00B4
   });
 
   test('treats Unicode dashes as word separators', async () => {
@@ -219,8 +219,8 @@ test.describe('Auth Module — Guest Validation', () => {
     },
     {
       id: 'notion-5',
-      name: "Rebecca O'Reilly",
-      normalizedName: 'rebecca oreilly',
+      name: "Fiona O'Halloran",
+      normalizedName: 'fiona ohalloran',
       eventInvitations: ['nyc'],
       isPlusOne: false,
       relatedGuestIds: [],
@@ -260,7 +260,7 @@ test.describe('Auth Module — Guest Validation', () => {
   test('finds apostrophe-name guest for any apostrophe form the keyboard produces', async () => {
     // Straight apostrophe, iOS smart-punctuation curly apostrophe, and no
     // apostrophe at all must all resolve to the stored record.
-    for (const typed of ["Rebecca O'Reilly", 'Rebecca O’Reilly', 'Rebecca OReilly']) {
+    for (const typed of ["Fiona O'Halloran", 'Fiona O’Halloran', 'Fiona OHalloran']) {
       const found = validateGuestFromRecords(typed, mockGuests);
       expect(found, `input: ${typed}`).not.toBeNull();
       expect(found!.id).toBe('notion-5');

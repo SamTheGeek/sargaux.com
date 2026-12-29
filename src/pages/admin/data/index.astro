@@ -1,0 +1,26 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { listRows } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { SCREENS, type ScreenTable } from '../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const tables = await Promise.all((Object.keys(SCREENS) as ScreenTable[]).map(async (table) => ({ table, count: (await listRows(table)).length })));
+---
+
+<AdminLayout title="All tables" section="/admin/data">
+  <h1>All tables</h1>
+  <p>A plain list of everything that can be edited.</p>
+  <ul class="admin-list">
+    {
+      tables.map(({ table, count }) => (
+        <li>
+          <a href={['guests', 'households', 'events'].includes(table) ? SCREENS[table].path : `/admin/data/${table}`}>{SCREENS[table].title}</a>
+          <span>{count}</span>
+        </li>
+      ))
+    }
+  </ul>
+</AdminLayout>

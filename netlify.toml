@@ -71,6 +71,9 @@
 # Preview deploys (PRs) add dev-only flags on top of production
 [context.deploy-preview.environment]
   FEATURE_NYC_RSVP_PREVIEW = "true"
+  # "true" closes RSVPs with a notice. Set here for previews only; for production
+  # it is switched in Netlify's settings (docs/rollback-to-notion.md).
+  FEATURE_GLOBAL_RSVP_MAINTENANCE = "false"
   # Lets the Lighthouse CI job log in as a 🤖 bot, but only with the secret
   # X-Test-Guest-Login header (src/lib/test-guest-login.ts). Deploy previews only.
   FEATURE_GLOBAL_PREVIEW_TEST_GUEST_LOGIN = "true"

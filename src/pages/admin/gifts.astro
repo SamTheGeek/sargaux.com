@@ -1,0 +1,104 @@
+---
+import SearchBox from '../../components/admin/SearchBox.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { giversByGift, viewBudget } from '../../lib/admin/budget';
+import { day } from '../../lib/admin/format';
+import { loadPeople } from '../../lib/admin/people';
+import { listRows, rowTitle } from '../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
+import { thankYouStatus } from '../../lib/budget';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const gifts = await listRows('gifts');
+const givers = await giversByGift();
+const view = await viewBudget();
+const people = (await loadPeople()).filter((person) => person.counted);
+const thanks = view.problem === undefined ? thankYouStatus(view.input, new Date()) : null;
+const owed = (wedding: 'nyc' | 'france') => ({
+  toSend: people.filter((person) => thanks?.get(person.id)?.[wedding] === 'to-send'),
+  sent: people.filter((person) => thanks?.get(person.id)?.[wedding] === 'sent').length,
+});
+const giftNames = new Map<string, string[]>();
+for (const gift of gifts) {
+  for (const giver of givers.get(gift.id as string) ?? []) giftNames.set(giver.id, [...(giftNames.get(giver.id) ?? []), gift.name as string]);
+}
+---
+
+<AdminLayout title="Gifts and thank-yous" section="/admin/gifts">
+  <h1>Gifts and thank-yous</h1>
+  {view.problem !== undefined && <p class="admin-notice">Thank-yous can’t be worked out. {view.problem}</p>}
+  {
+    thanks &&
+      (['nyc', 'france'] as const).map((wedding) => {
+        const { toSend, sent } = owed(wedding);
+        return (
+          <>
+            <h2>{WEDDING_LABEL[wedding]} thank-yous to send ({toSend.length})</h2>
+            <p class="admin-detail">
+              {sent} sent. {wedding === 'france' ? 'Guests who came are added on the last day of the wedding.' : 'Everyone who came, and everyone whose gift was for New York.'}
+            </p>
+            {toSend.length > 0 && (
+              <details>
+                <summary>Show who</summary>
+                <ul class="admin-list">
+                  {toSend.map((person) => (
+                    <li>
+                      <span>
+                        <a href={editPath('guests', person.id)}>{person.name}</a>
+                        {giftNames.has(person.id) && <span class="admin-detail">{giftNames.get(person.id)!.join(', ')}</span>}
+                      </span>
+                      <button
+                        type="button"
+                        class="btn btn-outline admin-small"
+                        data-record-op="update"
+                        data-table="guests"
+                        data-id={person.id}
+                        data-updated={person.row.updatedAt.toISOString()}
+                        data-values={JSON.stringify({ [wedding === 'nyc' ? 'thankYouSentNyc' : 'thankYouSentFrance']: true })}
+                      >
+                        Mark sent<span class="admin-hidden">: {person.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </>
+        );
+      })
+  }
+
+  <h2>Gifts</h2>
+  <p><a href="/admin/data/gifts/new">Add a gift</a></p>
+  <SearchBox list="gift-list" label="Search by gift or giver" count={gifts.length} />
+  <ul class="admin-list" id="gift-list">
+    {
+      gifts.map((gift) => {
+        const from = givers.get(gift.id as string) ?? [];
+        return (
+          <li data-text={`${gift.name} ${from.map((giver) => giver.name).join(' ')} ${gift.source ?? ''} ${gift.notes}`}>
+            <span>
+              <a href={editPath('gifts', gift.id as string)}>{rowTitle('gifts', gift)}</a>
+              <span class="admin-detail">
+                {from.length > 0 ? 'From ' : 'Giver not linked'}
+                {from.map((giver, i) => (
+                  <>
+                    {i > 0 && ', '}
+                    <a href={editPath('guests', giver.id)}>{giver.name}</a>
+                  </>
+                ))}
+              </span>
+              <span class="admin-detail">
+                {[gift.receivedDate && day(gift.receivedDate as string), gift.source, gift.deliveryStatus].filter(Boolean).join(', ')}
+              </span>
+            </span>
+            {gift.thankYouStatus && <span class="admin-detail">Note: {gift.thankYouStatus}</span>}
+          </li>
+        );
+      })
+    }
+  </ul>
+</AdminLayout>

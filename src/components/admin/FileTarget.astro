@@ -1,0 +1,14 @@
+---
+/** Where a file is: copy its path, or open its iCloud link. */
+interface Props {
+  path: string | null;
+  url: string | null;
+}
+const { path, url } = Astro.props;
+---
+
+<span class="admin-target">
+  {path && <span class="admin-detail">{path}</span>}
+  {path && <button type="button" class="btn btn-outline admin-small" data-copy={path}>Copy path</button>}
+  {url && <a href={url} target="_blank" rel="noreferrer">Open in iCloud</a>}
+</span>

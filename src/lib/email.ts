@@ -16,8 +16,9 @@ function getClient(): Resend {
   if (resendClient) return resendClient;
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
-    throw new Error(
-      'RESEND_API_KEY is not set. Add it to Netlify environment variables (never commit it).'
+    throw new EmailError(
+      'RESEND_API_KEY is not set. Add it to Netlify environment variables (never commit it).',
+      401
     );
   }
   resendClient = new Resend(apiKey);
@@ -40,10 +41,25 @@ export interface EmailPayload {
   text: string;
 }
 
-export async function sendEmail(payload: EmailPayload): Promise<void> {
+export class EmailError extends Error {
+  constructor(
+    message: string,
+    /** Resend's HTTP status. Null when it never answered, so the email may still have gone out. */
+    readonly status: number | null
+  ) {
+    super(message);
+  }
+}
+
+/** Returns Resend's ID. With an `idempotencyKey`, Resend itself ignores a repeat within 24 hours. */
+export async function sendEmail(
+  payload: EmailPayload,
+  options: { idempotencyKey?: string } = {}
+): Promise<string | null> {
   const client = getClient();
-  const { error } = await client.emails.send({ from: FROM(), replyTo: REPLY_TO, ...payload });
-  if (error) throw new Error(`Resend error: ${(error as { message?: string }).message ?? String(error)}`);
+  const { data, error } = await client.emails.send({ from: FROM(), replyTo: REPLY_TO, ...payload }, options);
+  if (error) throw new EmailError(`Resend error: ${error.message ?? String(error)}`, error.statusCode ?? null);
+  return data?.id ?? null;
 }
 
 /**

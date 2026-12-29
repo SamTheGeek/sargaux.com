@@ -1,0 +1,162 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { approvalProblem, reviewDraft } from '../../../lib/guest-email';
+import { WEDDING_LABEL } from '../../../lib/admin/tables';
+import { InvalidChangeError } from '../../../lib/store/errors';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const view = await reviewDraft(Astro.params.id ?? '').catch((error: unknown) => {
+  if (error instanceof InvalidChangeError) return null;
+  throw error;
+});
+if (!view) Astro.response.status = 404;
+
+const problem = view && approvalProblem(view);
+const mailable = view?.included.filter((guest) => guest.email) ?? [];
+const unsent = mailable.filter((guest) => !['sent', 'pending'].includes(view!.sends.get(guest.id)?.status ?? ''));
+const people = (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`;
+const LANGUAGE_LABEL = { en: 'English', fr: 'French' };
+const otherLanguage = mailable.filter((guest) => guest.siteLanguage !== view!.draft.language);
+const RESULT = {
+  sent: 'Sent',
+  failed: 'Refused, not sent',
+  pending: 'Unsure whether it was sent. It won’t be tried again',
+  'no-email': 'No email address',
+};
+---
+
+<AdminLayout title={view?.draft.subject ?? 'Not found'} section="/admin/email">
+  {
+    !view && (
+      <>
+        <h1>Not found</h1>
+        <p>
+          <a href="/admin/email">Guest email</a>
+        </p>
+      </>
+    )
+  }
+  {
+    view && (
+      <>
+        <p>
+          <a href="/admin/email">Guest email</a>
+        </p>
+        <h1>{view.draft.subject}</h1>
+        <p>
+          Status: {view.stage}. Written in {LANGUAGE_LABEL[view.draft.language]}. Goes to {people(mailable.length)} invited to {WEDDING_LABEL[view.draft.wedding]}, one email each.
+        </p>
+
+        {otherLanguage.length > 0 && (
+          <p>
+            {people(otherLanguage.length)} on this list {otherLanguage.length === 1 ? 'sees' : 'see'} the site in another language:{' '}
+            {otherLanguage.map((guest) => guest.name).join(', ')}.
+          </p>
+        )}
+        {problem ? (
+          <p>{problem}</p>
+        ) : (
+          <div class="admin-actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              id="email-send"
+              data-id={view.draft.id}
+              data-subject={view.approvalSubject}
+            >
+              Approve and send to {people(unsent.length)}
+            </button>
+          </div>
+        )}
+        <p class="admin-status" id="email-status" role="status" />
+
+        <h2>As {view.sample?.name ?? 'a guest'} will see it</h2>
+        {view.sample && (
+          <iframe class="email-preview" title="The email" sandbox="" srcdoc={view.sample.html} />
+        )}
+        <h2>The words, with every link written out</h2>
+        <pre class="email-text">{view.sample?.text ?? view.draft.body}</pre>
+
+        <h2>Who gets it ({mailable.length})</h2>
+        <ul class="admin-list">
+          {view.included.map((guest) => {
+            const send = view.sends.get(guest.id);
+            return (
+              <li>
+                <span>
+                  {guest.name}
+                  <span class="admin-detail">
+                    {guest.email ?? 'No email address, so they won’t get it'}.
+                    {send && ` ${RESULT[send.status]}.`}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        {view.leftOut.length > 0 && (
+          <>
+            <h2>Left out since it was written ({view.leftOut.length})</h2>
+            <ul class="admin-list">
+              {view.leftOut.map((guest) => (
+                <li>
+                  <span>
+                    {guest.name}
+                    <span class="admin-detail">{guest.reason}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </>
+    )
+  }
+</AdminLayout>
+
+<style>
+  .email-preview {
+    width: 100%;
+    height: 32rem;
+    border: 1px solid var(--color-text-muted);
+    background: #fff;
+  }
+
+  .email-text {
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+</style>
+
+<script>
+  import { confirmWithPasskey, onPress, post } from '../../../scripts/admin-access';
+
+  interface Progress {
+    sent: number;
+    failed: number;
+    unsure: number;
+    remaining: number;
+    done: boolean;
+    problem?: string;
+  }
+
+  const button = document.querySelector<HTMLButtonElement>('#email-send');
+  const status = document.querySelector<HTMLElement>('#email-status');
+  if (button && status) {
+    onPress(button, status, async () => {
+      const { id, subject } = button.dataset;
+      await post('/api/admin/email/approve', { id, response: await confirmWithPasskey(subject) });
+      let progress: Progress;
+      do {
+        progress = await post<Progress>('/api/admin/email/send', { id });
+        status.textContent = `Sent ${progress.sent}. ${progress.remaining} to go. Keep this page open.`;
+      } while (!progress.done && !progress.problem);
+      if (progress.problem) throw new Error(`${progress.problem} Sent ${progress.sent}, ${progress.remaining} to go.`);
+      location.reload();
+    });
+  }
+</script>

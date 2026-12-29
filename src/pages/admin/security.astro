@@ -1,0 +1,135 @@
+---
+import AdminSignIn from '../../components/admin/AdminSignIn.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listAccess } from '../../lib/admin/access-list';
+import { deviceName } from '../../lib/admin/device-name';
+import { getAdminSession } from '../../lib/admin/session';
+
+const admin = await getAdminSession(Astro);
+const access = admin && (await listAccess());
+const day = (date: Date | null) =>
+  date ? date.toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' }) : 'never';
+---
+
+<AdminLayout title={admin ? 'Security' : 'Sign in'} narrow={!admin} section={admin ? '/admin/security' : undefined}>
+  {
+    admin && access ? (
+      <>
+        <h1>Security</h1>
+        <p class="admin-status" id="security-status" role="status" />
+
+        <h2>Passkeys</h2>
+        <ul class="admin-list">
+          {access.passkeys.map((key) => (
+            <li>
+              <span>
+                {key.owner}: {key.label}
+                <span class="admin-detail">
+                  {key.hostname}. {key.backedUp ? 'Synced' : 'On one device'}. Added {day(key.createdAt)}, last used{' '}
+                  {day(key.lastUsedAt)}
+                </span>
+              </span>
+              <button type="button" class="btn btn-outline admin-small" data-revoke="passkey" data-id={key.id}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div class="admin-actions">
+          {access.people.map((person) => (
+            <button type="button" class="btn btn-outline admin-small" data-link-for={person.id}>
+              {person.id === admin.adminId ? 'Link to add my passkey' : `Link for ${person.name}`}
+            </button>
+          ))}
+        </div>
+        <label class="admin-field" id="security-link" hidden>
+          One-time link. It works once, for 15 minutes. Send it privately.
+          <input type="text" class="admin-link" readonly />
+        </label>
+
+        <h2>Signed in</h2>
+        <ul class="admin-list">
+          {access.sessions.map((session) => (
+            <li>
+              <span>
+                {session.owner}: {deviceName(session.userAgent)}
+                {session.id === admin.sessionId && ' (this device)'}
+                <span class="admin-detail">
+                  Since {day(session.createdAt)}, last seen {day(session.lastSeenAt)}
+                </span>
+              </span>
+              <button type="button" class="btn btn-outline admin-small" data-revoke="session" data-id={session.id}>
+                Sign out
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <h2>Connected apps</h2>
+        {access.apps.length === 0 && <p>None.</p>}
+        <ul class="admin-list">
+          {access.apps.map((app) => (
+            <li>
+              <span>
+                {app.owner}: {app.name}
+                <span class="admin-detail">
+                  {app.scopes.includes('wedding:write') ? 'Can read and change' : 'Can read'}. Connected{' '}
+                  {day(app.createdAt)}, last used {day(app.lastUsedAt)}
+                </span>
+              </span>
+              <button type="button" class="btn btn-outline admin-small" data-revoke="app" data-id={app.id}>
+                Disconnect
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div class="admin-actions">
+          <button type="button" class="btn btn-primary" id="admin-sign-out">
+            Sign out
+          </button>
+        </div>
+      </>
+    ) : (
+      <AdminSignIn />
+    )
+  }
+</AdminLayout>
+
+<script>
+  import { onPress, post, postWithPasskey } from '../../scripts/admin-access';
+
+  const status = document.querySelector<HTMLElement>('#security-status');
+  const linkBox = document.querySelector<HTMLElement>('#security-link');
+  const linkField = linkBox?.querySelector<HTMLInputElement>('input');
+  if (status) {
+    document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((button) => {
+      onPress(button, status, async () => {
+        const { revoke: kind, id } = button.dataset;
+        const warning =
+          'Remove this passkey? It stops working at once, everywhere, and its owner’s connected apps and unused sign-in links stop too. If it is your last one, you will need a new link to get back in.';
+        if (kind === 'passkey' && !confirm(warning)) return;
+        if (kind === 'session' && !confirm('Sign out this device? If you have lost it, remove its passkey instead, which also disconnects apps.')) return;
+        await postWithPasskey('/api/admin/auth/revoke', { kind, id });
+        location.reload();
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-link-for]').forEach((button) => {
+      onPress(button, status, async () => {
+        const { link } = await postWithPasskey<{ link: string }>('/api/admin/auth/link', {
+          adminId: button.dataset.linkFor,
+        });
+        if (!linkBox || !linkField) return;
+        linkField.value = link;
+        linkBox.hidden = false;
+        linkField.select();
+      });
+    });
+    const signOut = document.querySelector<HTMLButtonElement>('#admin-sign-out');
+    if (signOut) {
+      onPress(signOut, status, async () => {
+        await post('/api/admin/auth/sign-out');
+        location.assign('/admin');
+      });
+    }
+  }
+</script>

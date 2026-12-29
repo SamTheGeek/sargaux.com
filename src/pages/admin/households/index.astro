@@ -1,0 +1,43 @@
+---
+import SearchBox from '../../../components/admin/SearchBox.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { loadPeople, replyLabel } from '../../../lib/admin/people';
+import { listRows, rowTitle } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+import { WEDDINGS } from '../../../lib/store/snapshot';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const members = Map.groupBy(await loadPeople(), (person) => person.household.id);
+const households = await listRows('households');
+---
+
+<AdminLayout title="Households" section="/admin/households">
+  <h1>Households</h1>
+  <p>The people who reply together on one RSVP form. Open one to split it, merge it or reply for it.</p>
+  <SearchBox list="household-list" label="Search by name or label" count={households.length} />
+  <ul class="admin-list" id="household-list">
+    {
+      households.map((row) => {
+        const people = members.get(row.id as string) ?? [];
+        const names = people.map((person) => person.name).join(', ') || 'Nobody';
+        return (
+          <li data-text={`${row.label} ${names} ${row.notes}`}>
+            <span>
+              <a href={editPath('households', row.id as string)}>{row.label ? rowTitle('households', row) : names}</a>
+              {row.label && <span class="admin-detail">{names}</span>}
+            </span>
+            <span class="admin-replies">
+              {WEDDINGS.map((wedding) => {
+                const labels = people.filter((person) => person.replies[wedding].status !== 'not-invited').map((person) => replyLabel(person, wedding));
+                return labels.length > 0 && <span class="admin-detail">{WEDDING_LABEL[wedding]}: {[...new Set(labels)].join(', ')}</span>;
+              })}
+            </span>
+          </li>
+        );
+      })
+    }
+  </ul>
+</AdminLayout>

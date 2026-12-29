@@ -4,11 +4,16 @@ import { getPrimaryEventRoute } from './lib/event-routing';
 import { loginUrlFor } from './lib/return-to';
 import { eventForPath, isProtectedPath } from './lib/route-patterns';
 import { isSiteEnabled, features } from './config/features';
-import { getGuestById } from './lib/notion';
+import { getGuestById } from './lib/store';
 import { GALLERY_PASS_COOKIE, hasGalleryPass, isGalleryPassPath } from './lib/gallery-pass';
 import { normalize } from './lib/normalize';
 import { detectLocaleFromAcceptLanguage } from './lib/locale-routing';
 import type { Lang } from './content/strings';
+import { crossSiteForbiddenResponse, isForbiddenCrossSitePost } from './lib/csrf';
+import { isAdminAreaPath, setAdminAreaHeaders } from './lib/admin/headers';
+
+/** Set by `vite.define` in astro.config.mjs. False only in Playwright builds. */
+declare const __CHECK_ORIGIN__: boolean;
 
 // Routes that require authentication are defined in src/lib/route-patterns.ts.
 
@@ -51,6 +56,11 @@ const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
+
+  // First, before anything reads the request. Replaces Astro's `checkOrigin`.
+  if (__CHECK_ORIGIN__ && isForbiddenCrossSitePost(context.request, context.url, context.isPrerendered)) {
+    return crossSiteForbiddenResponse(context.request);
+  }
 
   // Per-guest CDN cache variants (see astro.config.mjs routeRules).
   // Cached content pages must vary on the auth cookie — this keeps the login
@@ -97,6 +107,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
         response.headers.set(name, value);
       }
     }
+    // Admin pages and endpoints check the admin session themselves. What they
+    // share is never being cached, indexed or framed.
+    if (isAdminAreaPath(pathname)) setAdminAreaHeaders(response.headers);
     return response;
   };
   const withCacheVary = async (): Promise<Response> => withVary(await next());
@@ -191,7 +204,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // with a stolen calendar notionId + arbitrary guest name must fail closed.
   let eventInvitations = auth.eventInvitations;
   let country = auth.country;
-  if (auth.notionId && features.global.notionBackend) {
+  if (auth.notionId && (features.global.notionBackend || features.global.postgresBackend)) {
     try {
       const record = await getGuestById(auth.notionId);
       if (record) {
@@ -222,6 +235,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
         }
         eventInvitations = record.eventInvitations;
         country = record.country ?? null;
+      } else if (features.global.postgresBackend) {
+        // Postgres never returns a removed guest, and answers this only from a
+        // complete guest list, so nothing here is a passing failure. Without
+        // this the cookie's own copy of the invitations would keep working.
+        console.warn(`Guest ${auth.notionId} no longer exists — clearing session`);
+        context.cookies.delete(AUTH_COOKIE_NAME, { path: '/' });
+        return withVary(context.redirect('/'));
       }
     } catch (error) {
       console.error('Live invitation lookup failed, falling back to session cookie:', error);

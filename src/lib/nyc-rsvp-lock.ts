@@ -8,20 +8,22 @@
  * Server-only (reads Notion).
  */
 import { features } from '../config/features';
-import { getGuestParty, getLatestRSVPForParty } from './notion';
+import { getGuestParty, getLatestRSVPForParty, postgresBackend } from './store';
 
 export const NYC_RSVP_FORM_PATH = '/nyc/rsvp';
 export const NYC_RSVP_CONFIRMED_PATH = '/nyc/rsvp/confirmed';
 
 // Nothing can write an NYC response while the lock is on, so a party's answer
 // can't change under this cache; the TTL only bounds staleness from edits made
-// directly in Notion. Only consulted while locked.
+// directly in Notion. Only consulted while locked. Not used on Postgres, where
+// Sam and Margaux can still record or reset an answer and the lookup is already
+// served from the store's own cache.
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const onRecordCache = new Map<string, { value: boolean; expires: number }>();
 
 /** True when this guest's party has an NYC response (attending or declined). */
 export async function partyHasNycRsvp(guestId: string): Promise<boolean> {
-  const cached = onRecordCache.get(guestId);
+  const cached = postgresBackend() ? undefined : onRecordCache.get(guestId);
   if (cached && cached.expires > Date.now()) return cached.value;
 
   const party = await getGuestParty(guestId);

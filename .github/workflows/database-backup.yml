@@ -1,0 +1,73 @@
+name: Database Backup
+
+# Every night: dump the live database, encrypt it on the way out of pg_dump, and
+# put it in a private S3 bucket. Setup and restoring: docs/database-backups.md.
+#
+# This repo is public, so these logs are too. scripts/backup-database.sh hides
+# pg_dump's own messages because they name the host. Keep it that way: no
+# `set -x`, no echoing the environment, and never upload a dump as an artifact.
+#
+# - The database login can only read (scripts/sql/readonly-role.sql).
+# - The file can only be opened with a private key that GitHub never has.
+# - AWS access is OIDC: a role that only runs on main of this repo can assume,
+#   and that can add files but not read, list or delete them. No AWS key exists.
+#
+# GitHub turns scheduled runs off after 60 days without activity in a public repo.
+#
+# Settings → Secrets and variables → Actions:
+#   Secret:    BACKUP_DATABASE_URL (read-only login, direct address, not the pooler)
+#   Variables: BACKUP_PUBLIC_KEY (an RSA SSH public key), BACKUP_ROLE_ARN, BACKUP_BUCKET, BACKUP_AWS_REGION
+# Until the role variable exists the job is skipped.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 8 * * *' # daily, 08:17 UTC
+
+concurrency:
+  group: database-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  backup:
+    name: Encrypted backup to S3
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.ref == 'refs/heads/main' && vars.BACKUP_ROLE_ARN != ''
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the Postgres 18 client
+        run: ./scripts/ci/install-postgres-client.sh
+
+      - name: Dump and encrypt
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
+        run: ./scripts/backup-database.sh "$RUNNER_TEMP/backup.dump.cms"
+
+      - name: Assume the backup role (OIDC)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.BACKUP_ROLE_ARN }}
+          aws-region: ${{ vars.BACKUP_AWS_REGION }}
+          role-session-name: database-backup-${{ github.run_id }}
+          role-duration-seconds: 900
+
+      - name: Upload
+        env:
+          BUCKET: ${{ vars.BACKUP_BUCKET }}
+        run: |
+          name="$(date -u +%Y-%m-%dT%H%M%SZ).dump.cms"
+          aws s3 cp "$RUNNER_TEMP/backup.dump.cms" "s3://$BUCKET/daily/$name" --only-show-errors
+          # The first of each month is kept for longer (the bucket's rules do the deleting).
+          if [ "$(date -u +%d)" = "01" ]; then
+            aws s3 cp "$RUNNER_TEMP/backup.dump.cms" "s3://$BUCKET/monthly/$name" --only-show-errors
+          fi
+          echo "Saved $name"

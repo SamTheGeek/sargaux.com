@@ -10,7 +10,7 @@ import {
   SessionSecretMissingError,
 } from '../../lib/auth';
 import { features } from '../../config/features';
-import { findGuestsByName, findHouseholdByEnvelopeName, getGuestById } from '../../lib/notion';
+import { findGuestsByName, findHouseholdByEnvelopeName, getGuestById } from '../../lib/store';
 import { findMatchingHousehold } from '../../lib/envelope-name';
 import type { EventInvitation } from '../../lib/auth';
 import type { GuestRecord } from '../../types';
@@ -24,6 +24,9 @@ import {
 } from '../../lib/rate-limit';
 import { isTestGuest } from '../../lib/test-guests';
 import { testGuestsAllowed } from '../../lib/test-guest-login';
+
+/** False only in local work without a backend, which uses the hardcoded guests. */
+const liveGuestList = features.global.notionBackend || features.global.postgresBackend;
 
 /**
  * The guest backend (Notion) could not answer. Distinct from "no such name":
@@ -94,7 +97,7 @@ function denyTestGuests<T extends { name: string }>(records: T[], allowed: boole
 
 /** Look up a guest by page ID, from Notion or the hardcoded fallback list. */
 async function resolveGuestById(guestId: string): Promise<ResolvedGuest | null> {
-  if (features.global.notionBackend && !guestId.startsWith('fallback:')) {
+  if (liveGuestList && !guestId.startsWith('fallback:')) {
     const record = await getGuestById(guestId);
     return record ? toResolvedGuest(record) : null;
   }
@@ -111,7 +114,7 @@ async function resolveGuestById(guestId: string): Promise<ResolvedGuest | null> 
  * household.
  */
 async function resolveByName(name: string): Promise<GuestRecord[]> {
-  if (features.global.notionBackend) {
+  if (liveGuestList) {
     try {
       const exact = await findGuestsByName(name);
       if (exact.length > 0) return exact;

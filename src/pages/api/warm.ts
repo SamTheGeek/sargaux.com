@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { clearGuestCache, fetchAllGuests } from '../../lib/notion';
+import { clearGuestCache, fetchAllGuests } from '../../lib/store';
 import { features } from '../../config/features';
 import { requireAdminAuth } from '../../lib/admin-auth';
 
@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ request }) => {
   const unauthorized = requireAdminAuth(request, '/api/warm');
   if (unauthorized) return unauthorized;
 
-  if (!features.global.notionBackend) {
+  if (!features.global.notionBackend && !features.global.postgresBackend) {
     return new Response(JSON.stringify({ warmed: false, reason: 'notion backend disabled' }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
@@ -27,7 +27,7 @@ export const GET: APIRoute = async ({ request }) => {
   try {
     await clearGuestCache();
     await fetchAllGuests();
-    return new Response(JSON.stringify({ warmed: true }), {
+    return new Response(JSON.stringify({ warmed: true, backend: features.global.postgresBackend ? 'postgres' : 'notion' }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });

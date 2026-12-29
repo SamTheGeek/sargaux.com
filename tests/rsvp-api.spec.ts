@@ -13,7 +13,7 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { TEST_GUEST_NAME } from './fixtures';
+import { TEST_GUEST_NAME, TEST_GUEST_PARTNER_NAME } from './fixtures';
 
 test.describe('RSVP API Endpoints', () => {
   // Run tests serially — they write to shared Notion state (the synthetic
@@ -228,8 +228,15 @@ test.describe('RSVP API Endpoints', () => {
     const body2 = await response2.json();
     const responseId2 = body2.responseId;
 
-    // Same response ID means it updated, not created new
-    expect(responseId2).toBe(responseId1);
+    if (process.env.FEATURE_GLOBAL_POSTGRES_BACKEND === 'true') {
+      // Postgres keeps every reply, and the newest is the one that counts.
+      expect(responseId2).not.toBe(responseId1);
+      const latest = await request.get('/api/rsvp?event=nyc', { headers: { Cookie: `sargaux_auth=${authCookie}` } });
+      expect((await latest.json()).rsvp).toMatchObject({ id: responseId2, dietary: 'Vegan' });
+    } else {
+      // Same response ID means it updated, not created new
+      expect(responseId2).toBe(responseId1);
+    }
   });
 
   test('POST /api/rsvp - declining every event records a decline even when guest toggles stay checked', async ({
@@ -407,7 +414,11 @@ test.describe('RSVP API Endpoints', () => {
       },
       data: {
         event: 'nyc',
-        guestsAttending: [{ name: TEST_GUEST_NAME, attending: true }],
+        // Both of them: Postgres stores an answer per person, so one missing would count as a no.
+        guestsAttending: [
+          { name: TEST_GUEST_NAME, attending: true },
+          { name: TEST_GUEST_PARTNER_NAME, attending: true },
+        ],
         eventsAttending: nycEventIds,
         dietary: 'Gluten-free',
         message: 'Can\'t wait!',
@@ -430,7 +441,7 @@ test.describe('RSVP API Endpoints', () => {
     // eventsAttending is stored inside the Details JSON blob but hoisted onto
     // the response by parseRSVPPage, which leaves `details` undefined when
     // nothing else was submitted alongside it.
-    expect(body.rsvp.eventsAttending ?? []).toEqual(nycEventIds);
+    expect((body.rsvp.eventsAttending ?? []).toSorted()).toEqual(nycEventIds.toSorted());
     expect(body.rsvp.details).toBeUndefined();
   });
 

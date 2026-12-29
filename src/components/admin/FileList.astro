@@ -1,0 +1,33 @@
+---
+/** The file entries attached to one row. */
+import { renderMarkdown } from '../../lib/admin/markdown';
+import { filesOf, sqlName } from '../../lib/admin/rows';
+import { editPath, type ScreenTable } from '../../lib/admin/tables';
+import FileTarget from './FileTarget.astro';
+
+interface Props {
+  table: ScreenTable;
+  id: string;
+}
+const { table, id } = Astro.props;
+const files = await filesOf(table, id);
+---
+
+<section>
+  <h2>Files</h2>
+  {files.length === 0 && <p>None.</p>}
+  <ul class="admin-list" hidden={files.length === 0}>
+    {
+      files.map((file) => (
+        <li>
+          <div>
+            <a href={editPath('fileLinks', file.id)}>{file.name}</a>
+            {file.notes && <div class="admin-detail admin-prose" set:html={renderMarkdown(file.notes)} />}
+          </div>
+          <FileTarget path={file.path} url={file.url} />
+        </li>
+      ))
+    }
+  </ul>
+  <p><a href={`/admin/data/fileLinks/new?ownerTable=${sqlName(table)}&ownerId=${id}`}>Add a file entry</a></p>
+</section>

@@ -1,0 +1,722 @@
+/**
+ * The whole database, in one place. Postgres 18, Drizzle.
+ *
+ * Rules that hold across every table:
+ *
+ * - **Rows that came from Notion keep their Notion page ID as `id`.** Those IDs
+ *   are baked into calendar links, session cookies and stored event choices.
+ *   Rows created later get a UUID from Postgres; nothing needs to tell them apart.
+ * - **Every data table has `notes`**: free text for Sam and Margaux, never shown
+ *   to guests. Tables that exist for sign-in, email logs or history don't.
+ *   `NO_NOTES_TABLES` lists the exceptions and a unit test enforces the rest.
+ * - **Nothing is deleted.** Rows are hidden with `removedAt` or a `disabled…At`.
+ * - **Facts are stored, summaries are calculated.** RSVP status, headcounts and
+ *   budget totals are queries, never columns.
+ *
+ * Relative imports here must stay extension-free and Astro-free: scripts load
+ * this file through tsx and drizzle-kit.
+ */
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  check,
+  customType,
+  date,
+  doublePrecision,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+export const wedding = pgEnum('wedding', ['nyc', 'france']);
+/** Where a change came from. */
+export const channel = pgEnum('channel', ['website', 'admin', 'claude', 'chatgpt', 'script', 'import']);
+
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (value) => Buffer.from(value),
+  fromDriver: (value) => new Uint8Array(value),
+});
+
+const id = () => uuid('id').primaryKey().defaultRandom();
+const notes = () => text('notes').notNull().default('');
+const at = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+const money = (name: string) => numeric(name, { precision: 12, scale: 2, mode: 'number' });
+const textList = (name: string) =>
+  text(name)
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`);
+const stamps = () => ({
+  createdAt: at('created_at').notNull().defaultNow(),
+  updatedAt: at('updated_at')
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+const removable = () => ({ ...stamps(), removedAt: at('removed_at') });
+
+export const MAIL_STATUSES = ['N/A', 'Pending', 'Stamped and ready', 'Mailed', 'Received'] as const;
+
+// ── Guests ──────────────────────────────────────────────────────────────────
+
+/** The people who RSVP together. Replaces the closure over Notion's `Related Guests`. */
+export const households = pgTable('households', {
+  id: id(),
+  /** For the admin screens only. Never printed or shown to guests. */
+  label: text('label').notNull().default(''),
+  notes: notes(),
+  ...removable(),
+});
+
+export const guests = pgTable(
+  'guests',
+  {
+    id: id(),
+    householdId: uuid('household_id')
+      .notNull()
+      .references(() => households.id),
+    firstName: text('first_name').notNull(),
+    lastName: text('last_name').notNull().default(''),
+    /** `Name of Guest`: the name printed on the invitation. A login fallback. */
+    invitationTitle: text('invitation_title').notNull().default(''),
+    /** `Also Known As`, one name per entry. */
+    aka: textList('aka'),
+    /** `Envelope Names`, one printed line per entry. Kept by both sides of a split. */
+    envelopeNames: textList('envelope_names'),
+    groups: textList('groups'),
+    email: text('email'),
+    country: text('country'),
+    mailingAddress: text('mailing_address'),
+    /** Notion's place object as stored: coordinates, place IDs. */
+    mailingPlace: jsonb('mailing_place').$type<Record<string, unknown>>(),
+    apartment: text('apartment'),
+    car: text('car'),
+    dietary: text('dietary'),
+    isPlusOne: boolean('is_plus_one').notNull().default(false),
+    isChild: boolean('is_child').notNull().default(false),
+    isBaby: boolean('is_baby').notNull().default(false),
+    /** 🤖 synthetic guests. Left out of counts, exports and email. */
+    isTest: boolean('is_test').notNull().default(false),
+    /** Working the wedding, such as a photographer. Can log in, but is never counted or sent an invitation. */
+    isStaff: boolean('is_staff').notNull().default(false),
+    invitedNyc: boolean('invited_nyc').notNull().default(false),
+    invitedFrance: boolean('invited_france').notNull().default(false),
+    /** Set = invitation withdrawn. `invited…` stays true so enabling restores it. */
+    disabledNycAt: at('disabled_nyc_at'),
+    disabledFranceAt: at('disabled_france_at'),
+    mailStatusNyc: text('mail_status_nyc', { enum: MAIL_STATUSES }).notNull().default('N/A'),
+    mailStatusFrance: text('mail_status_france', { enum: MAIL_STATUSES }).notNull().default('N/A'),
+    thankYouSentNyc: boolean('thank_you_sent_nyc').notNull().default(false),
+    thankYouSentFrance: boolean('thank_you_sent_france').notNull().default(false),
+    giftFor: wedding('gift_for')
+      .array()
+      .notNull()
+      .default(sql`'{}'::wedding[]`),
+    /**
+     * Notion's hand-editable `RSVP` status at import. Only the budget proof and
+     * the import report read it; live status comes from `rsvp_answers`.
+     */
+    notionRsvpStatus: text('notion_rsvp_status'),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [index('guests_household_idx').on(t.householdId)]
+);
+
+/**
+ * `Wedding Timeline`: one row per day of either wedding. Everyone invited to a
+ * wedding is invited to all of its days, so guests are never listed per day.
+ */
+export const days = pgTable('days', {
+  id: id(),
+  wedding: wedding('wedding').notNull(),
+  name: text('name').notNull(),
+  date: date('date', { mode: 'string' }),
+  status: text('status'),
+  /** Beds on site that night. Null = nobody stays. */
+  bedCap: integer('bed_cap'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  notes: notes(),
+  ...removable(),
+});
+
+/** `Event Catalog`. Clearing `showOnWebsite` cancels an event everywhere at once. */
+export const events = pgTable(
+  'events',
+  {
+    id: id(),
+    wedding: wedding('wedding').notNull(),
+    type: text('type', { enum: ['Core', 'Optional'] }).notNull().default('Core'),
+    dayId: uuid('day_id').references(() => days.id),
+    name: text('name').notNull(),
+    nameFr: text('name_fr'),
+    date: date('date', { mode: 'string' }),
+    /** Display only, such as "6:00 PM". */
+    time: text('time'),
+    timeFr: text('time_fr'),
+    /** Calendar files use these two, never `time`. */
+    startTime: text('start_time'),
+    duration: text('duration'),
+    location: text('location'),
+    locationFr: text('location_fr'),
+    description: text('description'),
+    descriptionFr: text('description_fr'),
+    showOnWebsite: boolean('show_on_website').notNull().default(false),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [index('events_wedding_idx').on(t.wedding)]
+);
+
+// ── RSVPs ───────────────────────────────────────────────────────────────────
+
+/** How a reply reached us. Anything but `website` was entered by Sam or Margaux. */
+export const RECEIVED_VIA = ['website', 'in person', 'phone', 'text', 'email', 'mail', 'other'] as const;
+
+/** The guest-facing extras: accommodation, nights, allergens, transport. */
+export type SubmissionDetails = Record<string, unknown>;
+
+/**
+ * Every reply and every reset, exactly as received. Append-only: a trigger
+ * refuses changes to anything but `notes`.
+ */
+export const rsvpSubmissions = pgTable(
+  'rsvp_submissions',
+  {
+    id: id(),
+    wedding: wedding('wedding').notNull(),
+    householdId: uuid('household_id')
+      .notNull()
+      .references(() => households.id),
+    kind: text('kind', { enum: ['reply', 'reset', 'import'] }).notNull(),
+    channel: channel('channel').notNull(),
+    /** Null for resets, and for imports where Notion didn't record it. */
+    receivedVia: text('received_via', { enum: RECEIVED_VIA }),
+    /** The guest who was signed in. Null for admin, script and import. */
+    submittedByGuestId: uuid('submitted_by_guest_id').references(() => guests.id),
+    submittedByAdminId: uuid('submitted_by_admin_id'),
+    submittedAt: at('submitted_at').notNull().defaultNow(),
+    status: text('status', { enum: ['Attending', 'Declined', 'Partial'] }),
+    /** Attendee names as typed. The human-readable record; never used to decide attendance. */
+    guestsAttending: text('guests_attending').notNull().default(''),
+    dietary: text('dietary'),
+    message: text('message'),
+    details: jsonb('details').$type<SubmissionDetails>().notNull().default({}),
+    /** The whole request, or the whole Notion row, so nothing is ever lost. */
+    payload: jsonb('payload').$type<unknown>().notNull(),
+    /** Set on imports. A Notion row edited between two imports adds a second submission. */
+    notionPageId: uuid('notion_page_id'),
+    notes: notes(),
+    createdAt: at('created_at').notNull().defaultNow(),
+  },
+  (t) => [
+    index('rsvp_submissions_household_idx').on(t.householdId, t.wedding, t.submittedAt),
+    uniqueIndex('rsvp_submissions_notion_idx')
+      .on(t.notionPageId, t.submittedAt)
+      .where(sql`${t.notionPageId} is not null`),
+    check('rsvp_submissions_status', sql`(${t.kind} = 'reset') = (${t.status} is null)`),
+  ]
+);
+
+/** Each guest's current answer for a wedding. No row, or a null `attending`, = not replied. */
+export const rsvpAnswers = pgTable(
+  'rsvp_answers',
+  {
+    guestId: uuid('guest_id')
+      .notNull()
+      .references(() => guests.id),
+    wedding: wedding('wedding').notNull(),
+    /** Null after a reset. */
+    attending: boolean('attending'),
+    submissionId: uuid('submission_id')
+      .notNull()
+      .references(() => rsvpSubmissions.id),
+    answeredAt: at('answered_at').notNull(),
+    stayingFriday: boolean('staying_friday').notNull().default(false),
+    stayingSaturday: boolean('staying_saturday').notNull().default(false),
+    notes: notes(),
+    ...stamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.guestId, t.wedding] }),
+    check(
+      'rsvp_answers_nights',
+      sql`${t.attending} is true or not (${t.stayingFriday} or ${t.stayingSaturday})`
+    ),
+  ]
+);
+
+/** The events a guest is coming to. Kept and set to false rather than deleted. */
+export const rsvpEventChoices = pgTable(
+  'rsvp_event_choices',
+  {
+    guestId: uuid('guest_id')
+      .notNull()
+      .references(() => guests.id),
+    eventId: uuid('event_id')
+      .notNull()
+      .references(() => events.id),
+    attending: boolean('attending').notNull(),
+    submissionId: uuid('submission_id')
+      .notNull()
+      .references(() => rsvpSubmissions.id),
+    notes: notes(),
+    ...stamps(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.guestId, t.eventId] }),
+    index('rsvp_event_choices_event_idx').on(t.eventId),
+  ]
+);
+
+// ── Budget. France is in euros, New York in dollars; never added together ───
+
+export const PRICING_RULES = [
+  'Standard',
+  'Staff tiers (Friday)',
+  'Staff tiers (Saturday)',
+  'Staff tiers (Sunday)',
+  'Per housed guest',
+] as const;
+
+export const budgetCategories = pgTable('budget_categories', {
+  id: id(),
+  name: text('name').notNull(),
+  /** `France Budget (€)`. */
+  franceBudget: money('france_budget'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  notes: notes(),
+  ...removable(),
+});
+
+export const vendors = pgTable('vendors', {
+  id: id(),
+  wedding: wedding('wedding').notNull(),
+  name: text('name').notNull(),
+  contact: text('contact'),
+  notes: notes(),
+  ...removable(),
+});
+
+export const expenses = pgTable(
+  'expenses',
+  {
+    id: id(),
+    wedding: wedding('wedding').notNull(),
+    name: text('name').notNull(),
+    categoryId: uuid('category_id').references(() => budgetCategories.id),
+    vendorId: uuid('vendor_id').references(() => vendors.id),
+    dayId: uuid('day_id').references(() => days.id),
+    status: text('status').notNull().default('Not started'),
+    /** Negative for a discount or a repayment. */
+    unitPrice: money('unit_price'),
+    contractQty: money('contract_qty'),
+    perGuestPrice: boolean('per_guest_price').notNull().default(false),
+    adultOnly: boolean('adult_only').notNull().default(false),
+    childOnly: boolean('child_only').notNull().default(false),
+    excluded: boolean('excluded').notNull().default(false),
+    /** Null = `Standard`. */
+    pricingRule: text('pricing_rule', { enum: PRICING_RULES }),
+    paidDirectly: money('paid_directly'),
+    dueDate: date('due_date', { mode: 'string' }),
+    foodSelections: textList('food_selections'),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [index('expenses_vendor_idx').on(t.vendorId), index('expenses_category_idx').on(t.categoryId)]
+);
+
+export const payments = pgTable('payments', {
+  id: id(),
+  vendorId: uuid('vendor_id')
+    .notNull()
+    .references(() => vendors.id),
+  title: text('title').notNull(),
+  amount: money('amount').notNull(),
+  paidOn: date('paid_on', { mode: 'string' }),
+  method: text('method'),
+  notes: notes(),
+  ...removable(),
+});
+
+/** Staff costs by headcount: the row with the highest `minGuests` not above the count applies. */
+export const priceTiers = pgTable(
+  'price_tiers',
+  {
+    id: id(),
+    rule: text('rule', { enum: PRICING_RULES }).notNull(),
+    minGuests: integer('min_guests').notNull(),
+    amount: money('amount').notNull(),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [
+    uniqueIndex('price_tiers_rule_idx').on(t.rule, t.minGuests).where(sql`${t.removedAt} is null`),
+  ]
+);
+
+/** The estimate's editable numbers, such as the 75% turnout. Keys live in `src/lib/budget/`. */
+export const budgetAssumptions = pgTable('budget_assumptions', {
+  key: text('key').primaryKey(),
+  value: doublePrecision('value').notNull(),
+  label: text('label').notNull(),
+  notes: notes(),
+  ...stamps(),
+});
+
+// ── Planning ────────────────────────────────────────────────────────────────
+
+export const planningPages = pgTable(
+  'planning_pages',
+  {
+    id: id(),
+    parentId: uuid('parent_id'),
+    title: text('title').notNull(),
+    /** Markdown. `notes` stays free for comments about the page. */
+    body: text('body').notNull().default(''),
+    sortOrder: integer('sort_order').notNull().default(0),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [foreignKey({ columns: [t.parentId], foreignColumns: [t.id] })]
+);
+
+export const FILE_LINK_OWNERS = [
+  'expenses',
+  'vendors',
+  'payments',
+  'gifts',
+  'events',
+  'planning_pages',
+] as const;
+
+/** Where a file is in the shared iCloud Drive folder. The site never holds the file itself. */
+export const fileLinks = pgTable(
+  'file_links',
+  {
+    id: id(),
+    ownerTable: text('owner_table', { enum: FILE_LINK_OWNERS }).notNull(),
+    ownerId: uuid('owner_id').notNull(),
+    name: text('name').notNull(),
+    /** Relative to the Wedding Docs folder. */
+    path: text('path'),
+    url: text('url'),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [
+    index('file_links_owner_idx').on(t.ownerTable, t.ownerId),
+    check('file_links_target', sql`${t.path} is not null or ${t.url} is not null`),
+  ]
+);
+
+export const gifts = pgTable('gifts', {
+  id: id(),
+  name: text('name').notNull(),
+  recordType: text('record_type'),
+  source: text('source'),
+  receivedDate: date('received_date', { mode: 'string' }),
+  amount: money('amount'),
+  deliveryStatus: text('delivery_status'),
+  itemUrl: text('item_url'),
+  /** Written by the guest. Treat as untrusted text. */
+  guestNote: text('guest_note'),
+  thankYouStatus: text('thank_you_status'),
+  thankYouLanguage: text('thank_you_language'),
+  acknowledgement: text('acknowledgement'),
+  notes: notes(),
+  ...removable(),
+});
+
+export const giftGuests = pgTable(
+  'gift_guests',
+  {
+    giftId: uuid('gift_id')
+      .notNull()
+      .references(() => gifts.id),
+    guestId: uuid('guest_id')
+      .notNull()
+      .references(() => guests.id),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [primaryKey({ columns: [t.giftId, t.guestId] }), index('gift_guests_guest_idx').on(t.guestId)]
+);
+
+export const seatingTables = pgTable('seating_tables', {
+  id: id(),
+  wedding: wedding('wedding'),
+  name: text('name').notNull(),
+  capacity: integer('capacity'),
+  sortOrder: integer('sort_order').notNull().default(0),
+  notes: notes(),
+  ...removable(),
+});
+
+export const seats = pgTable(
+  'seats',
+  {
+    id: id(),
+    tableId: uuid('table_id')
+      .notNull()
+      .references(() => seatingTables.id),
+    guestId: uuid('guest_id').references(() => guests.id),
+    position: integer('position'),
+    notes: notes(),
+    ...removable(),
+  },
+  (t) => [index('seats_table_idx').on(t.tableId)]
+);
+
+// ── Sign-in for Sam and Margaux ─────────────────────────────────────────────
+// Every token and code below is stored as a SHA-256 hash, never as issued.
+
+export const admins = pgTable('admins', {
+  id: id(),
+  name: text('name').notNull(),
+  /** Their own guest row, so an admin sign-in can also issue the guest cookie. */
+  guestId: uuid('guest_id').references(() => guests.id),
+  /** Random WebAuthn user handle. */
+  webauthnUserId: bytea('webauthn_user_id').notNull(),
+  ...stamps(),
+  disabledAt: at('disabled_at'),
+});
+
+export const passkeys = pgTable(
+  'passkeys',
+  {
+    /** The credential ID, base64url. */
+    id: text('id').primaryKey(),
+    adminId: uuid('admin_id')
+      .notNull()
+      .references(() => admins.id),
+    /** Passkeys only work on the hostname they were made on. */
+    rpId: text('rp_id').notNull(),
+    publicKey: bytea('public_key').notNull(),
+    counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+    transports: textList('transports'),
+    deviceType: text('device_type'),
+    backedUp: boolean('backed_up').notNull().default(false),
+    label: text('label').notNull().default(''),
+    createdAt: at('created_at').notNull().defaultNow(),
+    lastUsedAt: at('last_used_at'),
+    revokedAt: at('revoked_at'),
+  },
+  (t) => [index('passkeys_admin_idx').on(t.adminId)]
+);
+
+/** One-time links that can add a passkey and nothing else. */
+export const adminEnrollments = pgTable('admin_enrollments', {
+  id: id(),
+  tokenHash: text('token_hash').notNull().unique(),
+  adminId: uuid('admin_id')
+    .notNull()
+    .references(() => admins.id),
+  /** Null when the local script made it. */
+  createdByAdminId: uuid('created_by_admin_id').references(() => admins.id),
+  createdAt: at('created_at').notNull().defaultNow(),
+  expiresAt: at('expires_at').notNull(),
+  usedAt: at('used_at'),
+});
+
+export const webauthnChallenges = pgTable('webauthn_challenges', {
+  id: id(),
+  challenge: text('challenge').notNull().unique(),
+  purpose: text('purpose', { enum: ['sign-in', 'enroll', 'confirm'] }).notNull(),
+  adminId: uuid('admin_id').references(() => admins.id),
+  /** For `confirm`: exactly what is being approved, so an approval can't be reused. */
+  subject: text('subject'),
+  createdAt: at('created_at').notNull().defaultNow(),
+  expiresAt: at('expires_at').notNull(),
+  usedAt: at('used_at'),
+});
+
+export const adminSessions = pgTable(
+  'admin_sessions',
+  {
+    id: id(),
+    tokenHash: text('token_hash').notNull().unique(),
+    adminId: uuid('admin_id')
+      .notNull()
+      .references(() => admins.id),
+    passkeyId: text('passkey_id').references(() => passkeys.id),
+    userAgent: text('user_agent'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    lastSeenAt: at('last_seen_at').notNull().defaultNow(),
+    /** Last time the passkey itself was used. Sensitive actions need a recent one. */
+    verifiedAt: at('verified_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    revokedAt: at('revoked_at'),
+  },
+  (t) => [index('admin_sessions_admin_idx').on(t.adminId)]
+);
+
+export const oauthClients = pgTable('oauth_clients', {
+  /** An issued ID (DCR), or the client's metadata URL (CIMD). */
+  id: text('id').primaryKey(),
+  registration: text('registration', { enum: ['dcr', 'cimd'] }).notNull(),
+  name: text('name').notNull(),
+  app: text('app', { enum: ['claude', 'chatgpt'] }).notNull(),
+  redirectUris: textList('redirect_uris'),
+  createdAt: at('created_at').notNull().defaultNow(),
+  revokedAt: at('revoked_at'),
+});
+
+/** One person's approval of one app. Revoking it ends every token under it. */
+export const oauthGrants = pgTable('oauth_grants', {
+  id: id(),
+  clientId: text('client_id')
+    .notNull()
+    .references(() => oauthClients.id),
+  adminId: uuid('admin_id')
+    .notNull()
+    .references(() => admins.id),
+  scopes: textList('scopes'),
+  resource: text('resource').notNull(),
+  createdAt: at('created_at').notNull().defaultNow(),
+  lastUsedAt: at('last_used_at'),
+  revokedAt: at('revoked_at'),
+});
+
+export const oauthTokens = pgTable(
+  'oauth_tokens',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    grantId: uuid('grant_id')
+      .notNull()
+      .references(() => oauthGrants.id),
+    kind: text('kind', { enum: ['code', 'access', 'refresh'] }).notNull(),
+    /** Codes only. */
+    codeChallenge: text('code_challenge'),
+    redirectUri: text('redirect_uri'),
+    createdAt: at('created_at').notNull().defaultNow(),
+    expiresAt: at('expires_at').notNull(),
+    /** A used code or refresh token presented again revokes the whole grant. */
+    usedAt: at('used_at'),
+  },
+  (t) => [
+    index('oauth_tokens_grant_idx').on(t.grantId),
+    check(
+      'oauth_tokens_code',
+      sql`${t.kind} <> 'code' or (${t.codeChallenge} is not null and ${t.redirectUri} is not null)`
+    ),
+  ]
+);
+
+// ── Guest email ─────────────────────────────────────────────────────────────
+
+export const emailDrafts = pgTable('email_drafts', {
+  id: id(),
+  /** Only people invited to this wedding, at the moment of sending, get it. */
+  wedding: wedding('wedding').notNull(),
+  /** What it is written in. Sets the greeting. */
+  language: text('language', { enum: ['en', 'fr'] }).notNull().default('en'),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  recipientGuestIds: uuid('recipient_guest_ids')
+    .array()
+    .notNull()
+    .default(sql`'{}'::uuid[]`),
+  /** Hash of wedding, language, subject, body and recipients. A test or approval counts only for this exact hash. */
+  contentHash: text('content_hash').notNull(),
+  testedHash: text('tested_hash'),
+  testedAt: at('tested_at'),
+  approvedHash: text('approved_hash'),
+  approvedAt: at('approved_at'),
+  approvedByAdminId: uuid('approved_by_admin_id').references(() => admins.id),
+  sendStartedAt: at('send_started_at'),
+  sendFinishedAt: at('send_finished_at'),
+  createdByAdminId: uuid('created_by_admin_id').references(() => admins.id),
+  channel: channel('channel').notNull(),
+  ...removable(),
+});
+
+/** One row per person per draft, so a retry can never email anyone twice. */
+export const emailSends = pgTable(
+  'email_sends',
+  {
+    draftId: uuid('draft_id')
+      .notNull()
+      .references(() => emailDrafts.id),
+    guestId: uuid('guest_id')
+      .notNull()
+      .references(() => guests.id),
+    status: text('status', { enum: ['pending', 'sent', 'failed', 'no-email'] }).notNull(),
+    resendId: text('resend_id'),
+    error: text('error'),
+    ...stamps(),
+  },
+  (t) => [primaryKey({ columns: [t.draftId, t.guestId] })]
+);
+
+// ── History ─────────────────────────────────────────────────────────────────
+
+/** Append-only; a trigger refuses updates and deletes. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    at: at('at').notNull().defaultNow(),
+    channel: channel('channel').notNull(),
+    adminId: uuid('admin_id'),
+    guestId: uuid('guest_id'),
+    /** Such as `guest.update`, `rsvp.reset`, `household.split`. */
+    action: text('action').notNull(),
+    tableName: text('table_name').notNull(),
+    /** The primary key; for joined keys, the parts separated by `:`. */
+    rowKey: text('row_key').notNull(),
+    /** Only the columns that changed. `before` is null when the row was created. */
+    before: jsonb('before').$type<Record<string, unknown> | null>(),
+    after: jsonb('after').$type<Record<string, unknown> | null>(),
+    /** Everything changed by one action shares a batch, and is undone together. */
+    batchId: uuid('batch_id').notNull(),
+    undoesBatchId: uuid('undoes_batch_id'),
+  },
+  (t) => [
+    index('audit_log_row_idx').on(t.tableName, t.rowKey),
+    index('audit_log_batch_idx').on(t.batchId),
+    index('audit_log_at_idx').on(t.at),
+  ]
+);
+
+/** The preview half of a two-step change. `fingerprint` proves nothing moved since. */
+export const pendingChanges = pgTable('pending_changes', {
+  codeHash: text('code_hash').primaryKey(),
+  adminId: uuid('admin_id')
+    .notNull()
+    .references(() => admins.id),
+  channel: channel('channel').notNull(),
+  action: text('action').notNull(),
+  input: jsonb('input').$type<unknown>().notNull(),
+  fingerprint: text('fingerprint').notNull(),
+  createdAt: at('created_at').notNull().defaultNow(),
+  expiresAt: at('expires_at').notNull(),
+  appliedAt: at('applied_at'),
+});
+
+/** Tables without a `notes` column, on purpose. Everything else must have one. */
+export const NO_NOTES_TABLES = [
+  'admins',
+  'passkeys',
+  'admin_enrollments',
+  'webauthn_challenges',
+  'admin_sessions',
+  'oauth_clients',
+  'oauth_grants',
+  'oauth_tokens',
+  'email_drafts',
+  'email_sends',
+  'audit_log',
+  'pending_changes',
+] as const;

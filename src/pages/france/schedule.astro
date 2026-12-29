@@ -1,7 +1,8 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import { generateTokenIfPossible } from '../../lib/calendar';
-import { getGuestParty, getLatestRSVPForParty } from '../../lib/notion';
+import { getGuestParty, getLatestRSVPForParty } from '../../lib/store';
+import { memberUnanswered } from '../../lib/rsvp-display';
 import { memberAttendedResponse } from '../../lib/rsvp-attendance';
 import { strings } from '../../content/strings';
 import type { LocalizedString } from '../../content/strings';
@@ -41,8 +42,8 @@ if (guestId) {
       party.length > 0 ? party.map((member) => member.id) : [guestId],
       'france',
     );
-    if (latest) {
-      const self = party.find((member) => member.id === guestId);
+    const self = party.find((member) => member.id === guestId);
+    if (latest && !(self && memberUnanswered(latest, self))) {
       const attending = self
         ? memberAttendedResponse(latest, self)
         : latest.status !== 'Declined';

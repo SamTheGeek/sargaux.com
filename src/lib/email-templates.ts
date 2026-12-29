@@ -6,6 +6,8 @@
  * Design mirrors the NYC (dark moss) and France (prussian blue) site themes.
  */
 
+import type { Lang } from '../content/strings';
+
 export interface EmailTemplate {
   subject: string;
   html: string;
@@ -446,8 +448,11 @@ export function saveTheDateFrance({ guestName }: SaveTheDateParams): EmailTempla
 type BodyBlock = { kind: 'p'; lines: string[] } | { kind: 'ul'; items: string[] };
 
 const BULLET_RE = /^(?:[*•-])\s+/;
-const INVISIBLE_RE = /[\u2800\u200B-\u200D\u2060\uFEFF]/g;
-const LINK_RE = /\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g;
+/** U+200D stays between two emoji, where it joins them into one, such as a family. */
+const INVISIBLE_RE =
+  /[\u2800\u200B\u200C\u2060\uFEFF]|(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
+/** With limits, or a body full of "[" would be searched to its end from each one. */
+const LINK_RE = /\[([^\]]{1,300})\]\(((?:https?:\/\/|mailto:)[^\s)]{1,2000})\)/g;
 const BOLD_RE = /\*\*(.+?)\*\*/g;
 
 function parseBodyBlocks(body: string): BodyBlock[] {
@@ -534,17 +539,23 @@ export function renderReminderBodyText(body: string): string {
     .join('\n\n');
 }
 
+/** "Bonjour" because "Cher" and "Chère" depend on gender, which we don't record. */
+const REMINDER_GREETING: Record<Lang, string> = { en: 'Dear', fr: 'Bonjour' };
+
 export interface ReminderGeneralParams {
   guestName: string;
   subject: string;
   body: string; // Markdown subset — see renderReminderBodyHtml
+  lang?: Lang;
 }
 
 export function reminderGeneral({
   guestName,
   subject,
   body,
+  lang = 'en',
 }: ReminderGeneralParams): EmailTemplate {
+  const greeting = REMINDER_GREETING[lang];
   const sans     = "'Helvetica Neue',Helvetica,Arial,sans-serif";
   const cream    = '#FFF9F0';
   const surface  = '#17320b';
@@ -553,7 +564,7 @@ export function reminderGeneral({
   const htmlBody = renderReminderBodyHtml(body, textStyle, bodyText);
 
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -571,7 +582,7 @@ export function reminderGeneral({
           </tr>
           <tr>
             <td style="background:${cream};padding:32px 40px 40px;">
-              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escHtml(guestName)},</p>
+              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">${greeting} ${escHtml(guestName)},</p>
               ${htmlBody}
             </td>
           </tr>
@@ -587,7 +598,7 @@ export function reminderGeneral({
 </body>
 </html>`;
 
-  const plainText = [`Dear ${guestName},`, '', renderReminderBodyText(body)].join('\n');
+  const plainText = [`${greeting} ${guestName},`, '', renderReminderBodyText(body)].join('\n');
 
   return { subject, html, text: plainText };
 }

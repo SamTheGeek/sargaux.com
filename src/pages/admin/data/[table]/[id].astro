@@ -1,0 +1,54 @@
+---
+/** Adds or edits a row of any table. Tables with fuller pages of their own go there. */
+import FileList from '../../../../components/admin/FileList.astro';
+import HistoryList from '../../../../components/admin/HistoryList.astro';
+import RecordForm from '../../../../components/admin/RecordForm.astro';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import { withArticle } from '../../../../lib/admin/format';
+import { loadHistory } from '../../../../lib/admin/history';
+import { getRow, keyColumn, rowTitle, rowTitles, type Row } from '../../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../../lib/admin/session';
+import { columnsOf, editPath, isScreenTable, SCREENS } from '../../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const { table, id = '' } = Astro.params;
+const known = isScreenTable(table) ? table : null;
+if (known && !editPath(known, id).startsWith('/admin/data/')) return Astro.redirect(editPath(known, id) + Astro.url.search);
+const screen = known && SCREENS[known];
+const adding = id === 'new' && screen?.canCreate !== false;
+const row = known && !adding ? await getRow(known, id) : null;
+if (!row && !(known && adding)) Astro.response.status = 404;
+
+// `?vendorId=…&wedding=nyc` starts a new row off, for the links on other pages.
+const start: Row = known && adding && screen
+  ? Object.fromEntries(screen.fields.flatMap(columnsOf).flatMap((column) => {
+      const value = Astro.url.searchParams.get(column);
+      return value ? [[column, value === 'true' ? true : value]] : [];
+    }))
+  : {};
+const key = known && row ? (row[keyColumn(known)] as string) : '';
+const history = known && row ? await loadHistory({ table: known, id: key, limit: 10 }) : [];
+const vendor = known === 'payments' && row ? (await rowTitles('vendors', [row.vendorId as string])).get(row.vendorId as string) : undefined;
+const title = !known || !screen ? 'Not found' : adding ? `Add ${withArticle(screen.one)}` : row ? rowTitle(known, row) : 'Not found';
+---
+
+<AdminLayout title={title} section="/admin/data">
+  {screen && <p><a href={screen.path}>{screen.title}</a></p>}
+  <h1>{title}</h1>
+  {(!known || (!row && !adding)) && <p>There is nothing at this address. <a href="/admin/data">See all tables</a></p>}
+  {known && adding && <RecordForm table={known} start={start} />}
+  {
+    known && screen && row && (
+      <>
+        {vendor && <p>Paid to <a href={editPath('vendors', row.vendorId as string)}>{vendor}</a></p>}
+        {known === 'vendors' && <p><a href={`/admin/data/payments/new?vendorId=${key}`}>Add a payment to this vendor</a></p>}
+        <RecordForm table={known} row={row} />
+        {screen.files && <FileList table={known} id={key} />}
+        <h2>History</h2>
+        <HistoryList items={history} />
+      </>
+    )
+  }
+</AdminLayout>

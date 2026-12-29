@@ -27,11 +27,16 @@
  * Usage:
  *   # 1. put one name per line (envelope line or full name) in a file
  *   npx tsx scripts/record-manual-rsvp.ts scaffold scripts/input/names.txt \
- *     --event nyc -o scripts/input/manual-rsvps.json
+ *     --event nyc --to live -o scripts/input/manual-rsvps.json
  *
  *   # 2. edit the JSON: set each person's `attending`, trim `events`, add dietary
- *   npx tsx scripts/record-manual-rsvp.ts apply scripts/input/manual-rsvps.json
- *   npx tsx scripts/record-manual-rsvp.ts apply scripts/input/manual-rsvps.json --write
+ *   npx tsx scripts/record-manual-rsvp.ts apply scripts/input/manual-rsvps.json --to live
+ *   npx tsx scripts/record-manual-rsvp.ts apply scripts/input/manual-rsvps.json --to live --write
+ *
+ * Both need --to, so an answer can't go to a database the site doesn't read:
+ *   --to live           the live Postgres database (NEON_LIVE_DIRECT_URL)
+ *   --to notion         Notion, while the site still runs on it
+ *   --to test | local   the Neon test project, or the database on this Mac
  *
  * Flags (apply):
  *   --write             actually write (default is a dry run that writes nothing)
@@ -54,16 +59,19 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { promises as dnsPromises } from 'node:dns';
 import { Client } from '@notionhq/client';
+import { closeDb } from '../src/db/client';
 import {
   submitRSVP,
   getGuestParty,
+  getRsvpParty,
+  postgresBackend,
   getGuestById,
   getGuestEvents,
   findGuestsByName,
   findHouseholdByEnvelopeName,
   updateGuestEmail,
   getLatestRSVPForParty,
-} from '../src/lib/notion';
+} from '../src/lib/store';
 import { generateAndStoreICSForGuest } from '../src/lib/ics-generator';
 import { normalize } from '../src/lib/normalize';
 import { isTestGuest } from '../src/lib/test-guests';
@@ -308,7 +316,7 @@ async function planEntry(
     throw new EntryError(`${primary.name} is a synthetic test guest — pass --allow-test-guests to include them.`);
   }
 
-  const party = await getGuestParty(primary.id);
+  const party = await getRsvpParty(primary.id, entry.event);
   const partyById = new Map(party.map((member) => [member.id, member]));
 
   if (!primary.eventInvitations.includes(entry.event)) {
@@ -488,6 +496,7 @@ function richText(props: any, key: string): string {
  * duplicating submitRSVP's resolution and would fail on correct data.
  */
 async function verify(plan: EntryPlan, responseId: string): Promise<boolean> {
+  if (postgresBackend()) return verifyPostgres(plan, responseId);
   const notion = notionClient();
   const { submission } = plan;
   let clean = true;
@@ -594,6 +603,29 @@ async function verify(plan: EntryPlan, responseId: string): Promise<boolean> {
   return clean;
 }
 
+/**
+ * The Postgres version is short because the save is one transaction: all of it
+ * landed or none did. Saving cleared the cache, so this reads the database.
+ */
+async function verifyPostgres(plan: EntryPlan, responseId: string): Promise<boolean> {
+  const { submission } = plan;
+  const stored = await getLatestRSVPForParty(plan.party.map((member) => member.id), submission.event);
+  const problems: string[] = [];
+  if (stored?.id !== responseId) problems.push('the RSVP page would show a different reply');
+  if (stored?.status !== plan.status) problems.push(`status is ${stored?.status ?? '(none)'}, expected ${plan.status}`);
+  for (const guest of submission.guestsAttending) {
+    if (stored?.attendanceById?.[guest.guestId!] !== guest.attending) problems.push(`${guest.name}: wrong answer stored`);
+  }
+  const storedEvents = new Set(stored?.eventsAttending ?? []);
+  const expected = plan.status === 'Declined' ? [] : submission.eventsAttending;
+  if (storedEvents.size !== expected.length || !expected.every((id) => storedEvents.has(id))) {
+    problems.push(`${storedEvents.size} events stored, expected ${expected.length}`);
+  }
+  for (const problem of problems) bad(problem);
+  if (problems.length === 0) ok('reply stored, and the RSVP page shows it');
+  return problems.length === 0;
+}
+
 // ── scaffold ───────────────────────────────────────────────────────────────
 
 /**
@@ -626,7 +658,7 @@ async function scaffold(): Promise<void> {
   for (const name of names) {
     try {
       const primary = await resolvePrimary(name);
-      const party = await getGuestParty(primary.id);
+      const party = await getRsvpParty(primary.id, event);
       if (!primary.eventInvitations.includes(event)) {
         throw new EntryError(`invited to ${primary.eventInvitations.join(', ') || 'nothing'}, not ${event}`);
       }
@@ -713,7 +745,49 @@ async function syncProduction(site: string): Promise<void> {
   }
 }
 
-async function apply(): Promise<void> {
+const TARGETS = { notion: '', live: 'NEON_LIVE_DIRECT_URL', test: 'NEON_TEST_DIRECT_URL', local: 'DATABASE_URL' } as const;
+type Target = keyof typeof TARGETS;
+
+/** Points the store at the chosen place, whatever the settings in `.env.local` say. */
+function useTarget(): Target {
+  const target = flagValue('--to') as Target;
+  if (!target || !Object.hasOwn(TARGETS, target)) {
+    console.error('Say where the answers go: --to live, --to notion, --to test or --to local.');
+    process.exit(1);
+  }
+  process.env.FEATURE_GLOBAL_POSTGRES_BACKEND = String(target !== 'notion');
+  if (target === 'notion') {
+    requireEnv('NOTION_API_KEY', 'NOTION_GUEST_LIST_DB', 'NOTION_EVENT_CATALOG_DB', 'NOTION_RSVP_RESPONSES_DB');
+  } else {
+    requireEnv(TARGETS[target]);
+    process.env.DATABASE_URL = process.env[TARGETS[target]];
+    const { hostname } = new URL(process.env.DATABASE_URL!);
+    if (target === 'local' && !['localhost', '127.0.0.1'].includes(hostname)) {
+      console.error("DATABASE_URL isn't on this Mac. Use --to test or --to live.");
+      process.exit(1);
+    }
+  }
+  console.log(`Writing to: ${target}`);
+  return target;
+}
+
+/** Stops before writing answers to a place the live site no longer reads. */
+async function requireLiveBackend(target: Target, site: string): Promise<void> {
+  const secret = process.env.RESEND_ADMIN_SECRET;
+  if (!secret) {
+    warn(`RESEND_ADMIN_SECRET is not set, so nobody checked that ${site} reads from ${target}.`);
+    return;
+  }
+  const response = await fetch(`${site}/api/warm`, { headers: { Authorization: `Bearer ${secret}` } });
+  if (!response.ok) throw new Error(`${site} did not say which database it uses (${response.status}). Nothing was written.`);
+  // Versions of the site from before Postgres don't say.
+  const { backend = 'notion' } = (await response.json()) as { backend?: string };
+  if (backend !== (target === 'notion' ? 'notion' : 'postgres')) {
+    throw new Error(`${site} reads from ${backend}, not from ${target}. Nothing was written.`);
+  }
+}
+
+async function apply(target: Target): Promise<void> {
   const filePath = process.argv[3];
   if (!filePath) {
     console.error('Usage: npx tsx scripts/record-manual-rsvp.ts apply <entries.json> [--write]');
@@ -769,6 +843,10 @@ async function apply(): Promise<void> {
     return;
   }
 
+  const isLive = target === 'live' || target === 'notion';
+  const site = flagValue('--site') ?? DEFAULT_SITE;
+  if (isLive) await requireLiveBackend(target, site);
+
   console.log('\n─── writing ───');
   let succeeded = 0;
   const failed: string[] = [];
@@ -780,11 +858,11 @@ async function apply(): Promise<void> {
     console.log(`\n▸ ${plan.primary.name} — ${plan.submission.event.toUpperCase()}`);
     try {
       for (const emailWrite of plan.emailWrites) {
-        await updateGuestEmail(emailWrite.guestId, emailWrite.email);
+        await updateGuestEmail(emailWrite.guestId, emailWrite.email, { channel: 'script' });
         ok(`email recorded for ${emailWrite.name}`);
       }
 
-      const written = await submitRSVP(plan.primary.id, plan.submission);
+      const written = await submitRSVP(plan.primary.id, plan.submission, { channel: 'script' });
       ok(`submitRSVP wrote response ${shortId(written.id)}`);
 
       // Regenerate calendars from the response just written, as POST /api/rsvp
@@ -817,8 +895,8 @@ async function apply(): Promise<void> {
     for (const failure of failed) console.log(`  ✗ ${failure}`);
   }
 
-  if (succeeded > 0 && !hasFlag('--no-sync')) {
-    await syncProduction(flagValue('--site') ?? DEFAULT_SITE);
+  if (succeeded > 0 && isLive && !hasFlag('--no-sync')) {
+    await syncProduction(site);
   }
 
   if (failed.length > 0) process.exit(1);
@@ -831,30 +909,26 @@ async function main(): Promise<void> {
 
   const command = process.argv[2];
   if (command === 'scaffold') {
-    requireEnv('NOTION_API_KEY', 'NOTION_GUEST_LIST_DB', 'NOTION_EVENT_CATALOG_DB');
+    useTarget();
     await scaffold();
     return;
   }
   if (command === 'apply') {
-    requireEnv(
-      'NOTION_API_KEY',
-      'NOTION_GUEST_LIST_DB',
-      'NOTION_EVENT_CATALOG_DB',
-      'NOTION_RSVP_RESPONSES_DB'
-    );
-    await apply();
+    await apply(useTarget());
     return;
   }
 
   console.error(
     'Usage:\n' +
-      '  npx tsx scripts/record-manual-rsvp.ts scaffold <names.txt> --event nyc|france [-o out.json]\n' +
-      '  npx tsx scripts/record-manual-rsvp.ts apply <entries.json> [--write] [--no-sync] [--skip-mx]'
+      '  npx tsx scripts/record-manual-rsvp.ts scaffold <names.txt> --event nyc|france --to live|notion|test|local [-o out.json]\n' +
+      '  npx tsx scripts/record-manual-rsvp.ts apply <entries.json> --to live|notion|test|local [--write] [--no-sync] [--skip-mx]'
   );
   process.exit(1);
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(closeDb);

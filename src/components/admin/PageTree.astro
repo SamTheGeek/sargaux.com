@@ -1,0 +1,27 @@
+---
+/** Planning pages, each with the pages inside it. */
+import { rowTitle, type Row } from '../../lib/admin/rows';
+import { editPath } from '../../lib/admin/tables';
+
+interface Props {
+  pages: Row[];
+  parent: string | null;
+}
+const { pages, parent } = Astro.props;
+const known = new Set(pages.map((page) => page.id));
+// A page whose parent was removed moves to the top, rather than disappearing.
+const here = pages.filter((page) => (parent ? page.parentId === parent : !page.parentId || !known.has(page.parentId)));
+---
+
+{
+  here.length > 0 && (
+    <ul class="admin-tree">
+      {here.map((page) => (
+        <li>
+          <a href={editPath('planningPages', page.id as string)}>{rowTitle('planningPages', page)}</a>
+          <Astro.self pages={pages} parent={page.id as string} />
+        </li>
+      ))}
+    </ul>
+  )
+}

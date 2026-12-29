@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { postgresBackend } from '../../../lib/store';
 import { checkBlobStoreHealth } from '../../../lib/ics-store';
 
 /**
@@ -7,10 +8,10 @@ import { checkBlobStoreHealth } from '../../../lib/ics-store';
  */
 export const GET: APIRoute = async () => {
   const hasSecret = !!process.env.CALENDAR_HMAC_SECRET;
-  const hasNotionKey = !!process.env.NOTION_API_KEY;
+  const hasBackend = !!(postgresBackend() ? process.env.DATABASE_URL : process.env.NOTION_API_KEY);
   const blobsOk = await checkBlobStoreHealth();
 
-  const ok = hasSecret && hasNotionKey && blobsOk;
+  const ok = hasSecret && hasBackend && blobsOk;
   return new Response(JSON.stringify({ ok }), {
     status: ok ? 200 : 503,
     headers: { 'Content-Type': 'application/json' },

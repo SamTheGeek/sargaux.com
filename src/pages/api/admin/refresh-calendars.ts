@@ -11,7 +11,7 @@
 
 import type { APIRoute } from 'astro';
 import { refreshAllICS } from '../../../lib/ics-generator';
-import { clearEventCache, fetchAllGuests } from '../../../lib/notion';
+import { clearEventCache, fetchAllGuests } from '../../../lib/store';
 import { generateToken } from '../../../lib/calendar';
 import { requireAdminAuth } from '../../../lib/admin-auth';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../../lib/rate-limit';

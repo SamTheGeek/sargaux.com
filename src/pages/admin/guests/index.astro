@@ -1,0 +1,98 @@
+---
+import SearchBox from '../../../components/admin/SearchBox.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { loadPeople, replyLabel, REPLY_LABEL, type ReplyStatus } from '../../../lib/admin/people';
+import { listRows, rowTitle, valuesInUse } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+import { WEDDINGS } from '../../../lib/store/snapshot';
+import { isWedding } from '../../../lib/store/submit';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const query = Astro.url.searchParams;
+const asked = query.get('wedding');
+const wedding = isWedding(asked) ? asked : null;
+const reply = (Object.keys(REPLY_LABEL) as ReplyStatus[]).find((status) => status === query.get('reply'));
+const group = query.get('group') ?? '';
+
+const everyone = await loadPeople();
+const groups = valuesInUse(everyone.map((person) => person.row), 'groups');
+const weddings = wedding ? [wedding] : WEDDINGS;
+const people = everyone.filter((person) => {
+  if (group && !person.row.groups.includes(group)) return false;
+  if (wedding && !reply && person.replies[wedding].status === 'not-invited') return false;
+  return !reply || weddings.some((one) => person.replies[one].status === reply && (reply !== 'waiting' || person.counted));
+});
+const removed = await listRows('guests', { removed: true });
+---
+
+<AdminLayout title="Guests" section="/admin/guests">
+  <h1>Guests</h1>
+  <p><a href="/admin/guests/new">Add a guest</a></p>
+  <form method="get" class="admin-filters">
+    <label>
+      Wedding
+      <select name="wedding">
+        <option value="">Both</option>
+        {WEDDINGS.map((one) => <option value={one} selected={one === wedding}>{WEDDING_LABEL[one]}</option>)}
+      </select>
+    </label>
+    <label>
+      Reply
+      <select name="reply">
+        <option value="">Any</option>
+        {Object.entries(REPLY_LABEL).map(([status, label]) => <option value={status} selected={status === reply}>{label}</option>)}
+      </select>
+    </label>
+    <label>
+      Group
+      <select name="group">
+        <option value="">Any</option>
+        {groups.map((name) => <option selected={name === group}>{name}</option>)}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-outline admin-small">Show</button>
+  </form>
+  <SearchBox list="guest-list" label="Search by name, email, group or note" count={people.length} />
+  <ul class="admin-list" id="guest-list">
+    {
+      people.map((person) => (
+        <li data-text={[person.name, person.row.invitationTitle, ...person.row.aka, person.row.email, ...person.row.groups, person.household.label, person.row.notes].join(' ')}>
+          <span>
+            <a href={editPath('guests', person.id)}>{person.name}</a>
+            {person.row.isStaff && <span class="admin-tag">Working</span>}
+            {person.isTest && <span class="admin-tag">Test guest</span>}
+            {person.row.isChild && !person.row.isBaby && <span class="admin-tag">Child</span>}
+            {person.row.isBaby && <span class="admin-tag">Baby</span>}
+            <span class="admin-detail">{person.row.groups.join(', ')}</span>
+          </span>
+          <span class="admin-replies">
+            {weddings
+              .filter((one) => person.replies[one].status !== 'not-invited')
+              .map((one) => (
+                <span class="admin-detail">
+                  {WEDDING_LABEL[one]}: {replyLabel(person, one)}
+                </span>
+              ))}
+          </span>
+        </li>
+      ))
+    }
+  </ul>
+  {
+    removed.length > 0 && (
+      <details>
+        <summary>Removed guests ({removed.length})</summary>
+        <ul class="admin-list">
+          {removed.map((row) => (
+            <li>
+              <a href={editPath('guests', row.id as string)}>{rowTitle('guests', row)}</a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  }
+</AdminLayout>

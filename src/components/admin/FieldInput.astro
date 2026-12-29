@@ -1,0 +1,115 @@
+---
+/** One labelled input. `data-field` and `data-kind` tell the script how to read it back. */
+import { FILE_LINK_OWNERS } from '../../db/schema';
+import { refOptions, screenFor, valuesInUse, type Row } from '../../lib/admin/rows';
+import { SCREENS, type Field } from '../../lib/admin/tables';
+
+interface Props {
+  field: Field;
+  /** What it holds now. */
+  row: Row;
+  /** The other rows, for suggestions. */
+  others: Row[];
+}
+const { field, row, others } = Astro.props;
+const { name, kind, label, help } = field;
+const value = row[name];
+const id = `field-${name}`;
+const helpId = help && `${id}-help`;
+const written = Array.isArray(value) ? value.join('\n') : value === null || value === undefined ? '' : String(value);
+
+const options = kind === 'ref' ? await refOptions(field.refers!) : (field.options ?? []);
+// A value from before, or a row since removed, must not vanish just by opening the form.
+const missing = (kind === 'ref' || kind === 'choice') && written !== '' && !options.some((option) => option.value === written);
+const suggestions = field.suggest ? valuesInUse(others, name) : [];
+const tags = kind === 'tags' ? (field.options ?? valuesInUse([...others, row], name).map((tag) => ({ value: tag, label: tag }))) : [];
+const chosen = Array.isArray(value) ? (value as string[]) : [];
+
+const owners =
+  kind === 'owner'
+    ? await Promise.all(
+        FILE_LINK_OWNERS.flatMap((table) => {
+          const screen = screenFor(table);
+          return screen ? [{ table, screen }] : [];
+        }).map(async ({ table, screen }) => ({ table, title: SCREENS[screen].title, rows: await refOptions(screen) }))
+      )
+    : [];
+const owner = row.ownerTable && row.ownerId ? `${row.ownerTable}:${row.ownerId}` : '';
+const ownerKnown = !owner || owners.some((group) => group.rows.some((option) => `${group.table}:${option.value}` === owner));
+const common = { id, required: field.required, 'aria-describedby': helpId } as const;
+const inputType = kind === 'url' || kind === 'email' || kind === 'date' ? kind : 'text';
+---
+
+{
+  kind === 'bool' ? (
+    <div class="admin-field admin-check" data-field={name} data-kind={kind}>
+      <input type="checkbox" id={id} checked={value === true} aria-describedby={helpId} />
+      <label for={id}>{label}</label>
+      {help && <p class="admin-detail" id={helpId}>{help}</p>}
+    </div>
+  ) : kind === 'tags' ? (
+    <fieldset class="admin-field" data-field={name} data-kind={kind}>
+      <legend>{label}</legend>
+      <div class="admin-choices">
+        {tags.map((tag) => (
+          <label class="admin-check">
+            <input type="checkbox" value={tag.value} checked={chosen.includes(tag.value)} />
+            {tag.label}
+          </label>
+        ))}
+      </div>
+      {!field.options && (
+        <label>
+          Add another
+          <input type="text" autocomplete="off" />
+        </label>
+      )}
+    </fieldset>
+  ) : (
+    <div class="admin-field" data-field={name} data-kind={kind}>
+      <label for={id}>
+        {label}
+        {field.required && <span class="admin-needed"> (needed)</span>}
+      </label>
+      {(kind === 'long' || kind === 'lines') && (
+        <textarea {...common} rows={kind === 'lines' ? Math.max(2, chosen.length + 1) : name === 'body' ? 20 : 3} set:text={written} />
+      )}
+      {(kind === 'choice' || kind === 'ref') && (
+        <select {...common}>
+          {(!field.required || !written) && <option value="">{field.required ? 'Choose…' : 'None'}</option>}
+          {missing && <option value={written} selected>{kind === 'ref' ? 'A removed row' : written}</option>}
+          {options.map((option) => (
+            <option value={option.value} selected={option.value === written}>{option.label}</option>
+          ))}
+        </select>
+      )}
+      {kind === 'owner' && (
+        <select {...common}>
+          {!owner && <option value="">Choose…</option>}
+          {!ownerKnown && <option value={owner} selected>What it belongs to now</option>}
+          {owners.map((group) => (
+            <optgroup label={group.title}>
+              {group.rows.map((option) => (
+                <option value={`${group.table}:${option.value}`} selected={`${group.table}:${option.value}` === owner}>{option.label}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      )}
+      {(kind === 'number' || kind === 'money') && (
+        <input {...common} type="number" step={kind === 'money' ? '0.01' : 'any'} inputmode="decimal" value={written} />
+      )}
+      {['text', 'url', 'email', 'date'].includes(kind) && (
+        <input {...common} type={inputType} value={written} autocomplete="off" list={suggestions.length ? `${id}-list` : undefined} />
+      )}
+      {suggestions.length > 0 && (
+        <datalist id={`${id}-list`}>
+          {suggestions.map((suggestion) => (
+            <option value={suggestion} />
+          ))}
+        </datalist>
+      )}
+      {help && <p class="admin-detail" id={helpId}>{help}</p>}
+    </div>
+  )
+}

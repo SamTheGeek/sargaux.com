@@ -1,0 +1,51 @@
+---
+/** Changes, newest first, each with what it did and an Undo button. */
+import { moment } from '../../lib/admin/format';
+import { undoQuestion, type HistoryItem } from '../../lib/admin/history';
+
+interface Props {
+  items: HistoryItem[];
+}
+const { items } = Astro.props;
+---
+
+{items.length === 0 && <p>Nothing yet.</p>}
+<ul class="admin-list" hidden={items.length === 0}>
+  {
+    items.map((item) => (
+      <li>
+        <div class="admin-grow">
+          <strong>{item.what}</strong>
+          <span class="admin-detail">{item.who}, {moment(item.at)}</span>
+          {item.rows.some((row) => row.href || row.changes.length > 0) && (
+            <details>
+              <summary>
+                {item.rows[0].label}
+                {item.rows.length + item.more > 1 && ` and ${item.rows.length + item.more - 1} more`}
+              </summary>
+              <ul class="admin-changes">
+                {item.rows.map((row) => (
+                  <li>
+                    {row.href ? <a href={row.href}>{row.label}</a> : row.label}
+                    {row.changes.map((change) => (
+                      <span class="admin-detail">
+                        {change.label}: {!row.added && <del>{change.before}</del>} <ins>{change.after}</ins>
+                      </span>
+                    ))}
+                  </li>
+                ))}
+                {item.more > 0 && <li>And {item.more} more.</li>}
+              </ul>
+            </details>
+          )}
+        </div>
+        {item.canUndo && (
+          <button type="button" class="btn btn-outline admin-small" data-undo={item.batchId} data-question={undoQuestion(item)}>
+            Undo<span class="admin-hidden"> {item.what}, {moment(item.at)}</span>
+          </button>
+        )}
+        {item.undone && <span class="admin-detail">Undone</span>}
+      </li>
+    ))
+  }
+</ul>

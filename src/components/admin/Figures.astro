@@ -1,0 +1,21 @@
+---
+/** A row of numbers with their labels. */
+interface Props {
+  figures: { label: string; value: string | number; detail?: string }[];
+}
+const { figures } = Astro.props;
+---
+
+<dl class="admin-figures">
+  {
+    figures.map(({ label, value, detail }) => (
+      <div>
+        <dt>{label}</dt>
+        <dd>
+          <strong>{value}</strong>
+          {detail && <span class="admin-detail">{detail}</span>}
+        </dd>
+      </div>
+    ))
+  }
+</dl>

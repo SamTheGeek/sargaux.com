@@ -1,4 +1,4 @@
-import { getAttendingEvents, getGuestById, fetchAllGuests, fetchAllLatestRSVPs, getEventCatalog } from './notion';
+import { getAttendingEvents, getGuestById, fetchAllGuests, fetchAllLatestRSVPs, getEventCatalog } from './store';
 import { memberAttendedResponse } from './rsvp-attendance';
 import { buildICS } from './calendar';
 import { setICS } from './ics-store';

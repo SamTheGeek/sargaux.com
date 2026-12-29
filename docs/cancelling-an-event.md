@@ -3,7 +3,42 @@
 How to take an Event Catalog event off the site and tell the guests who had
 already said yes to it.
 
-## The mechanism: `Show on Website`
+**First, check which backend is live** (`FEATURE_GLOBAL_POSTGRES_BACKEND` in
+Netlify). If it is on, follow the next section. If it is off or unset, start at
+[On Notion](#on-notion). Editing the other one does nothing.
+
+## On Postgres
+
+1. Open `/admin/events` and choose the event. Under "Coming", note who said yes.
+2. Untick **Show on website** and save. The preview says how many people said yes.
+   Confirm it.
+
+That takes the event off the RSVP forms, confirmation pages and confirmation
+emails, and rebuilds the calendars. Nothing else needs running. If it says some
+calendars couldn't be updated, they catch up at the next scheduled refresh, or
+use the `refresh-calendars` command below.
+
+Answers are kept, so ticking the box again brings the event back, with the people
+who had chosen it. Hide it rather than removing it. Claude and ChatGPT can't
+cancel or show an event: only Sam or Margaux can, in `/admin`.
+
+**Nobody is told automatically.** To tell them:
+
+1. Ask Claude or ChatGPT to draft an email, and give it the names from the event's
+   page. It uses `draft_guest_email` with their guest IDs. Write one in English and one in
+   French, according to the language each person sees the site in.
+2. Have it send a test, and read it in your inbox.
+3. Approve it with your passkey at the `/admin/email/…` page it gives you. That
+   sends it. The page lists anyone with no email address, to tell another way.
+
+Don't use `scripts/list-event-attendees.ts`: it reads Notion, so its list would be
+out of date.
+
+[Empty states](#empty-states) applies to both backends.
+
+## On Notion
+
+### The mechanism: `Show on Website`
 
 Uncheck **`Show on Website`** on the event's Event Catalog row in Notion. That
 is the whole kill switch.
@@ -30,7 +65,7 @@ List `Events Attending` relation. Unchecking the box is the only "cancel" that
 keeps those pointers valid. It is also instantly reversible — re-check the box
 and the event comes back.
 
-### What happens to RSVPs that already named the event
+#### RSVPs that already named the event
 
 Nothing needs cleaning up. Stale IDs are inert:
 
@@ -41,7 +76,7 @@ Nothing needs cleaning up. Stale IDs are inert:
   `Events Attending` relation at that point. Guests who never resubmit keep a
   stale relation entry, which nothing reads for display.
 
-### Making it take effect
+#### Making it take effect
 
 Two caches sit in front of this:
 
@@ -81,7 +116,7 @@ case:
 `tests/event-catalog-unit.spec.ts` covers the filter, including the
 all-optional-events-cancelled case.
 
-## Telling the guests who said yes
+## On Notion: telling the guests who said yes
 
 `scripts/list-event-attendees.ts` resolves the recipient list. It reads only —
 it never writes to Notion and never sends mail.

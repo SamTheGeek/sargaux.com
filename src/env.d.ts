@@ -24,6 +24,8 @@ declare namespace NodeJS {
     RESEND_FROM_ADDRESS?: string; // e.g. "Sargaux Wedding <hello@sargaux.com>"
     RESEND_ADMIN_SECRET?: string; // Bearer secret for admin + /api/warm endpoints (never commit)
     TEST_GUEST_LOGIN_SECRET?: string; // X-Test-Guest-Login header value that lets 🤖 bots log in on deploy previews (deploy-preview context only; never commit)
+    DATABASE_URL_MCP?: string; // The MCP server's own restricted database login, from scripts/sql/mcp-role.sql (never commit)
+    ADMIN_PREVIEW_HOST?: string; // The one preview hostname where /admin works, e.g. "admin--sargaux.netlify.app". Previews only
     CALENDAR_TEST_MODE?: string; // When "true", calendar endpoints use mock blob store (tests only — keep off in prod)
     GOOGLE_MAPS_STATIC_API_KEY?: string; // Google Maps Static API key (domain-restricted, visible in HTML)
     JOY_EVENT_HANDLE?: string; // Joy registry event handle (withjoy.com/<handle>)
@@ -36,6 +38,7 @@ interface ImportMetaEnv {
   readonly FEATURE_GLOBAL_WEDDING_SITE_ENABLED?: string;
   readonly FEATURE_DEV_LOGIN_DELAY?: string;
   readonly FEATURE_GLOBAL_NOTION_BACKEND?: string;
+  readonly FEATURE_GLOBAL_POSTGRES_BACKEND?: string;
   readonly FEATURE_GLOBAL_I18N?: string;
   readonly FEATURE_GLOBAL_CONTENT_LABELS_REMOVED?: string;
   readonly FEATURE_HOMEPAGE_TEASER?: string;
@@ -75,6 +78,7 @@ interface ImportMetaEnv {
   readonly FEATURE_GLOBAL_EMAIL_ENABLED?: string;
   readonly FEATURE_GLOBAL_RSVP_REQUIRE_ALL_EMAILS?: string;
   readonly FEATURE_GLOBAL_RSVP_DELETE_ENABLED?: string;
+  readonly FEATURE_GLOBAL_RSVP_MAINTENANCE?: string;
   readonly FEATURE_GLOBAL_ENVELOPE_LOGIN?: string;
   readonly FEATURE_GLOBAL_TEST_GUEST_LOGIN?: string;
   readonly FEATURE_GLOBAL_PREVIEW_TEST_GUEST_LOGIN?: string;

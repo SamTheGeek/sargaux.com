@@ -18,12 +18,15 @@ import {
   submitRSVP,
   getLatestRSVPForParty,
   deleteRSVP,
-  updateGuestEmail,
   getGuestEvents,
   getGuestParty,
   getGuestById,
   getGuestByIdUncached,
-} from '../../lib/notion';
+  getRsvpParty,
+  HOUSEHOLD_CHANGED_MESSAGE,
+  InvalidChangeError,
+  StaleChangeError,
+} from '../../lib/store';
 import { isEnabled, features } from '../../config/features';
 import { sendToGuests, withRecipient } from '../../lib/email';
 import { rsvpConfirmation, type EventInfo } from '../../lib/email-templates';
@@ -31,8 +34,9 @@ import { generateToken } from '../../lib/calendar';
 import { generateAndStoreICSForGuest } from '../../lib/ics-generator';
 import { normalize } from '../../lib/normalize';
 import { verifyAdminBearer } from '../../lib/admin-auth';
+import { rsvpMaintenanceResponse } from '../../lib/rsvp-maintenance';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../lib/rate-limit';
-import type { RSVPSubmission } from '../../types';
+import { readRsvpBody } from '../../lib/rsvp-body';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 /** Hard cap on JSON-serialized `details` blob to prevent oversized Notion writes. */
@@ -101,6 +105,8 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   const limit = checkRateLimit(`rsvp:${ip}`, 30, 60_000);
   if (!limit.ok) return rateLimitResponse(limit.retryAfterSec);
 
+  if (features.global.rsvpMaintenance) return rsvpMaintenanceResponse();
+
   const authCookie = cookies.get('sargaux_auth');
   if (!authCookie) {
     return jsonError(401, 'Unauthorized');
@@ -119,12 +125,9 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   const bindError = await bindSessionToNotion(auth, guestId);
   if (bindError) return bindError;
 
-  let body: RSVPSubmission;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, 'Invalid JSON');
-  }
+  const read = await readRsvpBody(request);
+  if ('error' in read) return jsonError(400, read.error);
+  const { body } = read;
 
   if (!body.event || !['nyc', 'france'].includes(body.event)) {
     return jsonError(400, 'Invalid event (must be "nyc" or "france")');
@@ -134,14 +137,6 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   // must not be able to change an NYC answer after the event either.
   if (body.event === 'nyc' && features.nyc.rsvpLocked) {
     return jsonError(403, 'NYC RSVPs are closed');
-  }
-
-  if (!Array.isArray(body.guestsAttending)) {
-    return jsonError(400, 'guestsAttending must be an array');
-  }
-
-  if (!Array.isArray(body.eventsAttending)) {
-    return jsonError(400, 'eventsAttending must be an array');
   }
 
   if (body.details !== undefined && body.details !== null) {
@@ -189,7 +184,7 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
 
   let party;
   try {
-    party = await getGuestParty(guestId);
+    party = await getRsvpParty(guestId, body.event);
   } catch (error) {
     console.error('Failed to load guest party for RSVP:', error);
     return jsonError(500, 'Failed to load guest party details');
@@ -208,6 +203,18 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   // otherwise the name must match the party roster (legacy clients without ids).
   const partyIdSet = new Set(party.map((m) => m.id));
   const partyNames = new Set(party.map((m) => m.normalizedName));
+
+  // On Postgres a household can be split, merged or changed while a form is
+  // open. A form that names the signed-in guest but not exactly this party is
+  // such a form, so say what to do. submitRSVP checks again under a lock.
+  if (features.global.postgresBackend) {
+    const submittedIds = new Set(
+      body.guestsAttending.map((entry: { guestId?: unknown } | null) => entry?.guestId).filter((id) => id !== undefined)
+    );
+    if (submittedIds.has(guestId) && (submittedIds.size !== partyIdSet.size || [...partyIdSet].some((id) => !submittedIds.has(id)))) {
+      return jsonError(409, HOUSEHOLD_CHANGED_MESSAGE);
+    }
+  }
   for (const entry of body.guestsAttending) {
     if (!entry || typeof entry.name !== 'string') {
       return jsonError(400, 'guestsAttending entries must include a name');
@@ -356,14 +363,15 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
 
   let submitted: Awaited<ReturnType<typeof submitRSVP>>;
   try {
-    await Promise.all(
+    const emails = new Map(
       partyContacts
         .filter((guest) => submittedGuestEmails.has(guest.id) && guest.email !== guest.currentEmail)
-        .map((guest) => updateGuestEmail(guest.id, guest.email ?? null))
+        .map((guest) => [guest.id, guest.email ?? null])
     );
-
-    submitted = await submitRSVP(guestId, body);
+    submitted = await submitRSVP(guestId, body, undefined, emails);
   } catch (error) {
+    if (error instanceof StaleChangeError) return jsonError(409, error.message);
+    if (error instanceof InvalidChangeError) return jsonError(400, error.message);
     console.error('RSVP submission error:', error);
     return jsonError(500, 'Failed to submit RSVP');
   }
@@ -567,6 +575,7 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
   if (!deleteAllowed) {
     return jsonError(403, 'RSVP delete is disabled');
   }
+  if (features.global.rsvpMaintenance) return rsvpMaintenanceResponse();
 
   const authCookie = cookies.get('sargaux_auth');
   if (!authCookie) {
