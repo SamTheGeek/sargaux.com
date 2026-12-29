@@ -24,11 +24,11 @@ export interface CountingRules {
   /** New York's per-guest lines read deleted Notion columns, so they show nothing. */
   nycPerGuestLines: 'blank' | 'headcount';
   /**
-   * Notion's projection charges for guests who haven't answered but leaves out the
-   * room repayments they would make. `include-pending` adds their expected nights.
-   * A judgement call rather than a mistake, so neither preset turns it on.
+   * Who pays us back for a room. Notion counts only guests with a night on record.
+   * `expected` adds the nights we expect of guests who are coming but haven't said
+   * which, and, in the projection, of guests who haven't answered.
    */
-  projectedHousing: 'confirmed-only' | 'include-pending';
+  housing: 'on-record' | 'expected';
 }
 
 /** Exactly what Notion shows. */
@@ -38,7 +38,7 @@ export const NOTION_RULES: Readonly<CountingRules> = {
   invited: 'listed-on-day',
   testGuests: 'count',
   nycPerGuestLines: 'blank',
-  projectedHousing: 'confirmed-only',
+  housing: 'on-record',
 };
 
 /** Each wedding counted on its own, with Notion's mistakes corrected. */
@@ -48,5 +48,5 @@ export const PER_WEDDING_RULES: Readonly<CountingRules> = {
   invited: 'whole-wedding',
   testGuests: 'skip',
   nycPerGuestLines: 'headcount',
-  projectedHousing: 'confirmed-only',
+  housing: 'expected',
 };

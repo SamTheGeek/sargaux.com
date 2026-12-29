@@ -1,7 +1,9 @@
 ---
 /** Reset replies, withdraw or give invitations, and split a household. Each asks first. */
+import { getDb } from '../../db/client';
 import type { Person } from '../../lib/admin/people';
 import { WEDDING_LABEL } from '../../lib/admin/tables';
+import { weddingsOver } from '../../lib/store/over';
 import { WEDDINGS } from '../../lib/store/snapshot';
 
 interface Props {
@@ -13,13 +15,14 @@ interface Props {
 const { people, householdId } = Astro.props;
 const single = people.length === 1;
 const some = (test: (person: Person) => boolean) => people.some(test);
+const over = await weddingsOver(getDb());
 const actions = WEDDINGS.flatMap((wedding) => {
   const status = (person: Person) => person.replies[wedding].status;
   const live = (person: Person) => !['not-invited', 'withdrawn'].includes(status(person));
   const place = WEDDING_LABEL[wedding];
   return [
     some((person) => typeof person.replies[wedding].answer?.attending === 'boolean') && ['rsvp.reset', wedding, `Reset ${place} reply`],
-    some((person) => !live(person)) && ['guest.enable', wedding, `Invite to ${place}`],
+    !over.includes(wedding) && some((person) => !live(person)) && ['guest.enable', wedding, `Invite to ${place}`],
     some(live) && ['guest.disable', wedding, `Withdraw ${place} invitation`],
   ].filter((action) => Array.isArray(action));
 });

@@ -12,6 +12,7 @@ import { normalize } from '../normalize';
 import { memberAttendedResponse } from '../rsvp-attendance';
 import type { Corrections } from './corrections';
 import { canonical, same } from './ids';
+import { oneKind } from '../guest-kind';
 import { pageTexts } from './map';
 import type { Disagreement } from './rsvps';
 import { joinText, type NotionExport, type NotionProp, type NotionRow } from './notion';
@@ -228,6 +229,11 @@ export async function verifyImport(db: Executor, data: NotionExport, kept: Reado
         const isWedding = WEDDING_COLUMNS.has(column) || (column === 'Location' && table === schema.days);
         if (isWedding && want !== '') want = WEDDINGS[String(want)];
         if (field === 'dayId') want = dayNow(want);
+        // Notion may tick two. Only one is kept.
+        if (field === 'isChild' || field === 'isPlusOne') {
+          const ticked = { isPlusOne: raw(row, '+1') === true, isChild: raw(row, 'Is Child') === true, isBaby: raw(row, 'Is Baby') === true };
+          want = oneKind({ ...ticked, ...corrections?.guests.get(row.id)?.flags })[field];
+        }
         compare(byField, `${row.id} ${column}`, want, typeof field === 'string' ? (found[field] ?? '') : field(found));
       }
       checkText(text, row, String(found.notes), notes);
@@ -452,7 +458,8 @@ export async function verifyImport(db: Executor, data: NotionExport, kept: Reado
       if (isKept(schema.guests, guestId)) guestChecks.skipped++;
       else {
         compare(guestChecks, `${guestId} removed`, Boolean(wanted.remove), !guest);
-        for (const [flag, value] of Object.entries(wanted.flags)) compare(guestChecks, `${guestId} ${flag}`, value, guest?.[flag as 'isBaby']);
+        const kept = oneKind(wanted.flags);
+        for (const flag of Object.keys(wanted.flags) as (keyof typeof kept)[]) compare(guestChecks, `${guestId} ${flag}`, kept[flag], guest?.[flag]);
       }
       if (wanted.remove) {
         const active = [...storedAnswers.values()].some((row) => row.guestId === guestId && row.attending !== null && !isKept(schema.rsvpAnswers, `${guestId}:${row.wedding}`))
@@ -505,43 +512,6 @@ export async function verifyImport(db: Executor, data: NotionExport, kept: Reado
     for (const id of corrections.expenses.remove.keys()) {
       if (isKept(schema.expenses, id)) expenseChecks.skipped++;
       else compare(expenseChecks, `${id} removed`, false, expenses.has(id));
-    }
-  }
-
-  // ── Planning pages ────────────────────────────────────────────────────────
-  const pages = await read(schema.planningPages);
-  const planning = check('planning_pages: rows, titles and parents');
-  const planningText = check('planning_pages: text');
-  const planningNames = new Set(['Wedding Plan Overview', 'Venue Comparisons']);
-  const inDatabase = new Map(
-    Object.entries(data.databases).flatMap(([name, { rows }]) => rows.map((row) => [row.id, name] as const))
-  );
-  for (const { page, blocks } of Object.values(data.pages)) {
-    const from = inDatabase.get(page.id);
-    if (from && !planningNames.has(from)) continue;
-    if (isKept(schema.planningPages, page.id)) {
-      planning.skipped++;
-      continue;
-    }
-    const found = pages.get(page.id);
-    const title = Object.values(page.properties).find((value) => value.type === 'title');
-    compare(planning, page.id, title && expected(title), found?.title);
-    checkText(planningText, page, String(found?.body ?? ''));
-    // Every page or planning table placed on this page must hang below it.
-    const placed: string[] = [];
-    const walk = (list: typeof blocks) => {
-      for (const block of list) {
-        if (block.type === 'child_page') placed.push(block.id);
-        if (block.type === 'child_database') {
-          const table = Object.entries(data.databases).find(([, { schema: own }]) => own.id === block.id);
-          if (table && planningNames.has(table[0])) placed.push(...table[1].rows.map((row) => row.id));
-        }
-        walk(block.children ?? []);
-      }
-    };
-    walk(blocks);
-    for (const id of placed) {
-      if (!isKept(schema.planningPages, id)) compare(planning, `${id} parent`, page.id, pages.get(id)?.parentId);
     }
   }
   return checks;

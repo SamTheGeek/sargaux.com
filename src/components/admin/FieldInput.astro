@@ -3,6 +3,7 @@
 import { FILE_LINK_OWNERS } from '../../db/schema';
 import { refOptions, screenFor, valuesInUse, type Row } from '../../lib/admin/rows';
 import { SCREENS, type Field } from '../../lib/admin/tables';
+import { newGroups } from '../../lib/store/flags';
 
 interface Props {
   field: Field;
@@ -13,7 +14,8 @@ interface Props {
 }
 const { field, row, others } = Astro.props;
 const { name, kind, label, help } = field;
-const value = row[name];
+// Several yes/no columns, of which one at most is yes.
+const value = kind === 'flags' ? field.options!.find((option) => row[option.value] === true)?.value : row[name];
 const id = `field-${name}`;
 const helpId = help && `${id}-help`;
 const written = Array.isArray(value) ? value.join('\n') : value === null || value === undefined ? '' : String(value);
@@ -58,7 +60,7 @@ const inputType = kind === 'url' || kind === 'email' || kind === 'date' ? kind :
           </label>
         ))}
       </div>
-      {!field.options && (
+      {!field.options && newGroups() && (
         <label>
           Add another
           <input type="text" autocomplete="off" />
@@ -74,7 +76,7 @@ const inputType = kind === 'url' || kind === 'email' || kind === 'date' ? kind :
       {(kind === 'long' || kind === 'lines') && (
         <textarea {...common} rows={kind === 'lines' ? Math.max(2, chosen.length + 1) : name === 'body' ? 20 : 3} set:text={written} />
       )}
-      {(kind === 'choice' || kind === 'ref') && (
+      {(kind === 'choice' || kind === 'flags' || kind === 'ref') && (
         <select {...common}>
           {(!field.required || !written) && <option value="">{field.required ? 'Choose…' : 'None'}</option>}
           {missing && <option value={written} selected>{kind === 'ref' ? 'A removed row' : written}</option>}

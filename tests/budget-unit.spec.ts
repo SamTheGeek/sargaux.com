@@ -11,6 +11,8 @@ import {
   franceRsvp,
   NOTION_RULES,
   parseAssumptions,
+  guestRoom,
+  nightPrices,
   PER_WEDDING_RULES,
   thankYouStatus,
   tierCents,
@@ -21,6 +23,7 @@ import {
   type GuestFacts,
   type PricingRule,
 } from '../src/lib/budget';
+import { formatEuros, roomCost } from '../src/lib/room-cost';
 import { roundHalfUp, roundProduct, toCents } from '../src/lib/budget/rounding';
 
 const FRIDAY = 'day-friday';
@@ -228,16 +231,42 @@ test.describe('guests staying on site', () => {
     expect(day({ guests: people }, SUNDAY).housed.estimated).toBe(0);
   });
 
-  test('pending guests can be projected into the free beds, but never remove a guest already staying', () => {
-    const rules: CountingRules = { ...PER_WEDDING_RULES, projectedHousing: 'include-pending' };
+  test('guests who have not said which nights are expected to stay, up to the free beds', () => {
     const staying = guests(5, { ...COMING, stayingFriday: true });
-    const crowd = { guests: [...staying, ...guests(10, { country: 'FRANCE' })] };
-    expect(day(crowd, FRIDAY).housed).toMatchObject({ confirmed: 5, projected: 5 });
-    expect(day(crowd, FRIDAY, rules).housed).toMatchObject({ confirmed: 5, projected: 11 });
+    const undecided = guests(10, { ...COMING, country: 'FRANCE', nightsUnknown: true });
+    const crowd = { guests: [...staying, ...undecided, ...guests(5, { nightsUnknown: true }), guest({ ...COMING }), guest({ ...NOT_COMING, nightsUnknown: true })] };
+    expect(day(crowd, FRIDAY, { ...PER_WEDDING_RULES, housing: 'on-record' }).housed).toMatchObject({ onRecord: 5, confirmed: 5, projected: 5 });
+    // 10 × 0.6 of a night, then everyone who hasn't answered.
+    expect(day(crowd, FRIDAY).housed).toMatchObject({ onRecord: 5, confirmed: 11, projected: 16 });
     for (const [bedCap, projected] of [[8, 8], [3, 5]]) {
       const days = input().days.map((one) => (one.id === FRIDAY ? { ...one, bedCap } : one));
-      expect(day({ ...crowd, days }, FRIDAY, rules).housed.projected).toBe(projected);
+      expect(day({ ...crowd, days }, FRIDAY).housed.projected).toBe(projected);
     }
+  });
+
+  test('room money is off the totals, and what guests have paid counts as received', () => {
+    const lines = [expense({ ...repayment, id: 'fri' }), expense({ ...repayment, id: 'sat', dayId: SATURDAY }), expense({ unitPriceCents: 1000_00 })];
+    const both = { ...COMING, stayingFriday: true, stayingSaturday: true };
+    const people = [guest({ ...both, roomPaidCents: 150_00 }), guest(both), guest({ ...both, isTest: true, roomPaidCents: 150_00 })];
+    const { france } = calculateBudget(input({ guests: people, expenses: lines }));
+    expect(france.rooms).toMatchObject({ projected: 300_00, confirmed: 300_00, receivedCents: 150_00 });
+    expect(france.overview).toMatchObject({ projectedCents: 700_00, paidCents: -150_00, balanceCents: 850_00 });
+    expect([france.expenses.get('fri')!.paidCents, france.expenses.get('sat')!.paidCents]).toEqual([-75_00, -75_00]);
+  });
+
+  test('each guest owes for the nights they chose, and babies owe nothing', () => {
+    const prices = nightPrices(input({ expenses: [expense(repayment), expense({ ...repayment, dayId: SATURDAY, unitPriceCents: -80_00 })] }));
+    const owed = (facts: Partial<GuestFacts>, coming = true) => guestRoom(guest(facts), prices, coming).owedCents;
+    expect([
+      owed({ stayingFriday: true }), owed({ stayingFriday: true, stayingSaturday: true }), owed({ stayingFriday: true, isBaby: true }), owed({ stayingFriday: true }, false),
+    ]).toEqual([75_00, 155_00, 0, 0]);
+  });
+
+  test('the RSVP form tells guests the same amounts', () => {
+    const price = DEFAULT_ASSUMPTIONS.nightlyRepayment;
+    expect([roomCost(1, price, false), roomCost(2, price, false), roomCost(2, price, true)]).toEqual([75, 150, 0]);
+    expect(formatEuros(150, 'en')).toBe('€150');
+    expect(formatEuros(150, 'fr')).toMatch(/^150\s€$/);
   });
 });
 

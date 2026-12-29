@@ -1,7 +1,7 @@
 ---
 import SearchBox from '../../components/admin/SearchBox.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { giversByGift, viewBudget } from '../../lib/admin/budget';
+import { giversByGift, thanksByHousehold, viewBudget } from '../../lib/admin/budget';
 import { day } from '../../lib/admin/format';
 import { loadPeople } from '../../lib/admin/people';
 import { listRows, rowTitle } from '../../lib/admin/rows';
@@ -15,12 +15,8 @@ if (!admin) return signInFirst(Astro);
 const gifts = await listRows('gifts');
 const givers = await giversByGift();
 const view = await viewBudget();
-const people = (await loadPeople()).filter((person) => person.counted);
+const people = await loadPeople();
 const thanks = view.problem === undefined ? thankYouStatus(view.input, new Date()) : null;
-const owed = (wedding: 'nyc' | 'france') => ({
-  toSend: people.filter((person) => thanks?.get(person.id)?.[wedding] === 'to-send'),
-  sent: people.filter((person) => thanks?.get(person.id)?.[wedding] === 'sent').length,
-});
 const giftNames = new Map<string, string[]>();
 for (const gift of gifts) {
   for (const giver of givers.get(gift.id as string) ?? []) giftNames.set(giver.id, [...(giftNames.get(giver.id) ?? []), gift.name as string]);
@@ -33,36 +29,44 @@ for (const gift of gifts) {
   {
     thanks &&
       (['nyc', 'france'] as const).map((wedding) => {
-        const { toSend, sent } = owed(wedding);
+        const { toSend, sent } = thanksByHousehold(people, thanks, wedding);
         return (
           <>
             <h2>{WEDDING_LABEL[wedding]} thank-yous to send ({toSend.length})</h2>
             <p class="admin-detail">
-              {sent} sent. {wedding === 'france' ? 'Guests who came are added on the last day of the wedding.' : 'Everyone who came, and everyone whose gift was for New York.'}
+              One per household. {sent} sent. {wedding === 'france' ? 'Guests who came are added on the last day of the wedding.' : 'Everyone who came, and everyone whose gift was for New York.'}
             </p>
             {toSend.length > 0 && (
               <details>
                 <summary>Show who</summary>
                 <ul class="admin-list">
-                  {toSend.map((person) => (
-                    <li>
-                      <span>
-                        <a href={editPath('guests', person.id)}>{person.name}</a>
-                        {giftNames.has(person.id) && <span class="admin-detail">{giftNames.get(person.id)!.join(', ')}</span>}
-                      </span>
-                      <button
-                        type="button"
-                        class="btn btn-outline admin-small"
-                        data-record-op="update"
-                        data-table="guests"
-                        data-id={person.id}
-                        data-updated={person.row.updatedAt.toISOString()}
-                        data-values={JSON.stringify({ [wedding === 'nyc' ? 'thankYouSentNyc' : 'thankYouSentFrance']: true })}
-                      >
-                        Mark sent<span class="admin-hidden">: {person.name}</span>
-                      </button>
-                    </li>
-                  ))}
+                  {toSend.map(({ id, toSend: members }) => {
+                    const names = members.map((person) => person.name).join(', ');
+                    const given = [...new Set(members.flatMap((person) => giftNames.get(person.id) ?? []))];
+                    return (
+                      <li>
+                        <span>
+                          <a href={editPath('households', id)}>{names}</a>
+                          {given.length > 0 && <span class="admin-detail">{given.join(', ')}</span>}
+                        </span>
+                        <button
+                          type="button"
+                          class="btn btn-outline admin-small"
+                          data-record-op="update-each"
+                          data-table="guests"
+                          data-rows={JSON.stringify(
+                            members.map(({ id, row }) => ({
+                              id,
+                              updatedAt: row.updatedAt.toISOString(),
+                              values: { [wedding === 'nyc' ? 'thankYouSentNyc' : 'thankYouSentFrance']: true },
+                            }))
+                          )}
+                        >
+                          Mark sent<span class="admin-hidden">: {names}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </details>
             )}

@@ -1200,6 +1200,9 @@ export const strings = {
           fridayNight:    s('Friday night', 'Nuit du vendredi'),
           saturdayNight:  s('Saturday night', 'Nuit du samedi'),
           nightsRequired: s('Please choose at least one night.', 'Merci de choisir au moins une nuit.'),
+          costHeading:    draft('Estimated room cost', 'Coût estimé de la chambre'),
+          costNote:       draft('{price} per person, per night.', '{price} par personne et par nuit.'),
+          costTotal:      draft('Total', 'Total'),
         },
         transport: {
           heading: s('Transport Help', 'Aide au transport'),

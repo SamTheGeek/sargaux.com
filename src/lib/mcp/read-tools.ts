@@ -236,6 +236,10 @@ const getBudget = readTool({
           wedding,
           currency: result.currency,
           totals: totals(result.overview),
+          ...(wedding === 'france' && {
+            // Already taken off the totals.
+            roomMoney: { expected: money(result.rooms.projected), received: money(result.rooms.receivedCents) },
+          }),
           categories: input.categories.map((category) => {
             const own = result.categories.get(category.id)!;
             return {

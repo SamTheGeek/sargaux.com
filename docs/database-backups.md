@@ -99,6 +99,8 @@ missing, so add it last.
 
 1. Run **Actions → Database Backup → Run workflow** from `main`. It should end with `Saved …`.
 2. Restore that file, as below. **A backup that has never been restored doesn't count.**
+   Done December 29, 2026: that morning's backup restored on Sam's Mac with the 1Password key, and all
+   31 tables matched the live database by checksum.
 
 ## Restoring
 

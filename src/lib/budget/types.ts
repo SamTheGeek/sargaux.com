@@ -34,6 +34,13 @@ export interface GuestFacts {
   replies: Partial<Record<Wedding, 'answered' | 'reset'>>;
   stayingFriday: boolean;
   stayingSaturday: boolean;
+  /**
+   * No nights on record, but they never said they don't want a room: they asked for one
+   * before the form asked which nights, aren't sure yet, or replied by another route.
+   */
+  nightsUnknown?: boolean;
+  /** What they have paid us back for their room. */
+  roomPaidCents?: number;
   /** Notion's overall `RSVP` status when the data was imported. */
   notionRsvpStatus: string | null;
   giftFor: Wedding[];

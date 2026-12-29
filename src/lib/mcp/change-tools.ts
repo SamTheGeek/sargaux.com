@@ -37,7 +37,7 @@ const asDate = (value: string | undefined) => (value === undefined ? undefined :
 
 /** They decide who can log in, where our emails go, and who is counted and paid for. */
 const PREVIEWED_FIELDS = [
-  'firstName', 'lastName', 'invitationTitle', 'aka', 'envelopeNames', 'email', 'isStaff', 'isChild', 'isBaby',
+  'firstName', 'lastName', 'invitationTitle', 'aka', 'envelopeNames', 'email', 'isStaff', 'isChild', 'isBaby', 'isPlusOne',
 ];
 const GUEST_FIELDS = editableColumns('guests').filter((name) => !['householdId', 'invitedNyc', 'invitedFrance'].includes(name));
 
@@ -58,7 +58,7 @@ function recordSteps(table: EditableTable, ids: string[], summary: string, work:
 const editGuest = changeTool({
   name: 'edit_guest',
   title: 'Edit a guest',
-  description: `Use this to change one guest’s details. Fields: ${GUEST_FIELDS.join(', ')}. Changing any of ${PREVIEWED_FIELDS.join(', ')} takes two calls: the first returns a preview and a code, the second repeats the same input with the code. RSVPs, households and invitations have their own tools.`,
+  description: `Use this to change one guest’s details. Fields: ${GUEST_FIELDS.join(', ')}. Changing any of ${PREVIEWED_FIELDS.join(', ')} takes two calls: the first returns a preview and a code, the second repeats the same input with the code. Someone is at most one of isPlusOne, isChild, isBaby and isStaff: setting one clears the others. roomPaid is the euros they paid us back for their France room. RSVPs, households and invitations have their own tools.`,
   input: z.strictObject({ guestId: id, values, expectedUpdatedAt, code }),
   async run(input, context) {
     const { guestId, values, expectedUpdatedAt, code } = input;
@@ -165,7 +165,7 @@ const disableGuests = changeTool({
 const enableGuests = changeTool({
   name: 'enable_guests',
   title: 'Restore or add invitations',
-  description: `Use this to restore withdrawn invitations, or to invite people already on the guest list to a wedding. Earlier answers come back. ${TWO_STEPS}`,
+  description: `Use this to restore withdrawn invitations, or to invite people already on the guest list to a wedding that hasn’t taken place yet. Earlier answers come back. ${TWO_STEPS}`,
   input: z.strictObject({ guestIds, weddings, code }),
   run: (input, context) =>
     actionTwoStep(context, 'enable_guests', input, { action: 'guest.enable', guestIds: input.guestIds, weddings: input.weddings }),

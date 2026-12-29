@@ -3,7 +3,7 @@
  * What every signed-in admin page has around it: the menu, the result of the last
  * change with its Undo button, and the window that asks before a wide change.
  */
-import { NAV, type Section } from '../../lib/admin/nav';
+import { isShown, NAV, type Section } from '../../lib/admin/nav';
 import { postgresBackend } from '../../lib/store/flags';
 
 interface Props {
@@ -19,7 +19,7 @@ const { section } = Astro.props;
     <button type="button" class="btn btn-outline admin-small admin-menu-button" popovertarget="admin-menu" popovertargetaction="hide">Close</button>
     <ul>
       {
-        NAV.map(([label, href]) => (
+        NAV.filter(([, href]) => isShown(href)).map(([label, href]) => (
           <li>
             <a href={href} aria-current={href === section ? 'page' : undefined}>
               {label}

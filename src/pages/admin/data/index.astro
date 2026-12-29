@@ -1,5 +1,6 @@
 ---
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { isShown } from '../../../lib/admin/nav';
 import { listRows } from '../../../lib/admin/rows';
 import { getAdminSession, signInFirst } from '../../../lib/admin/session';
 import { SCREENS, type ScreenTable } from '../../../lib/admin/tables';
@@ -7,7 +8,7 @@ import { SCREENS, type ScreenTable } from '../../../lib/admin/tables';
 const admin = await getAdminSession(Astro);
 if (!admin) return signInFirst(Astro);
 
-const tables = await Promise.all((Object.keys(SCREENS) as ScreenTable[]).map(async (table) => ({ table, count: (await listRows(table)).length })));
+const tables = await Promise.all((Object.keys(SCREENS) as ScreenTable[]).filter((table) => isShown(SCREENS[table].path)).map(async (table) => ({ table, count: (await listRows(table)).length })));
 ---
 
 <AdminLayout title="All tables" section="/admin/data">

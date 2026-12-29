@@ -40,6 +40,8 @@
   FEATURE_FRANCE_ROOM_TYPES = "true"
   FEATURE_FRANCE_SCHEDULE_WEATHER = "false"
   FEATURE_FRANCE_RSVP_FIRST_IN_EXPLORE = "true"
+  # Turn on once the French wording is approved.
+  FEATURE_FRANCE_ROOM_COST = "false"
   FEATURE_REGISTRY_ENABLED = "true"
 
 # `netlify dev`: the Astro dev server runs on the project's sacred port 1213
@@ -74,6 +76,9 @@
   # "true" closes RSVPs with a notice. Set here for previews only; for production
   # it is switched in Netlify's settings (docs/rollback-to-notion.md).
   FEATURE_GLOBAL_RSVP_MAINTENANCE = "false"
+  FEATURE_ADMIN_PLANNING = "false"
+  FEATURE_ADMIN_FILES = "false"
+  FEATURE_ADMIN_NEW_GROUPS = "false"
   # Lets the Lighthouse CI job log in as a 🤖 bot, but only with the secret
   # X-Test-Guest-Login header (src/lib/test-guest-login.ts). Deploy previews only.
   FEATURE_GLOBAL_PREVIEW_TEST_GUEST_LOGIN = "true"
@@ -83,3 +88,4 @@
   FEATURE_FRANCE_ROOM_TYPES = "true"
   FEATURE_FRANCE_SCHEDULE_WEATHER = "false"
   FEATURE_FRANCE_RSVP_FIRST_IN_EXPLORE = "true"
+  FEATURE_FRANCE_ROOM_COST = "true"

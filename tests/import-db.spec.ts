@@ -212,7 +212,7 @@ test.describe('corrections file', () => {
     };
   }
   const decided = {
-    cleo: false, dov: null, eva: true, dovInvited: [false, true], ben: [true, true, true, false, true], benFrance: true,
+    cleo: false, dov: null, eva: true, dovInvited: [false, true], ben: [true, false, true, false, true], benFrance: true,
     lines: [['Bar service', 400, 'Not started'], ['Cake', 120, 'Confirmed']],
   };
 

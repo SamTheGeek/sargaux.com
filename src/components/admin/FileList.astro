@@ -3,6 +3,7 @@
 import { renderMarkdown } from '../../lib/admin/markdown';
 import { filesOf, sqlName } from '../../lib/admin/rows';
 import { editPath, type ScreenTable } from '../../lib/admin/tables';
+import { adminFiles } from '../../lib/store/flags';
 import FileTarget from './FileTarget.astro';
 
 interface Props {
@@ -13,7 +14,7 @@ const { table, id } = Astro.props;
 const files = await filesOf(table, id);
 ---
 
-<section>
+{(adminFiles() || files.length > 0) && <section>
   <h2>Files</h2>
   {files.length === 0 && <p>None.</p>}
   <ul class="admin-list" hidden={files.length === 0}>
@@ -29,5 +30,5 @@ const files = await filesOf(table, id);
       ))
     }
   </ul>
-  <p><a href={`/admin/data/fileLinks/new?ownerTable=${sqlName(table)}&ownerId=${id}`}>Add a file entry</a></p>
-</section>
+  {adminFiles() && <p><a href={`/admin/data/fileLinks/new?ownerTable=${sqlName(table)}&ownerId=${id}`}>Add a file entry</a></p>}
+</section>}

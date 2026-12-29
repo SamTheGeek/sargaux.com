@@ -19,6 +19,7 @@ import {
   priceTiers,
   rsvpAnswers,
   rsvpEventChoices,
+  rsvpSubmissions,
   vendors,
 } from '../../db/schema';
 import { parseAssumptions } from './assumptions';
@@ -54,6 +55,7 @@ export async function loadFacts(db: Executor): Promise<BudgetFacts> {
           giftFor: guests.giftFor,
           thankYouSentNyc: guests.thankYouSentNyc,
           thankYouSentFrance: guests.thankYouSentFrance,
+          roomPaid: guests.roomPaid,
         })
         .from(guests)
         .where(isNull(guests.removedAt))
@@ -70,8 +72,10 @@ export async function loadFacts(db: Executor): Promise<BudgetFacts> {
           attending: rsvpAnswers.attending,
           stayingFriday: rsvpAnswers.stayingFriday,
           stayingSaturday: rsvpAnswers.stayingSaturday,
+          accommodation: sql<string | null>`${rsvpSubmissions.details} ->> 'accommodation'`,
         })
-        .from(rsvpAnswers);
+        .from(rsvpAnswers)
+        .innerJoin(rsvpSubmissions, eq(rsvpSubmissions.id, rsvpAnswers.submissionId));
       const giftLinks = await tx
         .select({ guestId: giftGuests.guestId, giftId: giftGuests.giftId })
         .from(giftGuests)
@@ -94,6 +98,8 @@ export async function loadFacts(db: Executor): Promise<BudgetFacts> {
             replies: {},
             stayingFriday: false,
             stayingSaturday: false,
+            nightsUnknown: true,
+            roomPaidCents: toCents(row.roomPaid) ?? 0,
             notionRsvpStatus: row.notionRsvpStatus,
             giftFor: row.giftFor,
             giftIds: [],
@@ -111,6 +117,7 @@ export async function loadFacts(db: Executor): Promise<BudgetFacts> {
         if (answer.wedding === 'france') {
           guest.stayingFriday = answer.stayingFriday;
           guest.stayingSaturday = answer.stayingSaturday;
+          guest.nightsUnknown = !answer.stayingFriday && !answer.stayingSaturday && answer.accommodation !== 'no';
         }
       }
 

@@ -277,7 +277,7 @@ change.
 | Map pins for changed addresses | The address is right, the pin isn't |
 | Who is invited to what, within a household | Someone invited only to France also shows as "not attending" on the household's New York page. The old site always did this |
 | Bed limits per night | Part of a Notion formula. Change it there by hand |
-| Budget, vendors, planning pages, gifts | Not copied. Export them |
+| Budget, vendors, room payments, planning pages, gifts | Not copied. Export them |
 
 Someone removed after the move keeps a Notion page, invited to nothing. Nothing is ever deleted: a
 reply that was reset goes to Notion's trash, where it can be restored for 30 days.

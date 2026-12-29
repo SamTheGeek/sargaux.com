@@ -346,6 +346,22 @@
   border-radius: 0;
 }
 
+/* Safari tints an empty date from the field's color, which turned our dark green
+ * neon and our cream orange. Black and white tint to gray. The check is true only
+ * in Safari: elsewhere this would override the color of the part being edited. */
+@supports (font: -apple-system-body) {
+  .admin input[type='date']:not([type='checkbox']) {
+    color: light-dark(black, white);
+  }
+
+  .admin ::-webkit-datetime-edit-text,
+  .admin ::-webkit-datetime-edit-year-field,
+  .admin ::-webkit-datetime-edit-month-field,
+  .admin ::-webkit-datetime-edit-day-field {
+    color: var(--color-text);
+  }
+}
+
 .admin textarea {
   resize: vertical;
 }

@@ -1,6 +1,7 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../lib/store';
+import { formatEuros } from '../../lib/room-cost';
 import { memberUnanswered } from '../../lib/rsvp-display';
 import { features } from '../../config/features';
 import { strings } from '../../content/strings';
@@ -9,6 +10,7 @@ import { localizeEvent } from '../../lib/event-i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import LoadingDots from '../../components/LoadingDots.astro';
 import { memberAttendedResponse } from '../../lib/rsvp-attendance';
+import { DEFAULT_ASSUMPTIONS } from '../../lib/budget/assumptions';
 import type { GuestRecord, EventRecord, RSVPResponse } from '../../types';
 
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -253,7 +255,7 @@ const submittedAtFallback = submittedAtISO
                 : !partyGuest.isPlusOne;
 
               return (
-                <div class:list={["guest-row", partyGuest.isPlusOne && 'plus-one']} data-guest-row data-guest-id={partyGuest.id}>
+                <div class:list={["guest-row", partyGuest.isPlusOne && 'plus-one']} data-guest-row data-guest-id={partyGuest.id} data-baby={partyGuest.isBaby ? '' : undefined}>
                   <label class="guest-toggle">
                     <input
                       type="checkbox"
@@ -400,6 +402,19 @@ const submittedAtFallback = submittedAtISO
                     </div>
                     <p class="nights-error" hidden>{t(strings.france.rsvp.form.accommodation.nightsRequired)}</p>
                   </fieldset>
+                  {features.france.roomCost && (
+                    <div class="room-cost" data-nightly-price={DEFAULT_ASSUMPTIONS.nightlyRepayment} hidden>
+                      <h3>{t(strings.france.rsvp.form.accommodation.costHeading)}</h3>
+                      <ul></ul>
+                      <p class="room-cost-line room-cost-total" role="status">
+                        <span>{t(strings.france.rsvp.form.accommodation.costTotal)}</span>
+                        <strong></strong>
+                      </p>
+                      <p class="section-note">
+                        {t(strings.france.rsvp.form.accommodation.costNote).replace('{price}', formatEuros(DEFAULT_ASSUMPTIONS.nightlyRepayment, lang))}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -742,6 +757,37 @@ main {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem 2rem;
+  }
+
+  .room-cost {
+    max-width: 28rem;
+    margin-top: 1rem;
+  }
+
+  .room-cost h3 {
+    margin-bottom: 0.4rem;
+    font-size: 1.025rem;
+  }
+
+  .room-cost ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* The script adds the rows, so they carry no scoping attribute. */
+  .room-cost :global(.room-cost-line) {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0;
+    padding: 0.3rem 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .room-cost .room-cost-total {
+    border-top: 1px solid var(--color-text-muted);
+    margin-bottom: 0.4rem;
   }
 
   .nights-error {

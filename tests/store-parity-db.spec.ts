@@ -22,7 +22,7 @@ const HOUSEHOLDS: NewGuest[][] = [
   [{ firstName: 'Théo', lastName: 'Marchetti', invitedFrance: false, invitationTitle: 'Theodore Marchetti', country: 'USA' }],
   [
     { firstName: 'Ines', lastName: 'Okafor', invitedNyc: false },
-    { firstName: 'Ines', lastName: 'Okafor', invitedNyc: false, isChild: true },
+    { firstName: 'Ines', lastName: 'Okafor', invitedNyc: false, isBaby: true },
   ],
   [{ firstName: 'Noor', lastName: 'Haddad', invitedNyc: false, invitedFrance: false }],
 ];
@@ -53,6 +53,7 @@ async function copyToNotion(db: Database, pretend: ReturnType<typeof pretendNoti
       'Guest Email': { email: person.email },
       Country: { select: person.country ? { name: person.country } : null },
       '+1': { checkbox: person.isPlusOne },
+      'Is Baby': { checkbox: person.isBaby },
       'Event Invitations': {
         multi_select: [...(person.invitedNyc ? ['NYC'] : []), ...(person.invitedFrance ? ['France'] : [])].map((name) => ({ name })),
       },

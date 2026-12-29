@@ -135,6 +135,12 @@ export type EditableTable =
   | 'seatingTables'
   | 'seats';
 
+export interface RowEdit {
+  id: string;
+  values: Record<string, unknown>;
+  expectedUpdatedAt?: Date;
+}
+
 /**
  * Create, edit and hide rows. `store/records.ts` owns the list of columns each
  * table allows; household membership, invitations and RSVP answers are never
@@ -156,6 +162,8 @@ export interface RecordStore {
     values: Record<string, unknown>,
     actor: Actor
   ): Promise<ChangeResult>;
+  /** Different values for each row, saved together and undone together. */
+  updateEach(table: EditableTable, edits: RowEdit[], actor: Actor): Promise<ChangeResult>;
   /** Sets `removedAt`. */
   remove(table: EditableTable, id: string, actor: Actor): Promise<ChangeResult>;
   restore(table: EditableTable, id: string, actor: Actor): Promise<ChangeResult>;

@@ -3,14 +3,14 @@ import AdminSignIn from '../../components/admin/AdminSignIn.astro';
 import Figures from '../../components/admin/Figures.astro';
 import HistoryList from '../../components/admin/HistoryList.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { viewBudget } from '../../lib/admin/budget';
+import { thanksByHousehold, viewBudget } from '../../lib/admin/budget';
 import { day, money, plural, today } from '../../lib/admin/format';
 import { loadHistory } from '../../lib/admin/history';
 import { countReplies, loadPeople } from '../../lib/admin/people';
 import { listRows, rowTitle } from '../../lib/admin/rows';
 import { getAdminSession } from '../../lib/admin/session';
 import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
-import { CURRENCY, thankYouStatus } from '../../lib/budget';
+import { CURRENCY, thankYouStatus, WEDDINGS } from '../../lib/budget';
 
 const admin = await getAdminSession(Astro);
 
@@ -27,7 +27,7 @@ async function overview() {
   return {
     replies: (['france', 'nyc'] as const).map((wedding) => ({ wedding, ...countReplies(people, wedding) })),
     view,
-    toThank: people.filter((person) => person.counted && Object.values(thanks?.get(person.id) ?? {}).includes('to-send')).length,
+    toThank: new Set(thanks ? WEDDINGS.flatMap((wedding) => thanksByHousehold(people, thanks, wedding).toSend.map(({ id }) => id)) : []).size,
     due: due.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6),
     history: await loadHistory({ limit: 5 }),
   };
@@ -80,7 +80,7 @@ const now = today();
         )}
 
         <h2>Thank-yous</h2>
-        <p><a href="/admin/gifts">{plural(data.toThank, 'person', 'people')} to thank</a></p>
+        <p><a href="/admin/gifts">{plural(data.toThank, 'household')} to thank</a></p>
 
         <h2>Latest changes</h2>
         <HistoryList items={data.history} />

@@ -21,9 +21,9 @@ export interface Field {
   /**
    * `lines` is a list, one per line. `tags` is a list picked from the values
    * already in use. `ref` is a row of another table. `owner` stands for a file
-   * entry's two owner columns.
+   * entry's two owner columns. `flags` is one choice between yes/no columns, named by its options.
    */
-  kind: 'text' | 'long' | 'lines' | 'tags' | 'number' | 'money' | 'date' | 'bool' | 'choice' | 'ref' | 'owner' | 'url' | 'email';
+  kind: 'text' | 'long' | 'lines' | 'tags' | 'number' | 'money' | 'date' | 'bool' | 'choice' | 'flags' | 'ref' | 'owner' | 'url' | 'email';
   required?: true;
   /** Shown only when adding a row. */
   createOnly?: true;
@@ -81,10 +81,16 @@ export const SCREENS: Record<ScreenTable, Screen> = {
       { name: 'email', label: 'Email', kind: 'email' },
       { name: 'groups', label: 'Groups', kind: 'tags' },
       { name: 'dietary', label: 'Dietary needs', kind: 'long', help: 'A new RSVP on the website replaces this.' },
-      { name: 'isPlusOne', label: 'Plus-one', kind: 'bool' },
-      { name: 'isChild', label: 'Child', kind: 'bool' },
-      { name: 'isBaby', label: 'Baby', kind: 'bool', help: 'Not counted for meals, beds or the budget.' },
-      { name: 'isStaff', label: 'Working the wedding', kind: 'bool', help: 'Can log in, but is never counted or sent an invitation.' },
+      {
+        name: 'kindOfGuest', label: 'Kind of guest', kind: 'flags',
+        options: [
+          { value: 'isPlusOne', label: 'Plus-one' },
+          { value: 'isChild', label: 'Child' },
+          { value: 'isBaby', label: 'Baby' },
+          { value: 'isStaff', label: 'Working the wedding' },
+        ],
+        help: 'Babies aren’t counted for meals, beds or the budget. Someone working the wedding can log in, but is never counted or sent an invitation.',
+      },
       { name: 'invitationTitle', label: 'Name on the invitation', kind: 'text', help: NAME_HELP },
       { name: 'aka', label: 'Also known as', kind: 'lines', help: 'One name per line. They can log in with any of these.' },
       { name: 'envelopeNames', label: 'Envelope lines', kind: 'lines', help: 'One printed line each. The household can log in with these.' },
@@ -95,6 +101,8 @@ export const SCREENS: Record<ScreenTable, Screen> = {
       { name: 'mailStatusFrance', label: 'France save the date', kind: 'choice', required: true, initial: 'N/A', options: same(MAIL_STATUSES) },
       { name: 'thankYouSentNyc', label: 'New York thank-you sent', kind: 'bool' },
       { name: 'thankYouSentFrance', label: 'France thank-you sent', kind: 'bool' },
+      { name: 'roomPaid', label: 'Paid us for their France room (€)', kind: 'money', help: 'Leave empty if they haven’t.' },
+      { name: 'roomPaidOn', label: 'Paid for their room on', kind: 'date' },
       { name: 'giftFor', label: 'Their gift was for', kind: 'tags', options: WEDDING_OPTIONS },
       { name: 'car', label: 'Car', kind: 'text' },
       notes,
@@ -284,8 +292,10 @@ export const editPath = (table: ScreenTable, id: string): string =>
   `${OWN_EDITOR[table] ? SCREENS[table].path : `/admin/data/${table}`}/${encodeURIComponent(id)}`;
 
 /** The columns a field stands for. */
-export const columnsOf = (field: Field): string[] => (field.kind === 'owner' ? ['ownerTable', 'ownerId'] : [field.name]);
+export const columnsOf = (field: Field): string[] =>
+  field.kind === 'owner' ? ['ownerTable', 'ownerId'] : field.kind === 'flags' ? field.options!.map((option) => option.value) : [field.name];
 
 export function fieldLabel(table: ScreenTable, column: string): string | undefined {
-  return SCREENS[table].fields.find((field) => columnsOf(field).includes(column))?.label;
+  const field = SCREENS[table].fields.find((one) => columnsOf(one).includes(column));
+  return field?.kind === 'flags' ? field.options!.find((option) => option.value === column)!.label : field?.label;
 }

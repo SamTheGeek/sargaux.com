@@ -43,7 +43,6 @@ const TABLES = [
   ['payments', schema.payments, ['id']],
   ['priceTiers', schema.priceTiers, ['id']],
   ['budgetAssumptions', schema.budgetAssumptions, ['key']],
-  ['planningPages', schema.planningPages, ['id']],
   ['gifts', schema.gifts, ['id']],
   ['giftGuests', schema.giftGuests, ['giftId', 'guestId']],
   ['fileLinks', schema.fileLinks, ['id']],
@@ -504,6 +503,8 @@ export async function importInto(
     await importer.readEdits();
     await importer.checkIdMap(options.notInNotion ?? false);
     const rows = await importer.keepHouseholds(mappedRows, (id) => corrections?.guests.get(id)?.household !== undefined);
+    // Earlier imports brought these in. They stay in Notion, which keeps them readable.
+    await importer.hideGone(schema.planningPages, ['id'], []);
     for (const [name, table, key] of TABLES) {
       await importer.sync(table, key, rows[name] as Row[]);
       if (name !== 'households') await importer.hideGone(table, key, rows[name] as Row[]);

@@ -122,6 +122,8 @@ interface RecordChange {
   id?: string;
   updatedAt?: string;
   values?: Record<string, unknown>;
+  /** For `update-each`. */
+  rows?: unknown[];
 }
 
 /** Null when they chose not to. */
@@ -180,7 +182,9 @@ function readValues(form: HTMLFormElement, adding: boolean): Record<string, unkn
     const { value, changed } = readField(field);
     const empty = value === '' || value === null || value === false || (Array.isArray(value) && value.length === 0);
     if (adding ? empty : !changed) continue;
-    if (field.dataset.kind === 'owner') [values.ownerTable, values.ownerId] = String(value).split(':');
+    if (field.dataset.kind === 'flags') {
+      for (const { value: column } of field.querySelector('select')!.options) if (column) values[column] = column === value;
+    } else if (field.dataset.kind === 'owner') [values.ownerTable, values.ownerId] = String(value).split(':');
     else values[field.dataset.field!] = value;
   }
   return values;
@@ -241,8 +245,8 @@ window.addEventListener('beforeunload', (event) => {
 for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-record-op]')) {
   button.addEventListener('click', () =>
     run(button, async () => {
-      const { recordOp: op, table, id, updated, next, values } = button.dataset;
-      const change = { op: op!, table: table!, id, updatedAt: updated, values: values ? JSON.parse(values) : undefined };
+      const { recordOp: op, table, id, updated, next, values, rows } = button.dataset;
+      const change = { op: op!, table: table!, id, updatedAt: updated, values: values ? JSON.parse(values) : undefined, rows: rows ? JSON.parse(rows) : undefined };
       const done = await changeRecord(change, op === 'remove' ? 'Remove' : 'Continue');
       if (done) finish(op === 'remove' ? 'Removed.' : op === 'restore' ? 'Brought back.' : 'Saved.', done, next);
     })

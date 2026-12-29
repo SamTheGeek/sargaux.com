@@ -14,7 +14,6 @@ import {
   type guests,
   type households,
   type payments,
-  type planningPages,
   type priceTiers,
   type rsvpSubmissions,
   type vendors,
@@ -22,6 +21,7 @@ import {
 import { normalize } from '../normalize';
 import type { Wedding } from '../store/contract';
 import { isTestGuest, isTestGuestFromNotionProps } from '../test-guests';
+import { oneKind } from '../guest-kind';
 import { DROPPED, UNUSED_TABLES, unmappedColumns } from './columns';
 import { readCorrections, type Corrections } from './corrections';
 import type { MatchedFile } from './files';
@@ -60,7 +60,6 @@ export interface Mapped {
   priceTiers: (typeof priceTiers.$inferInsert)[];
   budgetAssumptions: (typeof budgetAssumptions.$inferInsert)[];
   /** Parents come before their sub-pages. */
-  planningPages: (typeof planningPages.$inferInsert)[];
   fileLinks: (typeof fileLinks.$inferInsert)[];
   gifts: (typeof gifts.$inferInsert)[];
   giftGuests: (typeof giftGuests.$inferInsert)[];
@@ -172,10 +171,7 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       apartment: textOrNull(row, 'Apartment Nº'),
       car: textOrNull(row, 'Car'),
       dietary: textOrNull(row, 'Dietary Needs'),
-      isPlusOne: checked(row, '+1'),
-      isChild: checked(row, 'Is Child'),
-      isBaby: checked(row, 'Is Baby'),
-      isStaff: false,
+      ...oneKind({ isPlusOne: checked(row, '+1'), isChild: checked(row, 'Is Child'), isBaby: checked(row, 'Is Baby') }),
       isTest: isTestGuestFromNotionProps(row.properties) || isTestGuest({ name: fullName, normalizedName: normalize(fullName) }),
       invitedNyc: invited.includes('nyc'),
       invitedFrance: invited.includes('france'),
@@ -321,6 +317,7 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       corrected.push(`${guestId}: ${value ? '' : 'not '}${{ isBaby: 'a baby', isChild: 'a child', isStaff: 'working the wedding, so never counted' }[flag]} (Notion: ${guest[flag] ? 'yes' : 'no'}).${why}`);
       guest[flag] = value;
     }
+    Object.assign(guest, oneKind(guest));
     if (wanted.household) {
       const from = guest.householdId;
       const to = householdOf.get(wanted.household)!;
@@ -512,69 +509,21 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
     thankYouLanguage: select(row, 'Thank-You Language'), acknowledgement: select(row, 'Acknowledgement Text'),
     notes: withNotes(row), ...created(row),
   }));
-  // ── Planning pages ────────────────────────────────────────────────────────
-  const venueRows = new Set(rowsOf(data, 'Venue Comparisons').map((row) => row.id));
-  const planningRows = [
-    ...Object.values(data.pages).map(({ page }) => page).filter((page) => !page.parent.database_id),
-    ...rowsOf(data, 'Wedding Plan Overview'),
-    ...rowsOf(data, 'Venue Comparisons'),
-  ];
-  const parentOf = (row: NotionRow): string | null => {
-    const { type, page_id, block_id, database_id } = row.parent;
-    if (type === 'workspace') return null;
-    const found = page_id ?? blocks.get(block_id ?? database_id ?? '')?.pageId;
-    if (!found) throw new Error(`Can't find the page that holds ${where(row)}.`);
-    return found;
-  };
-  const childOrder = (row: NotionRow): number => {
-    const parent = parentOf(row);
-    let position = -1;
-    let index = 0;
-    const walk = (list: NotionBlock[]) => {
-      for (const block of list) {
-        index++;
-        if (block.id === row.id) position = index;
-        walk(block.children ?? []);
-      }
-    };
-    walk((parent && data.pages[parent]?.blocks) || []);
-    return position === -1 ? Number.MAX_SAFE_INTEGER : position;
-  };
-  const pageList: Mapped['planningPages'] = [];
-  const addPages = (parentId: string | null) => {
-    planningRows
-      .filter((row) => parentOf(row) === parentId)
-      .sort((a, b) => childOrder(a) - childOrder(b) || titleOf(a).localeCompare(titleOf(b)) || byAge(a, b))
-      .forEach((row, index) => {
-        const venue = venueRows.has(row.id);
-        const cost = venue ? number(row, 'Estimated Cost') : null;
-        pageList.push({
-          id: row.id, parentId, title: titleOf(row), body: pageText(row), sortOrder: index,
-          notes: [
-            venue && multi(row, 'Type').length ? `Type: ${multi(row, 'Type').join(', ')}` : '',
-            cost === null ? '' : `Estimated Cost: ${cost}`,
-          ].filter(Boolean).join('\n\n'),
-          ...created(row),
-        });
-        addPages(row.id);
-      });
-  };
-  addPages(null);
-  if (pageList.length !== planningRows.length) throw new Error('Some planning pages are not connected to the main page.');
-
   // ── Files ─────────────────────────────────────────────────────────────────
   const owners = new Map<string, Owner>();
   const own = (table: Owner, rows: { id?: string }[]) => rows.forEach((row) => row.id && owners.set(row.id, table));
   own('expenses', expenseList); own('vendors', vendorList); own('payments', paymentList);
   own('gifts', giftList); own('events', eventList);
-  own('planning_pages', pageList);
   // The file itself stays in Wedding Docs; there is just no row left to attach it to.
-  const unused = new Set(UNUSED_TABLES.flatMap((name) => rowsOf(data, name).map((row) => row.id)));
+  const unused = new Set([
+    ...UNUSED_TABLES.flatMap((name) => rowsOf(data, name).map((row) => row.id)),
+    ...Object.values(data.pages).map(({ page }) => page).filter((page) => !page.parent.database_id).map((page) => page.id),
+  ]);
   const links = new Map<string, Mapped['fileLinks'][number]>();
   const unmatchedFiles: MatchedFile[] = [];
   for (const file of files) {
     if (unused.has(file.ownerId) || unused.has(blocks.get(file.ownerId)?.pageId ?? '')) {
-      remarks.push(`"${file.name}" isn't recorded, because the row it was on isn't imported.`);
+      remarks.push(`"${file.name}" isn't recorded, because the page it was on isn't imported.`);
       continue;
     }
     if (!file.docsPath) {
@@ -617,7 +566,6 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       payments: paymentList,
       priceTiers: tierList,
       budgetAssumptions: assumptionList,
-      planningPages: pageList,
       fileLinks: [...links.values()],
       gifts: giftList,
       giftGuests: giftRows.flatMap((row) => relation(row, 'Guest List Link').map((guestId) => ({ giftId: row.id, guestId }))),
