@@ -40,6 +40,12 @@ async function refreshCalendars(guestIds: string[], cache: APIContext['cache'] |
   return failed ? [CALENDARS_LATE] : [];
 }
 
+/** The France details page states the room price and is cached for an hour. If this fails, it catches up then. */
+async function refreshRoomPrice(cache: APIContext['cache'] | undefined): Promise<void> {
+  if (!postgresBackend() || !cache?.enabled) return;
+  await cache.invalidate({ path: '/france/details' }).catch((error) => console.error('Room price refresh failed:', error));
+}
+
 /** A preview as the confirmation window shows it. */
 export interface Question {
   summary: string;
@@ -88,6 +94,7 @@ export async function respondToChange(
   return explained(async () => {
     const { batchId, warnings, calendarGuestIds, id } = await change();
     const late = await refreshCalendars(calendarGuestIds, context.cache);
+    if (table === 'budgetAssumptions') await refreshRoomPrice(context.cache);
     return json({ batchId, warnings: [...warnings, ...late], ...(id && { id }) } satisfies Changed);
   }, table);
 }

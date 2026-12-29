@@ -179,7 +179,7 @@ export const SCREENS: Record<ScreenTable, Screen> = {
       { name: 'contractQty', label: 'Contract minimum', kind: 'money', help: 'Guests paid for even if fewer come.' },
       { name: 'adultOnly', label: 'Adults only', kind: 'bool' },
       { name: 'childOnly', label: 'Children only', kind: 'bool' },
-      { name: 'pricingRule', label: 'Pricing rule', kind: 'choice', options: same(PRICING_RULES), help: 'Staff tiers use the price tiers table instead of the price above.' },
+      { name: 'pricingRule', label: 'Pricing rule', kind: 'choice', options: same(PRICING_RULES), help: 'Staff tiers use the price tiers table instead of the price above, and “Per housed guest” uses the price under Housing.' },
       { name: 'excluded', label: 'Leave out of the totals', kind: 'bool' },
       { name: 'paidDirectly', label: 'Paid directly', kind: 'money', help: 'Only what isn’t already recorded as a payment to the vendor.' },
       { name: 'dueDate', label: 'Due date', kind: 'date' },

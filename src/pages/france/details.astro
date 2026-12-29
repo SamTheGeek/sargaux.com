@@ -3,6 +3,8 @@ import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/france-details.css';
 import { strings } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
+import { formatEuros } from '../../lib/room-cost';
+import { getNightlyRoomPrice } from '../../lib/store';
 import SiteFooter from '../../components/SiteFooter.astro';
 import { features } from '../../config/features';
 import { Image } from 'astro:assets';
@@ -16,9 +18,15 @@ import villageroom from '../../assets/images/france/villageroom.png';
 import orientexpress from '../../assets/images/france/orientexpress.png';
 import louisiane from '../../assets/images/france/louisiane.jpg';
 
-const t = createTranslator(Astro.locals.lang ?? 'en');
+const lang = Astro.locals.lang ?? 'en';
+const t = createTranslator(lang);
 const guest = Astro.locals.guest;
 const details = strings.france.details;
+// Without the price, leave the sentence out rather than fail the page.
+const nightlyPrice = await getNightlyRoomPrice().catch((error) => {
+  console.error('Room price unavailable:', error);
+  return null;
+});
 ---
 
 <WireframeLayout title={t(strings.france.details.pageTitle)} event="france" page="details">
@@ -137,7 +145,7 @@ const details = strings.france.details;
         <div class="accommodation-info accommodation-info--booking">
           <h3>{t(details.booking.heading)}</h3>
           <p class="booking-lead">
-            {t(details.booking.capacity)} {t(details.booking.pricing)} <strong>{t(details.booking.reserve)}</strong>
+            {t(details.booking.capacity)} {nightlyPrice !== null && t(details.booking.pricing).replace('{price}', formatEuros(nightlyPrice * 2, lang))} <strong>{t(details.booking.reserve)}</strong>
           </p>
           <p class="booking-rooms">{t(details.booking.rooms)}</p>
           <p class="booking-note">{t(details.booking.followup)}</p>

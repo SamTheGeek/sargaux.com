@@ -212,10 +212,12 @@ test.describe('guests staying on site', () => {
     expect(priced({ ...repayment, dayId: SUNDAY }, { guests: people }).units).toEqual([0, 0, 0]);
   });
 
-  test('a line with no price of its own uses the nightly repayment', () => {
+  test('the nightly price is the only one: a price on the line is ignored', () => {
     const people = guests(1, { ...COMING, stayingFriday: true });
     const assumptions = { ...DEFAULT_ASSUMPTIONS, nightlyRepayment: 80.5 };
-    expect(priced({ ...repayment, unitPriceCents: null }, { guests: people, assumptions }).cents[0]).toBe(-80_50);
+    for (const unitPriceCents of [null, -75_00]) {
+      expect(priced({ ...repayment, unitPriceCents }, { guests: people, assumptions }).cents[0]).toBe(-80_50);
+    }
   });
 
   test('the estimate gives guests living in France 1.2 nights out of 2', () => {
@@ -255,11 +257,11 @@ test.describe('guests staying on site', () => {
   });
 
   test('each guest owes for the nights they chose, and babies owe nothing', () => {
-    const prices = nightPrices(input({ expenses: [expense(repayment), expense({ ...repayment, dayId: SATURDAY, unitPriceCents: -80_00 })] }));
+    const prices = nightPrices(input({ expenses: [expense(repayment), expense({ ...repayment, dayId: SATURDAY })] }));
     const owed = (facts: Partial<GuestFacts>, coming = true) => guestRoom(guest(facts), prices, coming).owedCents;
     expect([
       owed({ stayingFriday: true }), owed({ stayingFriday: true, stayingSaturday: true }), owed({ stayingFriday: true, isBaby: true }), owed({ stayingFriday: true }, false),
-    ]).toEqual([75_00, 155_00, 0, 0]);
+    ]).toEqual([75_00, 150_00, 0, 0]);
   });
 
   test('the RSVP form tells guests the same amounts', () => {

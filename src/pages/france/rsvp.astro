@@ -1,6 +1,6 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
-import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../lib/store';
+import { getRsvpParty, getGuestEvents, getLatestRSVPForParty, getNightlyRoomPrice } from '../../lib/store';
 import { formatEuros } from '../../lib/room-cost';
 import { memberUnanswered } from '../../lib/rsvp-display';
 import { features } from '../../config/features';
@@ -24,6 +24,7 @@ let coreEvents: EventRecord[] = [];
 let optionalEvents: EventRecord[] = [];
 let existingRSVP: RSVPResponse | null = null;
 let loadError: string | null = null;
+let nightlyPrice = 0;
 
 const isPreview = features.nyc.rsvpPreview && !guestId;
 const rsvpsPaused = features.global.rsvpMaintenance;
@@ -31,6 +32,7 @@ const rsvpsPaused = features.global.rsvpMaintenance;
 if (rsvpsPaused) {
   // Only the notice is shown, so there is nothing to load.
 } else if (isPreview) {
+  nightlyPrice = DEFAULT_ASSUMPTIONS.nightlyRepayment;
   party = [
     {
       id: 'preview-sam',
@@ -126,10 +128,12 @@ if (rsvpsPaused) {
   };
 } else if (guestId) {
   try {
-    const [partyResult, allEvents] = await Promise.all([
+    const [partyResult, allEvents, price] = await Promise.all([
       getRsvpParty(guestId, 'france'),
       getGuestEvents(guestId),
+      getNightlyRoomPrice(),
     ]);
+    nightlyPrice = price;
     party = partyResult;
     const events = allEvents.filter((event) => event.wedding === 'france');
     coreEvents = events.filter((event) => event.type === 'Core');
@@ -255,7 +259,7 @@ const submittedAtFallback = submittedAtISO
                 : !partyGuest.isPlusOne;
 
               return (
-                <div class:list={["guest-row", partyGuest.isPlusOne && 'plus-one']} data-guest-row data-guest-id={partyGuest.id} data-baby={partyGuest.isBaby ? '' : undefined}>
+                <div class:list={["guest-row", partyGuest.isPlusOne && 'plus-one']} data-guest-row data-guest-id={partyGuest.id} data-room-free={partyGuest.isBaby || partyGuest.isStaff ? '' : undefined}>
                   <label class="guest-toggle">
                     <input
                       type="checkbox"
@@ -375,7 +379,7 @@ const submittedAtFallback = submittedAtISO
                 <option value="no" selected={existingDetails.accommodation === 'no'}>{t(strings.france.rsvp.form.accommodation.no)}</option>
               </select>
               <p class="accommodation-error" hidden>{accommodationSelectionRequired}</p>
-              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)} {t(strings.france.rsvp.form.accommodation.roomPrice)}</p>
+              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)} {t(strings.france.rsvp.form.accommodation.roomPrice).replace('{price}', formatEuros(nightlyPrice * 2, lang))}</p>
               {/* Revealed only for "yes". Kept in the DOM and collapsed with a
                   grid-rows transition (not `hidden`) so it grows and shrinks
                   smoothly instead of making the page jump; `inert` keeps the
@@ -403,7 +407,7 @@ const submittedAtFallback = submittedAtISO
                     <p class="nights-error" hidden>{t(strings.france.rsvp.form.accommodation.nightsRequired)}</p>
                   </fieldset>
                   {features.france.roomCost && (
-                    <div class="room-cost" data-nightly-price={DEFAULT_ASSUMPTIONS.nightlyRepayment} hidden>
+                    <div class="room-cost" data-nightly-price={nightlyPrice} hidden>
                       <h3>{t(strings.france.rsvp.form.accommodation.costHeading)}</h3>
                       <ul></ul>
                       <p class="room-cost-line room-cost-total" role="status">
@@ -411,7 +415,7 @@ const submittedAtFallback = submittedAtISO
                         <strong></strong>
                       </p>
                       <p class="section-note">
-                        {t(strings.france.rsvp.form.accommodation.costNote).replace('{price}', formatEuros(DEFAULT_ASSUMPTIONS.nightlyRepayment, lang))}
+                        {t(strings.france.rsvp.form.accommodation.costNote).replace('{price}', formatEuros(nightlyPrice, lang))}
                       </p>
                     </div>
                   )}

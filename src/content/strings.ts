@@ -1004,8 +1004,8 @@ export const strings = {
           'Le Village peut accueillir tout le monde sur place (oui, vous aussi !).',
         ),
         pricing: s(
-          'Rooms start at €150 per night for double occupancy.',
-          'À partir de 150 € la nuit pour deux personnes, tarif solo, groupe, ou famille sur demande !',
+          'Rooms start at {price} per night for double occupancy.',
+          'À partir de {price} la nuit pour deux personnes, tarif solo, groupe, ou famille sur demande !',
         ),
         reserve: s(
           'If you would like to stay on site, please make sure to indicate it on your RSVP.',
@@ -1196,7 +1196,7 @@ export const strings = {
           required: s("Please let us know if you'd like to reserve accommodations.", 'Merci de choisir votre réponse'),
           followup: s("We'll be in touch after the RSVP deadline to confirm your room assignment and accommodation details.", 'Nous vous contacterons après la date limite des RSVP pour confirmer les détails de votre chambre.'),
           nightsLegend:   s('Which nights will you sleep at the Village?', 'Quelles nuits dormirez-vous au Village ?'),
-          roomPrice:      s('(Rooms are €150 per night, double occupancy)', '(Les chambres sont à 150 € la nuit, en occupation double)'),
+          roomPrice:      s('(Rooms are {price} per night, double occupancy)', '(Les chambres sont à {price} la nuit, en occupation double)'),
           fridayNight:    s('Friday night', 'Nuit du vendredi'),
           saturdayNight:  s('Saturday night', 'Nuit du samedi'),
           nightsRequired: s('Please choose at least one night.', 'Merci de choisir au moins une nuit.'),

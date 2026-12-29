@@ -60,7 +60,7 @@ const add = (table: string) => `/admin/data/${table}/new?wedding=${wedding}`;
           <a href={add('expenses')}>Add an expense</a>
           <a href="/admin/data/payments/new">Add a payment</a>
           <a href={add('vendors')}>Add a vendor</a>
-          {wedding === 'france' && <a href="/admin/budget/rooms">Who has paid for their room</a>}
+          {wedding === 'france' && <a href="/admin/housing">Room price and who has paid</a>}
         </p>
 
         <h2>Categories</h2>

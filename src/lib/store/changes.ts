@@ -112,7 +112,7 @@ interface Entry {
 }
 
 /** Changing any of these can change what the guest site shows. */
-const SNAPSHOT_TABLES = new Set(['guests', 'households', 'events', 'rsvp_answers', 'rsvp_event_choices']);
+const SNAPSHOT_TABLES = new Set(['guests', 'households', 'events', 'rsvp_answers', 'rsvp_event_choices', 'budget_assumptions']);
 const CALENDAR_GUEST_COLUMNS = ['country', 'invitedNyc', 'invitedFrance', 'disabledNycAt', 'disabledFranceAt', 'removedAt'];
 const CALENDAR_EVENT_COLUMNS = [
   'wedding', 'name', 'nameFr', 'date', 'startTime', 'duration', 'location', 'locationFr',
