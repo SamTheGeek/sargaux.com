@@ -432,22 +432,22 @@ commits in the morning. Merging and going live also wait for Sam.
 ### Tuesday, December 29: data and site
 
 - [ ] Sam: approve commits. Sign in to AWS to create the private backup bucket.
-- [ ] Import into a private database; Sam decides any RSVP disagreements.
-- [ ] The full test suite passes on Notion and on Postgres.
+- [x] Import into a private database; Sam decides any RSVP disagreements.
+- [x] The full test suite passes on Notion and on Postgres.
 - [ ] *Overnight:* essential admin screens, guest actions, copy-back script.
 
 ### Wednesday, December 30: admin essentials
 
-- [ ] Guests, Households, RSVPs, Events, History, and a plain list-and-edit screen for the rest.
+- [x] Guests, Households, RSVPs, Events, History, and a plain list-and-edit screen for the rest.
 - [ ] Sam and Margaux each add two passkeys and do three real tasks.
-- [ ] First security review. Tests prove a guest session, gallery pass and test guest are refused.
+- [x] First security review. Tests prove a guest session, gallery pass and test guest are refused.
 - [ ] *Overnight:* full comparison, and first versions of the budget screens.
 
 ### Thursday, December 31: compare and rehearse
 
-- [ ] For **every guest**, compare old and new: login by full name, envelope line and alias; household;
+- [x] For **every guest**, compare old and new: login by full name, envelope line and alias; household;
       invitations; RSVP pre-fill; calendar file.
-- [ ] Every budget line, vendor and category matches to the cent. Counts match for every table. Every
+- [x] Every budget line, vendor and category matches to the cent. Counts match for every table. Every
       recorded file path exists in Wedding Docs.
 - [x] Restore a backup.
 - [x] Rehearse the rollback with the 🤖 guests. Passed December 29; see the log in the rollback guide.

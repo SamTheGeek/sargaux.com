@@ -38,7 +38,7 @@ import { loadSnapshot, SnapshotView, type Snapshot } from './snapshot';
 const STORE = 'guest-cache';
 // Separate from Notion's key, so a rollback never reads this. Raise the number
 // when the shape of `Snapshot` changes.
-const SNAPSHOT_KEY = 'postgres-snapshot-v1';
+const SNAPSHOT_KEY = 'postgres-snapshot-v2';
 const VERSION_KEY = 'postgres-version';
 const MAX_AGE_MS = 60 * 60 * 1000;
 const UNVERIFIED_MAX_AGE_MS = 30 * 1000;

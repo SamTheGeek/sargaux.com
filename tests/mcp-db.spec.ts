@@ -271,6 +271,16 @@ test.describe('changing', () => {
     expect((await app.tool('undo_change', { batchId: hidden.batchId })).isError).toBe(true);
   });
 
+  test('the room price guests see is not an AI’s to change, by any tool', async ({ db }) => {
+    const { app } = await setUp(db);
+    const row = { table: 'budgetAssumptions', id: 'nightlyRepayment' };
+    expect((await app.tool('change_record', { ...row, values: { value: 1 } })).error).toContain('/admin/housing');
+    expect((await app.tool('bulk_edit', { table: row.table, ids: [row.id], field: 'value', value: 1 })).isError).toBe(true);
+    const { batchId } = await recordStore.update('budgetAssumptions', row.id, { value: 80 }, { channel: 'admin' });
+    expect((await app.tool('undo_change', { batchId })).error).toContain('/admin/housing');
+    expect((await app.tool('change_record', { ...row, id: 'turnout', values: { value: 0.8 } })).done).toBe(true);
+  });
+
   test('details that decide who is counted, or where email goes, need a preview', async ({ db }) => {
     const { app, home } = await setUp(db);
     const [odile] = home.guests;

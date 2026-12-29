@@ -9,6 +9,7 @@ export const NAV = [
   ['Events', '/admin/events'],
   ['Email', '/admin/email'],
   ['Budget', '/admin/budget'],
+  ['Housing', '/admin/housing'],
   ['Gifts', '/admin/gifts'],
   ['Planning', '/admin/planning'],
   ['Files', '/admin/files'],

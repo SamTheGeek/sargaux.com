@@ -1,18 +1,21 @@
 ---
-/** Who has paid us back for sleeping at the Village, by household. */
-import Figures from '../../../components/admin/Figures.astro';
-import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { viewBudget } from '../../../lib/admin/budget';
-import { day, money, plural, today } from '../../../lib/admin/format';
-import { loadPeople, type Person } from '../../../lib/admin/people';
-import { getAdminSession, signInFirst } from '../../../lib/admin/session';
-import { editPath } from '../../../lib/admin/tables';
-import { guestRoom, nightPrices, type GuestRoom } from '../../../lib/budget';
+/** Sleeping at the Village: the price, and who has paid us back. Assigning rooms will go here too. */
+import FieldInput from '../../components/admin/FieldInput.astro';
+import Figures from '../../components/admin/Figures.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { viewBudget } from '../../lib/admin/budget';
+import { day, money, plural, today } from '../../lib/admin/format';
+import { loadPeople, type Person } from '../../lib/admin/people';
+import { getRow } from '../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../lib/admin/session';
+import { editPath } from '../../lib/admin/tables';
+import { guestRoom, nightPrices, type GuestRoom } from '../../lib/budget';
 
 const admin = await getAdminSession(Astro);
 if (!admin) return signInFirst(Astro);
 
 const view = await viewBudget();
+const price = await getRow('budgetAssumptions', 'nightlyRepayment');
 const cash = (cents: number) => money(cents, 'EUR');
 const prices = view.problem === undefined ? nightPrices(view.input) : null;
 const facts = new Map(view.problem === undefined ? view.input.guests.map((guest) => [guest.id, guest]) : []);
@@ -51,9 +54,40 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
   JSON.stringify(people.map((member) => ({ id: member.person.id, updatedAt: member.person.row.updatedAt.toISOString(), values: values(member) })));
 ---
 
-<AdminLayout title="Paid for rooms" section="/admin/budget">
-  <p><a href="/admin/budget">France budget</a></p>
-  <h1>Paid for rooms</h1>
+<AdminLayout title="Housing" section="/admin/housing">
+  <h1>Housing</h1>
+  <p>Rooms at the Village for the France wedding.</p>
+
+  <h2>Price</h2>
+  {!price && <p class="admin-notice">The nightly price is missing from the database.</p>}
+  {
+    price && (
+      <form
+        class="admin-form"
+        data-record="budgetAssumptions"
+        data-id="nightlyRepayment"
+        data-updated={(price.updatedAt as Date).toISOString()}
+        aria-label="Price per night"
+      >
+        <FieldInput
+          field={{
+            name: 'value',
+            label: 'Per person, per night (€)',
+            kind: 'money',
+            required: true,
+            help: 'Used by the budget, by what each household owes below, and by the prices guests see. The website gives the price for two, which is twice this.',
+          }}
+          row={price}
+          others={[]}
+        />
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    )
+  }
+
+  <h2>Payments</h2>
   {view.problem !== undefined && <p class="admin-notice">Rooms can’t be worked out. {view.problem}</p>}
   {
     prices && (
@@ -66,10 +100,10 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
           ]}
         />
         <p class="admin-detail">
-          Friday is {cash(prices.friday)} a person and Saturday {cash(prices.saturday)}. Babies are free. For another amount, open the guest and change it there.
+          Babies are free. If someone paid a different amount, open the guest and change it there.
         </p>
 
-        <h2>Still to pay ({toPay.length})</h2>
+        <h3>Still to pay ({toPay.length})</h3>
         {toPay.length === 0 && <p>Nobody right now.</p>}
         <ul class="admin-list">
           {toPay.map((one) => (
@@ -93,7 +127,7 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
           ))}
         </ul>
 
-        <h2>Paid ({paid.length})</h2>
+        <h3>Paid ({paid.length})</h3>
         {paid.length === 0 && <p>Nobody yet.</p>}
         <ul class="admin-list">
           {paid.map((one) => {
@@ -122,7 +156,7 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
           })}
         </ul>
 
-        <h2>Coming, but nights not known ({unknown.length})</h2>
+        <h3>Coming, but nights not known ({unknown.length})</h3>
         <p class="admin-detail">
           They asked for a room before the form asked which nights, or haven’t decided. The budget expects an average stay from them.
         </p>

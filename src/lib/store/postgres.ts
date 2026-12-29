@@ -98,6 +98,9 @@ export async function getEventCatalog(wedding: Wedding): Promise<EventRecord[]> 
   return (await getSnapshot()).data.events.filter((event) => event.wedding === wedding);
 }
 
+/** Set at `/admin/housing`. In euros. */
+export const getNightlyRoomPrice = async (): Promise<number> => (await getSnapshot()).data.nightlyRoomPrice;
+
 export async function getGuestEvents(guestId: string): Promise<EventRecord[]> {
   const snapshot = await getSnapshot();
   const weddings = snapshot.guest(guestId)?.eventInvitations ?? [];

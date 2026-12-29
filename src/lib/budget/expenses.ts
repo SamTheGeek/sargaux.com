@@ -63,7 +63,7 @@ export function lineAmount(
   if (rule.startsWith('Staff tiers')) {
     return { units, cents: tierCents(settings.tiers, rule, Math.max(minimum, paidHeads(heads))) };
   }
-  const price = rule === 'Per housed guest' ? housedPriceCents(expense, settings.assumptions) : (expense.unitPriceCents ?? 0);
+  const price = rule === 'Per housed guest' ? housedPriceCents(settings.assumptions) : (expense.unitPriceCents ?? 0);
   // Quantities have two decimals: keep the product whole until the final division.
   return { units, cents: roundHalfUp((Math.round(units * 100) * price) / 100) };
 }

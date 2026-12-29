@@ -203,6 +203,8 @@ test('only groups already in use can be chosen while new ones are turned off', a
 
 test('nobody can be invited to a wedding that has taken place', async ({ db }) => {
   await addEvents(db);
+  // Cancelled, so its later date doesn't keep the wedding open.
+  await db.insert(schema.events).values({ wedding: 'nyc', name: 'Cancelled party', date: '2099-01-01', showOnWebsite: false });
   const values = { firstName: 'Ada', lastName: 'Quill' };
   await expect(recordStore.create('guests', { ...values, invitedNyc: true }, admin)).rejects.toThrow(/New York wedding has taken place/);
   const { id } = await recordStore.create('guests', { ...values, invitedFrance: true }, admin);
@@ -225,4 +227,14 @@ test('several guests can be given different values at once, or none of them', as
   expect((await paid())[1]).toEqual([null, null]);
   await expect(guestActions.undo(batchId!, admin)).rejects.toThrow(/edited again/);
   await expect(recordStore.updateEach('guests', [{ id: ada.id, values: { lastName: 'Quell' } }], admin)).rejects.toThrow(/one guest at a time/);
+});
+
+test('a new nightly room price reaches guests at once, and so does undoing it', async ({ db }) => {
+  await db.insert(schema.budgetAssumptions).values(ASSUMPTION_KEYS.map((key) => ({ key, label: key, value: DEFAULT_ASSUMPTIONS[key] })));
+  await store.clearGuestCache();
+  expect(await store.getNightlyRoomPrice()).toBe(75);
+  const { batchId } = await update('budgetAssumptions', 'nightlyRepayment', { value: 82.5 }, admin);
+  expect(await store.getNightlyRoomPrice()).toBe(82.5);
+  await guestActions.undo(batchId, admin);
+  expect(await store.getNightlyRoomPrice()).toBe(75);
 });

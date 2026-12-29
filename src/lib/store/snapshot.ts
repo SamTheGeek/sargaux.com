@@ -9,8 +9,9 @@
  */
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/client';
-import { events, guests, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../../db/schema';
+import { budgetAssumptions, events, guests, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../../db/schema';
 import type { EventRecord, GuestRecord, RSVPDetails, RSVPResponse } from '../../types';
+import { DEFAULT_ASSUMPTIONS } from '../budget/assumptions';
 import { compareEvents } from '../event-order';
 import { normalize } from '../normalize';
 import { isTestGuest } from '../test-guests';
@@ -52,6 +53,8 @@ export interface Snapshot {
   events: EventRecord[];
   answers: SnapshotAnswer[];
   submissions: SnapshotSubmission[];
+  /** What a person pays for a night at the Village, in euros. */
+  nightlyRoomPrice: number;
 }
 
 const text = (value: string | null): string | undefined => value?.trim() || undefined;
@@ -167,8 +170,14 @@ export async function loadSnapshot(db: Database): Promise<Snapshot> {
           ? []
           : await tx.select().from(rsvpSubmissions).where(inArray(rsvpSubmissions.id, submissionIds));
 
+      const [price] = await tx
+        .select({ value: budgetAssumptions.value })
+        .from(budgetAssumptions)
+        .where(eq(budgetAssumptions.key, 'nightlyRepayment'));
+
       const choices = Map.groupBy(choiceRows, (row) => `${row.guestId}|${row.wedding}`);
       return {
+        nightlyRoomPrice: price?.value ?? DEFAULT_ASSUMPTIONS.nightlyRepayment,
         guests: toSnapshotGuests(guestRows),
         events: eventRows.map(toEventRecord).sort(compareEvents),
         answers: answerRows.map((row) => ({

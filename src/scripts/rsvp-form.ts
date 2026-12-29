@@ -214,7 +214,7 @@ export function initRsvpForm(): void {
       .filter((row) => row.querySelector<HTMLInputElement>('.guest-attending')?.checked)
       .map((row) => {
         const input = row.querySelector<HTMLInputElement>('.guest-name');
-        return { name: input?.value.trim() || input?.defaultValue || '', cost: roomCost(nights, price, row.dataset.baby !== undefined) };
+        return { name: input?.value.trim() || input?.defaultValue || '', cost: roomCost(nights, price, row.dataset.roomFree !== undefined) };
       });
     list.replaceChildren(
       ...lines.map(({ name, cost }) => {

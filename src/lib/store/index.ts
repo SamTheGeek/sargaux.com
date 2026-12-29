@@ -5,6 +5,7 @@
  * `features.global.postgresBackend` can switch the whole site at once. Turning
  * it off is the rollback: every call then goes to Notion exactly as before.
  */
+import { DEFAULT_ASSUMPTIONS } from '../budget/assumptions';
 import type { GuestRecord, RSVPResponse, RSVPSubmission } from '../../types';
 import * as notion from '../notion';
 import type { Actor, GuestStore, Wedding } from './contract';
@@ -58,3 +59,7 @@ export const deleteRSVP: GuestStore['deleteRSVP'] = (id, event) => backend().del
  */
 export const getRsvpParty = (id: string, wedding: Wedding): Promise<GuestRecord[]> =>
   postgresBackend() ? postgres.getRsvpParty(id, wedding) : notion.getGuestParty(id);
+
+/** What a person pays for a night at the Village, in euros. Notion has nowhere to change it. */
+export const getNightlyRoomPrice = async (): Promise<number> =>
+  postgresBackend() ? postgres.getNightlyRoomPrice() : DEFAULT_ASSUMPTIONS.nightlyRepayment;

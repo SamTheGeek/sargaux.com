@@ -181,7 +181,7 @@ const fieldList = (tables: readonly EditableTable[]) => tables.map((table) => `$
 
 /** The rule itself is in `ChangeBatch`, so undo and bulk edits follow it too. */
 const EVENT_RULE =
-  'An event guests can already see can only have its notes changed here, and an event can’t be shown or cancelled here: Sam or Margaux do that on /admin/events.';
+  'An event guests can already see can only have its notes changed here, and an event can’t be shown or cancelled here: Sam or Margaux do that on /admin/events. They also set the nightly room price themselves, on /admin/housing.';
 
 const addRecord = changeTool({
   name: 'add_record',
