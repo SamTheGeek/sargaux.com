@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { auditLog, guests, households, rsvpAnswers, rsvpSubmissions } from '../src/db/schema';
+import { loadFacts } from '../src/lib/budget/load';
 import { guestActions } from '../src/lib/store/actions';
 import type { GuestActionInput } from '../src/lib/store/contract';
 import { StaleChangeError } from '../src/lib/store/errors';
@@ -76,7 +77,7 @@ test('split, reply differently, merge, reply together: answers change only throu
 
 test('apply does what the preview said, and refuses once anything it showed has changed', async ({ db }) => {
   const { id, guests: [ada, bo] } = await addHousehold(db, family);
-  const inputs: Exclude<GuestActionInput, { action: 'rsvp.record' | 'household.merge' }>[] = [
+  const inputs: Exclude<GuestActionInput, { action: 'rsvp.record' | 'rsvp.nights' | 'household.merge' }>[] = [
     { action: 'household.split', householdId: id, guestIds: [bo.id] },
     { action: 'guest.disable', guestIds: [ada.id], weddings: ['nyc'] },
   ];
@@ -124,6 +125,36 @@ test('a reset warns when it cannot be answered, clears only those chosen, and ca
   await expect(undo(reset.batchId, admin)).rejects.toThrow(StaleChangeError);
   await undo(undone.batchId, admin);
   expect((await store.getLatestRSVPForParty([ada.id, bo.id], 'nyc'))?.attendanceById).toEqual({ [ada.id]: true });
+});
+
+test('changing nights leaves the rest of the reply alone, and tells “not staying” from “hasn’t said”', async ({ db }) => {
+  const events = await addEvents(db);
+  const { guests: [ada, bo, kit, wren] } = await addHousehold(db, family);
+  // A room was asked for before the form asked which nights, and Kit isn't coming.
+  await store.submitRSVP(
+    ada.id,
+    reply('france', [[ada, true], [bo, true], [kit, false], [wren, true]], [events.Ceremony], { dietary: 'No nuts', details: { accommodation: 'yes', stayingFriday: false, stayingSaturday: false } })
+  );
+  const nights = async () =>
+    Object.fromEntries((await loadFacts(db)).guests.map((one) => [one.id, [one.stayingFriday, one.stayingSaturday, one.nightsUnknown]]));
+  expect((await nights())[ada.id]).toEqual([false, false, true]);
+  const before = await store.getLatestRSVPForParty([ada.id, bo.id, kit.id, wren.id], 'france');
+
+  const input: GuestActionInput = {
+    action: 'rsvp.nights',
+    nights: [{ guestId: ada.id, stayingFriday: false, stayingSaturday: true }, { guestId: bo.id, stayingFriday: false, stayingSaturday: false }],
+  };
+  const shown = await preview(input);
+  expect(shown.rows.map((row) => [row.label, row.after]).sort()).toEqual([['Ada Quill', 'Saturday'], ['Bo Quill', 'not staying']]);
+  const saved = await apply(input, admin, shown.fingerprint);
+  // Bo's "neither" counts although Ada asked for a room, and Wren still hasn't said.
+  expect(await nights()).toMatchObject({ [ada.id]: [false, true, false], [bo.id]: [false, false, false], [wren.id]: [false, false, true] });
+  const after = await store.getLatestRSVPForParty([ada.id, bo.id, kit.id, wren.id], 'france');
+  expect(after).toMatchObject({ dietary: 'No nuts', attendanceById: before!.attendanceById, eventsAttending: before!.eventsAttending });
+
+  await undo(saved.batchId, admin);
+  expect((await nights())[ada.id]).toEqual([false, false, true]);
+  await expect(preview({ action: 'rsvp.nights', nights: [{ guestId: kit.id, stayingFriday: true, stayingSaturday: false }] })).rejects.toThrow(/Not recorded as coming to France: Kit Quill/);
 });
 
 test('undoing a merge puts everyone back, unless something moved since', async ({ db }) => {

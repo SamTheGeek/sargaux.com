@@ -44,6 +44,7 @@ const VIA: Record<Channel, string> = {
 const ACTIONS: Record<string, string> = {
   'rsvp.reply': 'Replied',
   'rsvp.record': 'Recorded a reply',
+  'rsvp.nights': 'Changed nights at the Village',
   'rsvp.reset': 'Reset a reply',
   'household.split': 'Split a household',
   'household.merge': 'Merged households',

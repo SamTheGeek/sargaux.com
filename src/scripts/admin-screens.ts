@@ -319,6 +319,36 @@ if (recording) {
   });
 }
 
+for (const form of document.querySelectorAll<HTMLFormElement>('form[data-nights]')) {
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void run(form.querySelector('button[type="submit"]'), async () => {
+      const nights = [...form.querySelectorAll<HTMLElement>('[data-field]')].flatMap((field) => {
+        const { value, changed } = readField(field);
+        if (!changed) return [];
+        const has = (night: string) => value === night || value === 'both';
+        return [{ guestId: field.dataset.field!, stayingFriday: has('friday'), stayingSaturday: has('saturday') }];
+      });
+      if (nights.length === 0) throw new Error('Change the nights of at least one person first.');
+      await guestAction({ action: 'rsvp.nights', nights }, 'Save');
+    });
+  });
+}
+
+const more = document.querySelector<HTMLDetailsElement>('.admin-more details');
+if (more) {
+  document.addEventListener('click', (event) => {
+    if (!more.contains(event.target as Node)) more.open = false;
+  });
+  more.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !more.open) return;
+    // On a phone the menu around it would close too.
+    event.preventDefault();
+    more.open = false;
+    more.querySelector('summary')!.focus();
+  });
+}
+
 for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-undo]')) {
   button.addEventListener('click', () =>
     run(button, async () => {

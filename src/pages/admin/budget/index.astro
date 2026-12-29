@@ -44,12 +44,13 @@ const add = (table: string) => `/admin/data/${table}/new?wedding=${wedding}`;
     own && view.problem === undefined && (
       <>
         <Figures
+          inThrees={wedding === 'france'}
           figures={[
             { label: 'Projected', value: cash(own.overview.projectedCents), detail: `Everyone who said yes or hasn’t answered${lessRooms('projected')}` },
             { label: 'Confirmed', value: cash(own.overview.confirmedCents), detail: `Only those who said yes${lessRooms('confirmed')}` },
             { label: 'Estimate', value: cash(own.overview.estimateCents), detail: `If ${Math.round(view.input.assumptions.turnout * 100)}% of those invited come${lessRooms('estimate')}` },
             ...(rooms && (rooms.projected || rooms.receivedCents)
-              ? [{ label: 'Expected back for rooms', value: cash(rooms.projected), detail: `Already taken off the projection. ${cash(rooms.receivedCents)} received so far` }]
+              ? [{ label: 'Remaining room payments', value: cash(Math.max(0, rooms.projected - rooms.receivedCents)), detail: `${cash(rooms.receivedCents)} received so far` }]
               : []),
             { label: 'Paid', value: cash(own.overview.paidCents), ...(rooms?.receivedCents ? { detail: 'After the room money received' } : {}) },
             { label: 'Left to pay', value: cash(own.overview.balanceCents), detail: 'Projected minus paid' },

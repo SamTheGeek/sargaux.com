@@ -3,13 +3,16 @@
  * What every signed-in admin page has around it: the menu, the result of the last
  * change with its Undo button, and the window that asks before a wide change.
  */
-import { isShown, NAV, type Section } from '../../lib/admin/nav';
+import { isShown, isUnderMore, NAV, type Section } from '../../lib/admin/nav';
 import { postgresBackend } from '../../lib/store/flags';
 
 interface Props {
   section: Section;
 }
 const { section } = Astro.props;
+const shown = NAV.filter(([, href]) => isShown(href));
+const main = shown.filter(([, href]) => !isUnderMore(href));
+const more = shown.filter(([, href]) => isUnderMore(href));
 ---
 
 <a class="admin-skip" href="#main">Skip to content</a>
@@ -19,7 +22,7 @@ const { section } = Astro.props;
     <button type="button" class="btn btn-outline admin-small admin-menu-button" popovertarget="admin-menu" popovertargetaction="hide">Close</button>
     <ul>
       {
-        NAV.filter(([, href]) => isShown(href)).map(([label, href]) => (
+        main.map(([label, href]) => (
           <li>
             <a href={href} aria-current={href === section ? 'page' : undefined}>
               {label}
@@ -27,6 +30,22 @@ const { section } = Astro.props;
           </li>
         ))
       }
+      <li class="admin-more">
+        <details>
+          <summary data-current={isUnderMore(section) || undefined}>More</summary>
+          <ul>
+            {
+              more.map(([label, href]) => (
+                <li>
+                  <a href={href} aria-current={href === section ? 'page' : undefined}>
+                    {label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </details>
+      </li>
     </ul>
   </nav>
 </header>

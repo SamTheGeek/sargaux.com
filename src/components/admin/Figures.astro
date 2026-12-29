@@ -1,12 +1,14 @@
 ---
 /** A row of numbers with their labels. */
 interface Props {
+  /** Three to a row on wide screens, instead of as many as fit. */
+  inThrees?: boolean;
   figures: { label: string; value: string | number; detail?: string }[];
 }
-const { figures } = Astro.props;
+const { figures, inThrees = false } = Astro.props;
 ---
 
-<dl class="admin-figures">
+<dl class:list={['admin-figures', inThrees && 'admin-figures--threes']}>
   {
     figures.map(({ label, value, detail }) => (
       <div>

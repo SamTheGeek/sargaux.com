@@ -1,7 +1,8 @@
 ---
-/** Sleeping at the Village: the price, and who has paid us back. Assigning rooms will go here too. */
+/** Sleeping at the Village: the price, who stays which nights, and who has paid us back. Assigning rooms will go here too. */
 import FieldInput from '../../components/admin/FieldInput.astro';
 import Figures from '../../components/admin/Figures.astro';
+import NightsForm, { type Sleeper } from '../../components/admin/NightsForm.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { viewBudget } from '../../lib/admin/budget';
 import { day, money, plural, today } from '../../lib/admin/format';
@@ -23,17 +24,24 @@ const facts = new Map(view.problem === undefined ? view.input.guests.map((guest)
 interface Member extends GuestRoom {
   person: Person;
 }
+const isComing = (person: Person) => person.replies.france.status === 'coming';
 const members = (await loadPeople()).flatMap((person): Member[] => {
   const guest = facts.get(person.id);
   if (person.isTest || !guest || !prices) return [];
-  const room = guestRoom(guest, prices, person.replies.france.status === 'coming');
-  return room.owedCents || room.paidCents || room.unknown ? [{ person, ...room }] : [];
+  const room = guestRoom(guest, prices, isComing(person));
+  return (person.counted && isComing(person)) || room.paidCents ? [{ person, ...room }] : [];
 });
-const households = [...Map.groupBy(members, ({ person }) => person.household.id)].map(([id, people]) => {
+const households = [...Map.groupBy(members, ({ person }) => person.household.id)].map(([id, everyone]) => {
+  const involved = everyone.filter((member) => member.owedCents || member.paidCents || member.unknown);
+  const people = involved.length > 0 ? involved : everyone;
   const total = (pick: (member: Member) => number) => people.reduce((sum, member) => sum + pick(member), 0);
   return {
     id,
     people,
+    sleepers: everyone.filter(({ person }) => person.counted && isComing(person)).map(({ person }): Sleeper => {
+      const guest = facts.get(person.id)!;
+      return { id: person.id, name: person.name, friday: guest.stayingFriday, saturday: guest.stayingSaturday, unknown: guest.nightsUnknown === true };
+    }),
     names: people.map(({ person }) => person.name).join(', '),
     owed: total((member) => member.owedCents),
     paid: total((member) => member.paidCents),
@@ -45,10 +53,14 @@ const households = [...Map.groupBy(members, ({ person }) => person.household.id)
 const toPay = households.filter((one) => one.left > 0);
 const unknown = households.filter((one) => one.left === 0 && one.unknown);
 const paid = households.filter((one) => one.paid > 0);
+const elsewhere = households.filter((one) => one.left === 0 && one.paid === 0 && !one.unknown);
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-const nights = ({ row, replies: { france } }: Person) =>
-  [france.answer?.stayingFriday && 'Friday', france.answer?.stayingSaturday && 'Saturday'].filter(Boolean).join(' and ') || `${row.firstName} hasn’t said`;
+const nights = ({ person: { id, row }, unknown }: Member) => {
+  const guest = facts.get(id);
+  return [guest?.stayingFriday && 'Friday', guest?.stayingSaturday && 'Saturday'].filter(Boolean).join(' and ') || `${row.firstName} ${unknown ? 'hasn’t said' : 'isn’t staying'}`;
+};
+const nightsOf = (people: Member[]) => [...new Set(people.map(nights))].join(', ');
 /** One button for the household, with each person's own amount. */
 const edits = (people: Member[], values: (member: Member) => Record<string, unknown>) =>
   JSON.stringify(people.map((member) => ({ id: member.person.id, updatedAt: member.person.row.updatedAt.toISOString(), values: values(member) })));
@@ -108,12 +120,13 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
         <ul class="admin-list">
           {toPay.map((one) => (
             <li>
-              <span>
+              <div class="admin-grow">
                 <a href={editPath('households', one.id)}>{one.names}</a>
                 <span class="admin-detail">
-                  {cash(one.left)}{one.paid > 0 && ` left of ${cash(one.owed)}`}. {[...new Set(one.people.map(({ person }) => nights(person)))].join(', ')}
+                  {cash(one.left)}{one.paid > 0 && ` left of ${cash(one.owed)}`}. {nightsOf(one.people)}
                 </span>
-              </span>
+                <NightsForm people={one.sleepers} />
+              </div>
               <button
                 type="button"
                 class="btn btn-outline admin-small"
@@ -135,13 +148,14 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
             const dates = [...new Set(payers.flatMap(({ person }) => person.row.roomPaidOn ?? []))].map(day).join(', ');
             return (
               <li>
-                <span>
+                <div class="admin-grow">
                   <a href={editPath('households', one.id)}>{payers.map(({ person }) => person.name).join(', ')}</a>
                   <span class="admin-detail">
                     {[cash(one.paid), dates].filter(Boolean).join(', ')}
-                    {one.paid > one.owed && !one.unknown && `. ${cash(one.paid - one.owed)} more than their nights cost`}
+                    {one.paid > one.owed && !one.unknown && `. ${cash(one.paid - one.owed)} more than their nights cost`}. {nightsOf(payers)}
                   </span>
-                </span>
+                  {one.sleepers.length > 0 && <NightsForm people={one.sleepers} />}
+                </div>
                 <button
                   type="button"
                   class="btn btn-outline admin-small"
@@ -163,10 +177,23 @@ const edits = (people: Member[], values: (member: Member) => Record<string, unkn
         <ul class="admin-list">
           {unknown.map((one) => (
             <li>
-              <a href={editPath('households', one.id)}>{one.names}</a>
-              <a href={`/admin/rsvps/record?wedding=france&household=${one.id}`}>
-                Record their nights<span class="admin-hidden">: {one.names}</span>
-              </a>
+              <div class="admin-grow">
+                <a href={editPath('households', one.id)}>{one.names}</a>
+                <NightsForm people={one.sleepers} />
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <h3>Coming, with nothing to pay ({elsewhere.length})</h3>
+        <p class="admin-detail">They aren’t staying at the Village, or only a baby is.</p>
+        <ul class="admin-list">
+          {elsewhere.map((one) => (
+            <li>
+              <div class="admin-grow">
+                <a href={editPath('households', one.id)}>{one.names}</a>
+                <NightsForm people={one.sleepers} />
+              </div>
             </li>
           ))}
         </ul>
