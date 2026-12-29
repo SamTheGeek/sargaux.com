@@ -1,8 +1,6 @@
 ---
 import FileTarget from '../../components/admin/FileTarget.astro';
 import SearchBox from '../../components/admin/SearchBox.astro';
-import { getDb } from '../../db/client';
-import { estimateArchive } from '../../db/schema';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { listRows, rowTitle, rowTitles, screenFor } from '../../lib/admin/rows';
 import { getAdminSession, signInFirst } from '../../lib/admin/session';
@@ -18,10 +16,6 @@ for (const [name, group] of Map.groupBy(files, (file) => file.ownerTable as stri
   if (!screen) continue;
   const titles = await rowTitles(screen, group.map((file) => file.ownerId as string));
   for (const [id, title] of titles) owners.set(id, { title, href: editPath(screen, id), kind: SCREENS[screen].one });
-}
-// The one owner without an editor.
-for (const row of await getDb().select({ id: estimateArchive.id, name: estimateArchive.name }).from(estimateArchive)) {
-  owners.set(row.id, { title: row.name, href: '/admin/budget/estimate-2025', kind: 'December 2025 estimate' });
 }
 ---
 

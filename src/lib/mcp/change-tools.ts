@@ -9,13 +9,16 @@ import { asc, eq } from 'drizzle-orm';
 import { z } from 'astro/zod';
 import { getDb } from '../../db/client';
 import { auditLog, RECEIVED_VIA } from '../../db/schema';
+import type { Lang } from '../../content/strings';
+import { getDefaultLocale } from '../locale-routing';
 import { checkRateLimit } from '../rate-limit';
 import { MAX_RECIPIENTS, saveDraft, sendTest } from '../guest-email';
 import { guestActions } from '../store/actions';
 import { hash } from '../store/changes';
-import type { ChangeResult, EditableTable, GuestActionInput } from '../store/contract';
+import type { ChangeResult, EditableTable, GuestActionInput, Wedding } from '../store/contract';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
 import { editableColumns, recordStore } from '../store/records';
+import { loadPeople, reading, type ReplyStatus } from './people';
 import { RECORD_TABLES, wedding } from './read-tools';
 import { fingerprintRows, sqlName } from './rows';
 import { changed, changeTool, type Tool, type ToolContext } from './tool';
@@ -171,9 +174,9 @@ const enableGuests = changeTool({
 // ── Planning ────────────────────────────────────────────────────────────────
 
 const ADDABLE = [
-  'expenses', 'payments', 'vendors', 'tasks', 'gifts', 'events', 'itineraryItems', 'planningPages', 'fileLinks',
+  'expenses', 'payments', 'vendors', 'gifts', 'events', 'planningPages', 'fileLinks',
 ] as const satisfies readonly EditableTable[];
-const CHANGEABLE = [...RECORD_TABLES, 'tasks', 'gifts', 'households'] as const satisfies readonly EditableTable[];
+const CHANGEABLE = [...RECORD_TABLES, 'gifts', 'households'] as const satisfies readonly EditableTable[];
 const fieldList = (tables: readonly EditableTable[]) => tables.map((table) => `${table}: ${editableColumns(table).join(', ')}`).join('. ');
 
 /** The rule itself is in `ChangeBatch`, so undo and bulk edits follow it too. */
@@ -183,7 +186,7 @@ const EVENT_RULE =
 const addRecord = changeTool({
   name: 'add_record',
   title: 'Add a planning record',
-  description: `Use this to add an expense, payment, vendor, task, gift, event, itinerary item, planning page or file entry. Amounts are plain numbers: US dollars for New York, euros for France. A file entry is a name with a path or link; the file itself isn’t stored. New events start hidden from the website, and Sam or Margaux show them. Fields by table: ${fieldList(ADDABLE)}.`,
+  description: `Use this to add an expense, payment, vendor, gift, event, planning page or file entry. Amounts are plain numbers: US dollars for New York, euros for France. A file entry is a name with a path or link; the file itself isn’t stored. New events start hidden from the website, and Sam or Margaux show them. Fields by table: ${fieldList(ADDABLE)}.`,
   input: z.strictObject({ table: z.enum(ADDABLE), values }),
   async run({ table, values }, { caller }) {
     return changed(await recordStore.create(table, values, caller.actor));
@@ -251,20 +254,39 @@ const undoChange = changeTool({
 
 // ── Guest email ─────────────────────────────────────────────────────────────
 
+/** Picked here, so an assistant never has to copy out hundreds of IDs and miss one. */
+const inGroup = (to: Wedding, statuses: ReplyStatus[]): Promise<{ id: string; language: Lang }[]> =>
+  reading(async (tx) => {
+    const { guests: people } = await loadPeople(tx);
+    return people.filter((person) => statuses.includes(person.status[to])).map(({ row }) => ({ id: row.id, language: getDefaultLocale(row.country) }));
+  });
+
 const draftEmail = changeTool({
   name: 'draft_guest_email',
   title: 'Draft a guest email',
   description:
-    'Use this to write an email to guests, or to rewrite a draft that isn’t approved yet by giving its draftId. Nothing is sent. Each person gets their own email starting "Dear {name},". The body may use blank lines between paragraphs, "- " bullets, **bold** and [text](https://link). Test guests, staff and people without a current invitation to that wedding are left out, and the result says who.',
+    'Use this to write an email to guests, or to rewrite a draft that isn’t approved yet by giving its draftId. Nothing is sent. Each person gets their own email starting "Dear {name}," or, in French, "Bonjour {name},", so don’t write a greeting. An email is in one language. To reach everyone, make one draft in English and one in French: a group only takes in the people who see the site in that language. The body may use blank lines between paragraphs, "- " bullets, **bold** and [text](https://link). Test guests, staff and people without a current invitation to that wedding are left out, and the result says who. Choose people with group or guestIds, not both.',
   input: z.strictObject({
     draftId: id.optional(),
     wedding: wedding.describe('Only people invited to this wedding are kept'),
+    language: z.enum(['en', 'fr']).describe('What the subject and body are written in'),
     subject: z.string().min(1).max(200),
     body: z.string().min(1).max(20_000),
-    guestIds: z.array(id).min(1).max(MAX_RECIPIENTS),
+    group: z
+      .array(z.enum(['attending', 'declined', 'awaiting reply']))
+      .min(1)
+      .optional()
+      .describe('Everyone with one of these answers for this wedding who sees the site in this language, worked out now. All three together is everyone invited'),
+    guestIds: z.array(id).min(1).max(MAX_RECIPIENTS).optional().describe('Particular people'),
   }),
-  async run(input, { caller, site }) {
-    const { draftId, included, leftOut } = await saveDraft(input, caller.actor);
+  async run({ group, guestIds, ...email }, { caller, site }) {
+    if (Boolean(group) === Boolean(guestIds)) throw new InvalidChangeError('Choose people with either group or guestIds.');
+    const people = group && (await inGroup(email.wedding, group));
+    const chosen = people ? people.filter((one) => one.language === email.language) : [];
+    if (people && chosen.length === 0) throw new InvalidChangeError('Nobody in that group sees the site in this language.');
+    const { draftId, included, leftOut } = await saveDraft({ ...email, guestIds: guestIds ?? chosen.map((one) => one.id) }, caller.actor);
+    const others = people ? people.length - chosen.length : 0;
+    const mismatched = included.filter((guest) => guest.siteLanguage !== email.language);
     return {
       data: {
         done: true,
@@ -272,6 +294,10 @@ const draftEmail = changeTool({
         recipients: included.length,
         leftOut,
         withoutEmail: included.filter((guest) => !guest.email).map(({ id, name }) => ({ id, name })),
+        ...(others > 0 && {
+          otherLanguage: `${others} more in this group see the site in ${email.language === 'fr' ? 'English' : 'French'} and are not on this draft. They need their own.`,
+        }),
+        ...(mismatched.length > 0 && { seeTheSiteInAnotherLanguage: mismatched.map(({ id, name }) => ({ id, name })) }),
         next: 'Send a test with send_test_email. Then Sam or Margaux approves it with a passkey on the approval page.',
         approvalPage: `${site.origin}/admin/email/${draftId}`,
       },

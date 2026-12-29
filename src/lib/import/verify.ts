@@ -121,30 +121,6 @@ const SPECS: TableSpec[] = [
     notes: ['Notes'],
   },
   {
-    databases: ['Wedding Estimate - Margaux & Sam'],
-    table: schema.estimateArchive,
-    fields: {
-      Name: 'name', Day: 'day', Type: 'type', Status: 'status', 'Total TTC (€)': 'totalTtc',
-      ...Object.fromEntries(
-        ['Total HT (€)', 'Quantity', 'Unit Price (€)', 'Unit Price TTC', 'Tips', 'Food selections'].map((column) => [
-          column, (row: Row) => (row.properties as Row)[column] ?? '',
-        ])
-      ),
-      'Final Number Due Date': (row) => ((row.properties as Row)['Final Number Due Date'] as Row | null)?.start ?? '',
-    },
-    notes: ['Notes'],
-  },
-  {
-    databases: ['Schedule & Tasks'],
-    table: schema.tasks,
-    fields: { Name: 'name', Who: 'who', Done: 'status', Date: 'date', Select: wedding('wedding') },
-  },
-  {
-    databases: ['Wedding Day Itinerary'],
-    table: schema.itineraryItems,
-    fields: { Event: 'name', 'Start Time': 'startTime', Duration: 'duration', Location: 'locations', "Who's Involved?": 'people' },
-  },
-  {
     databases: ['Registry Gifts & Thank-You Notes'],
     table: schema.gifts,
     fields: {
@@ -154,10 +130,9 @@ const SPECS: TableSpec[] = [
     },
     notes: ['Notes'],
   },
-  { databases: ['Seating Chart'], table: schema.seatingTables, fields: { Name: 'name' } },
 ];
 
-const WEDDING_COLUMNS = new Set(['Wedding', 'Select']);
+const WEDDING_COLUMNS = new Set(['Wedding']);
 
 /** The cases where Notion contradicts itself. Each must be named; anything else is a mismatch. */
 export interface Known {
@@ -326,9 +301,6 @@ export async function verifyImport(db: Executor, data: NotionExport, kept: Reado
       .map((row): [string, string] => [String(row[a]), String(row[b])]);
   link('gift_guests', schema.giftGuests, await linked(schema.giftGuests, 'giftId', 'guestId'), [
     ['Registry Gifts & Thank-You Notes', 'Guest List Link', false], ['Guest List', 'Gifts', true],
-  ]);
-  link('seats', schema.seats, await linked(schema.seats, 'tableId', 'guestId'), [
-    ['Seating Chart', 'Guest List', false], ['Guest List', 'Seating Chart', true],
   ]);
   /** A stored link column against the other end's list. Skips rows edited since. */
   const mirror = (table: PgTable, column: string, title: string, back: string, only?: (row: Row) => boolean) => {

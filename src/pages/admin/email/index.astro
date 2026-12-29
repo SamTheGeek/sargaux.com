@@ -21,7 +21,7 @@ const day = (date: Date) => date.toLocaleDateString('en-US', { timeZone: 'Americ
           <span>
             <a href={`/admin/email/${draft.id}`}>{draft.subject}</a>
             <span class="admin-detail">
-              {WEDDING_LABEL[draft.wedding]}, {draft.stage}, {draft.sent > 0 ? `${draft.sent} of ` : ''}
+              {WEDDING_LABEL[draft.wedding]}, {draft.language === 'fr' ? 'French' : 'English'}, {draft.stage}, {draft.sent > 0 ? `${draft.sent} of ` : ''}
               {draft.recipients} {draft.recipients === 1 ? 'person' : 'people'}, {day(draft.createdAt)}
             </span>
           </span>

@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
-import { emailDrafts, events, guests, tasks } from '../src/db/schema';
+import { emailDrafts, events, gifts, guests } from '../src/db/schema';
 import { SCREENS } from '../src/lib/admin/tables';
 import { createSessionToken } from '../src/lib/auth';
 import { getICS } from '../src/lib/ics-store';
@@ -164,20 +164,20 @@ test.describe('pages', () => {
 
 test('one edit at a time: a page opened before the last change is told so', async ({ db }) => {
   const browser = await adminBrowser(db);
-  const added = await browser.post(records, { op: 'create', table: 'tasks', values: { name: 'Order candles' } });
+  const added = await browser.post(records, { op: 'create', table: 'gifts', values: { name: 'Candles' } });
   expect(added).toMatchObject({ status: 200, body: { id: expect.any(String), batchId: expect.any(String) } });
   const { id } = added.body;
-  const opened = async () => (await db.select().from(tasks).where(eq(tasks.id, id)))[0].updatedAt.toISOString();
+  const opened = async () => (await db.select().from(gifts).where(eq(gifts.id, id)))[0].updatedAt.toISOString();
   const first = await opened();
-  const edit = { op: 'update', table: 'tasks', id, updatedAt: first };
-  expect((await browser.post(records, { ...edit, values: { status: 'Done' } })).status).toBe(200);
-  const late = await browser.post(records, { ...edit, values: { name: 'Order lamps' } });
+  const edit = { op: 'update', table: 'gifts', id, updatedAt: first };
+  expect((await browser.post(records, { ...edit, values: { source: 'Shop' } })).status).toBe(200);
+  const late = await browser.post(records, { ...edit, values: { name: 'Lamps' } });
   expect(late).toMatchObject({ status: 409, body: { error: 'stale', message: expect.stringMatching(/reload|changed/i) } });
-  expect((await browser.post(records, { ...edit, updatedAt: undefined, values: { name: 'Order lamps' } })).status).toBe(400);
+  expect((await browser.post(records, { ...edit, updatedAt: undefined, values: { name: 'Lamps' } })).status).toBe(400);
   // Messages use the words on the form, not column names.
-  const wrong = await browser.post(records, { ...edit, updatedAt: await opened(), values: { endDate: 'soon' } });
+  const wrong = await browser.post(records, { ...edit, updatedAt: await opened(), values: { receivedDate: 'soon' } });
   expect(wrong.status).toBe(400);
-  expect(wrong.body.message).not.toContain('endDate');
+  expect(wrong.body.message).not.toContain('receivedDate');
   expect((await browser.post(records, { op: 'update', table: 'admins', id, updatedAt: first, values: { name: 'x' } })).status).toBe(400);
 });
 

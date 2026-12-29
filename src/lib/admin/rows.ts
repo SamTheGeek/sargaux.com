@@ -13,7 +13,7 @@ export type Row = Record<string, unknown>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const dynamic = (table: ScreenTable): any => schema[table];
 
-/** `itineraryItems` → `itinerary_items`, as history and file entries store it. */
+/** `planningPages` → `planning_pages`, as history and file entries store it. */
 export const sqlName = (table: ScreenTable): string => getTableName(dynamic(table) as PgTable);
 const BY_SQL_NAME = new Map((Object.keys(SCREENS) as ScreenTable[]).map((table) => [sqlName(table), table]));
 export const screenFor = (name: string): ScreenTable | undefined => BY_SQL_NAME.get(name);
@@ -29,8 +29,6 @@ const ORDER: Partial<Record<ScreenTable, string[]>> = {
   payments: ['paidOn', 'title'],
   priceTiers: ['rule', 'minGuests'],
   budgetAssumptions: ['label'],
-  tasks: ['date', 'name'],
-  itineraryItems: ['sortOrder', 'name'],
   planningPages: ['sortOrder', 'title'],
   gifts: ['receivedDate', 'name'],
 };

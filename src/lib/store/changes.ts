@@ -41,8 +41,6 @@ export const TABLES = {
   payments: info(schema.payments),
   price_tiers: info(schema.priceTiers),
   budget_assumptions: info(schema.budgetAssumptions, ['key'], false),
-  tasks: info(schema.tasks),
-  itinerary_items: info(schema.itineraryItems),
   planning_pages: info(schema.planningPages),
   file_links: info(schema.fileLinks),
   gifts: info(schema.gifts),

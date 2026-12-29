@@ -16,6 +16,8 @@ import { getDb, type Executor } from '../db/client';
 import { admins, auditLog, emailDrafts, emailSends, guests } from '../db/schema';
 import { EmailError, withRecipient, type EmailPayload } from './email';
 import { reminderGeneral } from './email-templates';
+import type { Lang } from '../content/strings';
+import { getDefaultLocale } from './locale-routing';
 import { normalize } from './normalize';
 import { hash, isUuid, type GuestRow } from './store/changes';
 import type { Actor, AdminSession, Wedding } from './store/contract';
@@ -43,6 +45,8 @@ export interface Recipient {
   name: string;
   /** Null = nothing can be sent. Recorded as `no-email`. */
   email: string | null;
+  /** The language the site greets them in, by country. */
+  siteLanguage: Lang;
 }
 
 export interface Recipients {
@@ -68,9 +72,9 @@ function checkText(subject: string, body: string) {
 
 const uniqueSorted = (ids: string[]) => [...new Set(ids.map((id) => id.toLowerCase()))].sort();
 
-/** The words, the people and the wedding they must be invited to. Changing either means a new test and a new approval. */
-export const contentHash = ({ wedding, subject, body, recipientGuestIds }: Pick<Draft, 'wedding' | 'subject' | 'body' | 'recipientGuestIds'>) =>
-  hash(['guest-email', wedding, subject, body, uniqueSorted(recipientGuestIds)]);
+/** The words, their language, the people and the wedding they must be invited to. Changing either means a new test and a new approval. */
+export const contentHash = ({ wedding, language, subject, body, recipientGuestIds }: Pick<Draft, 'wedding' | 'language' | 'subject' | 'body' | 'recipientGuestIds'>) =>
+  hash(['guest-email', wedding, language, subject, body, uniqueSorted(recipientGuestIds)]);
 
 function whyNot(row: GuestRow | undefined, wedding: Wedding): string | null {
   if (!row || row.removedAt) return 'not on the guest list';
@@ -97,14 +101,15 @@ export async function resolveRecipients(db: Executor, ids: string[], wedding: We
         id,
         name: fullName(row!),
         email: row!.email?.trim() || null,
+        siteLanguage: getDefaultLocale(row!.country),
       });
     }
   }
   return result;
 }
 
-const compose = (draft: Pick<Draft, 'subject' | 'body'>, to: { name: string; email: string }): EmailPayload =>
-  withRecipient(to, reminderGeneral({ guestName: to.name, subject: draft.subject, body: draft.body }));
+const compose = (draft: Pick<Draft, 'language' | 'subject' | 'body'>, to: { name: string; email: string }): EmailPayload =>
+  withRecipient(to, reminderGeneral({ guestName: to.name, subject: draft.subject, body: draft.body, lang: draft.language }));
 
 async function requireDraft(db: Executor, id: string, lock = false): Promise<Draft> {
   const query = db.select().from(emailDrafts).where(and(eq(emailDrafts.id, id), isNull(emailDrafts.removedAt)));
@@ -134,7 +139,7 @@ async function log(db: Executor, actor: Actor, action: string, draftId: string, 
 // ── Drafting and testing: the MCP login ─────────────────────────────────────
 
 export async function saveDraft(
-  input: { draftId?: string; subject: string; body: string; guestIds: string[]; wedding: Wedding },
+  input: { draftId?: string; subject: string; body: string; guestIds: string[]; wedding: Wedding; language: Lang },
   actor: Actor
 ) {
   const text = checkText(input.subject, input.body);
@@ -142,7 +147,7 @@ export async function saveDraft(
   return getDb().transaction(async (tx) => {
     const recipients = await resolveRecipients(tx, input.guestIds, input.wedding);
     if (recipients.included.length === 0) throw new InvalidChangeError('Nobody chosen can be emailed.');
-    const content = { ...text, wedding: input.wedding, recipientGuestIds: recipients.included.map((guest) => guest.id) };
+    const content = { ...text, wedding: input.wedding, language: input.language, recipientGuestIds: recipients.included.map((guest) => guest.id) };
     const values = { ...content, contentHash: contentHash(content) };
     let id = input.draftId;
     if (id) {
@@ -186,7 +191,7 @@ export async function sendTest(draftId: string, actor: Actor, send: Sender): Pro
     first = false;
     const name = fullName({ firstName: person.firstName!, lastName: person.lastName!, invitationTitle: person.invitationTitle! });
     try {
-      await send(compose(text, { name, email: person.email!.trim() }), {});
+      await send(compose({ ...text, language: draft.language }, { name, email: person.email!.trim() }), {});
     } catch (error) {
       console.error('Test email failed:', error instanceof EmailError ? error.status : 'no answer');
       throw new InvalidChangeError(`The test to ${person.admin} could not be sent. Try again in a minute.`);
@@ -217,6 +222,7 @@ export async function listDrafts() {
     subject: draft.subject,
     body: draft.body,
     wedding: draft.wedding,
+    language: draft.language,
     stage: stageOf(draft),
     recipients: draft.recipientGuestIds.length,
     sent: totals.get(draft.id) ?? 0,

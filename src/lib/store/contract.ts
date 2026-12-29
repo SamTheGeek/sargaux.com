@@ -129,8 +129,6 @@ export type EditableTable =
   | 'payments'
   | 'priceTiers'
   | 'budgetAssumptions'
-  | 'tasks'
-  | 'itineraryItems'
   | 'planningPages'
   | 'fileLinks'
   | 'gifts'

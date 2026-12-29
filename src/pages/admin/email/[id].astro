@@ -18,6 +18,8 @@ const problem = view && approvalProblem(view);
 const mailable = view?.included.filter((guest) => guest.email) ?? [];
 const unsent = mailable.filter((guest) => !['sent', 'pending'].includes(view!.sends.get(guest.id)?.status ?? ''));
 const people = (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`;
+const LANGUAGE_LABEL = { en: 'English', fr: 'French' };
+const otherLanguage = mailable.filter((guest) => guest.siteLanguage !== view!.draft.language);
 const RESULT = {
   sent: 'Sent',
   failed: 'Refused, not sent',
@@ -45,9 +47,15 @@ const RESULT = {
         </p>
         <h1>{view.draft.subject}</h1>
         <p>
-          Status: {view.stage}. Goes to {people(mailable.length)} invited to {WEDDING_LABEL[view.draft.wedding]}, one email each.
+          Status: {view.stage}. Written in {LANGUAGE_LABEL[view.draft.language]}. Goes to {people(mailable.length)} invited to {WEDDING_LABEL[view.draft.wedding]}, one email each.
         </p>
 
+        {otherLanguage.length > 0 && (
+          <p>
+            {people(otherLanguage.length)} on this list {otherLanguage.length === 1 ? 'sees' : 'see'} the site in another language:{' '}
+            {otherLanguage.map((guest) => guest.name).join(', ')}.
+          </p>
+        )}
         {problem ? (
           <p>{problem}</p>
         ) : (

@@ -375,48 +375,7 @@ export const budgetAssumptions = pgTable('budget_assumptions', {
   ...stamps(),
 });
 
-/** The December 2025 estimate, read-only. `properties` holds every Notion column. */
-export const estimateArchive = pgTable('estimate_archive', {
-  id: id(),
-  name: text('name').notNull(),
-  day: text('day'),
-  type: text('type'),
-  status: text('status'),
-  totalTtc: money('total_ttc'),
-  properties: jsonb('properties').$type<Record<string, unknown>>().notNull(),
-  sortOrder: integer('sort_order').notNull().default(0),
-  notes: notes(),
-  ...stamps(),
-});
-
 // ── Planning ────────────────────────────────────────────────────────────────
-
-export const tasks = pgTable('tasks', {
-  id: id(),
-  name: text('name').notNull(),
-  who: textList('who'),
-  status: text('status', { enum: ['Not started', 'Scheduled', 'In progress', 'Done'] })
-    .notNull()
-    .default('Not started'),
-  date: date('date', { mode: 'string' }),
-  endDate: date('end_date', { mode: 'string' }),
-  wedding: wedding('wedding'),
-  notes: notes(),
-  ...removable(),
-});
-
-export const itineraryItems = pgTable('itinerary_items', {
-  id: id(),
-  wedding: wedding('wedding'),
-  name: text('name').notNull(),
-  startTime: text('start_time'),
-  duration: text('duration'),
-  locations: textList('locations'),
-  people: textList('people'),
-  sortOrder: integer('sort_order').notNull().default(0),
-  notes: notes(),
-  ...removable(),
-});
 
 export const planningPages = pgTable(
   'planning_pages',
@@ -437,12 +396,9 @@ export const FILE_LINK_OWNERS = [
   'expenses',
   'vendors',
   'payments',
-  'tasks',
   'gifts',
   'events',
-  'itinerary_items',
   'planning_pages',
-  'estimate_archive',
 ] as const;
 
 /** Where a file is in the shared iCloud Drive folder. The site never holds the file itself. */
@@ -664,13 +620,15 @@ export const emailDrafts = pgTable('email_drafts', {
   id: id(),
   /** Only people invited to this wedding, at the moment of sending, get it. */
   wedding: wedding('wedding').notNull(),
+  /** What it is written in. Sets the greeting. */
+  language: text('language', { enum: ['en', 'fr'] }).notNull().default('en'),
   subject: text('subject').notNull(),
   body: text('body').notNull(),
   recipientGuestIds: uuid('recipient_guest_ids')
     .array()
     .notNull()
     .default(sql`'{}'::uuid[]`),
-  /** Hash of wedding, subject, body and recipients. A test or approval counts only for this exact hash. */
+  /** Hash of wedding, language, subject, body and recipients. A test or approval counts only for this exact hash. */
   contentHash: text('content_hash').notNull(),
   testedHash: text('tested_hash'),
   testedAt: at('tested_at'),

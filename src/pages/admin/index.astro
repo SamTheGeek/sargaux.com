@@ -29,7 +29,6 @@ async function overview() {
     view,
     toThank: people.filter((person) => person.counted && Object.values(thanks?.get(person.id) ?? {}).includes('to-send')).length,
     due: due.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6),
-    tasks: (await listRows('tasks')).filter((task) => task.status !== 'Done'),
     history: await loadHistory({ limit: 5 }),
   };
 }
@@ -61,21 +60,6 @@ const now = today();
           </>
         ))}
         {data.view.problem !== undefined && <p class="admin-notice">{data.view.problem}</p>}
-
-        <h2>Next tasks</h2>
-        {data.tasks.length === 0 && <p>Nothing to do.</p>}
-        <ul class="admin-list">
-          {data.tasks.slice(0, 6).map((task) => (
-            <li>
-              <span>
-                <a href={editPath('tasks', task.id as string)}>{rowTitle('tasks', task)}</a>
-                {task.date && ((task.endDate ?? task.date) as string) < now && <span class="admin-tag">Late</span>}
-              </span>
-              <span class="admin-detail">{task.date && day(task.date as string)}</span>
-            </li>
-          ))}
-        </ul>
-        <p><a href="/admin/tasks">All open tasks ({data.tasks.length})</a></p>
 
         {data.due.length > 0 && (
           <>

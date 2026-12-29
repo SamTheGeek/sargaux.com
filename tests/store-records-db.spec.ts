@@ -18,7 +18,7 @@ const { create, update, updateMany, remove, restore } = recordStore;
 test('every editable column exists, and nothing that bypasses a rule is editable', () => {
   const tables: EditableTable[] = [
     'guests', 'households', 'events', 'days', 'budgetCategories', 'expenses', 'vendors', 'payments', 'priceTiers',
-    'budgetAssumptions', 'tasks', 'itineraryItems', 'planningPages', 'fileLinks', 'gifts', 'seatingTables', 'seats',
+    'budgetAssumptions', 'planningPages', 'fileLinks', 'gifts', 'seatingTables', 'seats',
   ];
   for (const name of tables) {
     const table = schema[name];

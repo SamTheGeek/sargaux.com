@@ -9,7 +9,7 @@
 Move everything in Notion into our own system, with the site cut over on **Friday, January 1, 2027**
 and the full admin area and MCP server finished on **January 2–3**:
 
-- Guests, RSVPs, events, budget, vendors, payments, tasks, gifts, seating data and notes.
+- Guests, RSVPs, events, budget, vendors, payments, gifts, seating data and notes.
 - Files, which move to the shared iCloud Drive folder instead of the site.
 - An admin area at `/admin`, for Sam and Margaux only, with passkeys as the only way in.
 - An MCP server, so Sam can do admin tasks from Claude and Margaux from ChatGPT.
@@ -122,16 +122,16 @@ It remains a good place for free-form planning notes, if you want one.
 | Expenses | 44 France, 14 New York | Budget |
 | Wedding Budget and Budget Overview | 17 categories, 2 totals | Budget |
 | Vendors and Payments | 3 and 3 | Budget |
-| Wedding Estimate (December 2025) | 35 | Budget, as a read-only archive |
-| Schedule & Tasks | 34 | Tasks |
-| Wedding Day Itinerary | 5 | Itinerary |
+| Wedding Estimate (December 2025) | 35 | Nowhere: replaced by the budget. Its 10 files stay in Wedding Docs |
+| Schedule & Tasks | 34 | Nowhere: no longer used (decided December 29) |
+| Wedding Day Itinerary | 5 | Nowhere: the Itinerary page replaced it |
 | Registry Gifts & Thank-You Notes | 45 | Gifts |
-| Seating Chart | 6, no guests linked | Seating tables |
+| Seating Chart | 6, no guests linked | Nowhere yet: the empty database tables wait for the seating project |
 | Venue Comparisons | 1 | Planning pages |
 | Planning pages | 11, plus Itinerary, Parental Input and sub-pages | Planning pages |
 
-Easy to miss: **7 guest pages have notes typed in the page itself**, and several expense, estimate and
-task rows do too. All of it goes into the new notes column. Private pages are ignored.
+Easy to miss: **7 guest pages have notes typed in the page itself**, and several expense
+rows do too. All of it goes into the new notes column. Private pages are ignored.
 
 ### Files live in iCloud Drive
 
@@ -158,7 +158,7 @@ Notion holds 68 files, 59 without duplicates. Compared by size on December 28:
 is taken by a different file, add "(from Notion)". Nothing already in the folder is moved, renamed or
 deleted. The folder is shared, so everything copied appears for Margaux too.
 
-**Recording a file.** Each expense, vendor, payment, task, gift, event, itinerary item or planning page
+**Recording a file.** Each expense, vendor, payment, gift, event or planning page
 can have any number of file entries, each with:
 
 - a **name**, such as "Signed venue contract";
@@ -195,8 +195,8 @@ Drizzle for schema and migrations, with the ordinary `pg` driver.
 |---|---|
 | Guests | `households`, `guests`, `events`, `days` |
 | RSVPs | `rsvp_submissions` (append-only), `rsvp_answers` (one per guest per wedding), `rsvp_event_choices` |
-| Budget | `budget_categories`, `expenses`, `vendors`, `payments`, `price_tiers`, `estimate_archive` |
-| Planning | `tasks`, `itinerary_items`, `planning_pages`, `file_links`, `gifts`, `gift_guests`, `seating_tables`, `seats` |
+| Budget | `budget_categories`, `expenses`, `vendors`, `payments`, `price_tiers` |
+| Planning | `planning_pages`, `file_links`, `gifts`, `gift_guests`, `seating_tables`, `seats` |
 | Email | `email_drafts`, `email_sends` |
 | Access | `admins`, `passkeys`, `admin_sessions`, `oauth_clients`, `oauth_grants`, `oauth_tokens` |
 | History | `audit_log`: before, after, who, and whether by website, Claude or ChatGPT |
@@ -301,9 +301,9 @@ One address, `https://sargaux.com/mcp`, used by both Claude and ChatGPT.
 
 | Tools | What they do |
 |---|---|
-| Read | Find guests, RSVP summary, who has not replied, headcount by event, budget, tasks, gifts, notes, history |
+| Read | Find guests, RSVP summary, who has not replied, headcount by event, budget, gifts, notes, history |
 | Guests and RSVPs | Edit a guest, record an RSVP, **reset an RSVP**, **split** or **merge households**, **disable** or re-enable a guest |
-| Planning | Add or change expenses, payments, tasks, gifts, events, itinerary items and notes |
+| Planning | Add or change expenses, payments, gifts, events and notes |
 | **Bulk edit** | Change one field on many rows at once |
 | **Guest email** | Draft, test and send through Resend |
 | Undo | Reverse a change, or a whole bulk edit |
@@ -379,7 +379,7 @@ project. It must be finished and rehearsed before cutover.
   column is neither copied nor listed as deliberately skipped.
 - Rehearse with the 🤖 test guests only: once before cutover, once in March before the RSVP deadline.
 
-Budget, tasks and planning pages are not copied back automatically. The runbook covers exporting them as CSV.
+Budget and planning pages are not copied back automatically. The runbook covers exporting them as CSV.
 
 ## Schedule
 
@@ -450,7 +450,8 @@ commits in the morning. Merging and going live also wait for Sam.
 - [ ] Every budget line, vendor and category matches to the cent. Counts match for every table. Every
       recorded file path exists in Wedding Docs.
 - [ ] Restore a backup. Rehearse the rollback with the 🤖 guests.
-- [ ] Port `sync-contacts` and the France follow-up export, which drives calls before April 1.
+- [x] Contact sync: turned off. Group emails go through the MCP server, see `2026-12-29-contact-sync.md`.
+- [ ] Port the France follow-up export, which drives calls before April 1.
 
 ### Friday, January 1: cutover
 
@@ -469,7 +470,7 @@ commits in the morning. Merging and going live also wait for Sam.
 
 ### Saturday and Sunday, January 2–3: screens and MCP
 
-- [ ] Saturday: budget, dashboard, tasks, gifts and thank-yous, planning pages, file entries, itinerary.
+- [ ] Saturday: budget, dashboard, gifts and thank-yous, planning pages, file entries.
 - [ ] Saturday: MCP sign-in and read tools. **Connect ChatGPT first**, since it is the less certain one.
 - [ ] Sunday: change tools, bulk edit, email approval. Second security review.
 - [ ] Sunday: Sam and Margaux each complete a real task from their own app, and it shows in History

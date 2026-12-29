@@ -31,7 +31,7 @@ test('the MCP login can work with the data but never delete, rewrite history or 
   await asRole(db, 'mcp-role.sql', async (mcp, role) => {
     // Every table is on one of these lists, so a new one can't be forgotten.
     const secret = ['__drizzle_migrations', 'admin_enrollments', 'admin_sessions', 'oauth_clients', 'oauth_grants', 'oauth_tokens', 'passkeys', 'webauthn_challenges'];
-    const limited = ['admins', 'audit_log', 'email_drafts', 'email_sends', 'estimate_archive', 'rsvp_submissions'];
+    const limited = ['admins', 'audit_log', 'email_drafts', 'email_sends', 'rsvp_submissions'];
     const { rows } = await db.execute<{ name: string }>(sql`select tablename as name from pg_tables where schemaname in ('public', 'drizzle')`);
     const everyday = rows.map((row) => row.name).filter((name) => ![...secret, ...limited].includes(name)).sort();
     expect(await tablesWith(db, role, 'UPDATE'), 'List the new table in scripts/sql/mcp-role.sql, or in this test').toEqual(everyday);
@@ -72,6 +72,7 @@ test('the MCP login can work with the data but never delete, rewrite history or 
     await refused(mcp.update(s.emailDrafts).set({ body: 'Something else' }));
     await refused(mcp.update(s.emailDrafts).set({ recipientGuestIds: [] }));
     await refused(mcp.update(s.emailDrafts).set({ wedding: 'nyc' }));
+    await refused(mcp.update(s.emailDrafts).set({ language: 'fr' }));
     await refused(mcp.insert(s.emailSends).values({ draftId: randomUUID(), guestId: guest.id, status: 'pending' }));
   });
 });

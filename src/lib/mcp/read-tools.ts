@@ -2,7 +2,7 @@
 import { and, asc, count, desc, eq, gte, isNull, max, notLike, sql, type SQL } from 'drizzle-orm';
 import { z } from 'astro/zod';
 import type { Tx } from '../../db/client';
-import { admins, auditLog, estimateArchive, giftGuests, gifts, households, planningPages, rsvpSubmissions, tasks } from '../../db/schema';
+import { admins, auditLog, giftGuests, gifts, households, planningPages, rsvpSubmissions } from '../../db/schema';
 import { calculateBudget } from '../budget';
 import { loadBudget } from '../budget/load';
 import { listDrafts } from '../guest-email';
@@ -273,33 +273,6 @@ const getBudget = readTool({
   },
 });
 
-const listTasks = readTool({
-  name: 'list_tasks',
-  title: 'Tasks',
-  description: 'Use this when you need the wedding to-do list, soonest first. Tasks marked Done are left out unless you ask for that status.',
-  input: z.strictObject({
-    status: z.enum(tasks.status.enumValues).optional(),
-    wedding: wedding.optional(),
-    who: z.string().trim().min(1).max(100).optional().describe('A name from the task’s "who" list'),
-    dueBy: z.iso.date().optional().describe('YYYY-MM-DD'),
-    ...page,
-  }),
-  async run(input) {
-    return reading(async (tx) => {
-      const rows = await tx.select().from(tasks).where(isNull(tasks.removedAt)).orderBy(sql`${tasks.date} asc nulls last`, asc(tasks.name));
-      const kept = rows.filter(
-        (row) =>
-          (input.status ? row.status === input.status : row.status !== 'Done') &&
-          (!input.wedding || row.wedding === input.wedding) &&
-          (!input.who || row.who.some((one) => normalize(one).includes(normalize(input.who!)))) &&
-          (!input.dueBy || (row.date !== null && row.date <= input.dueBy))
-      );
-      const shown = kept.map(({ createdAt: _created, removedAt: _removed, updatedAt, ...row }) => ({ ...row, updatedAt: updatedAt.toISOString() }));
-      return { data: paged(shown, input) };
-    });
-  },
-});
-
 const listGifts = readTool({
   name: 'list_gifts',
   title: 'Gifts',
@@ -332,17 +305,17 @@ const listGifts = readTool({
   },
 });
 
-/** Everything editable that has no read tool of its own. */
+/** Everything editable that has no read tool of its own. Seating is left out until it is built. */
 export const RECORD_TABLES = [
   'events', 'days', 'expenses', 'vendors', 'payments', 'budgetCategories', 'priceTiers', 'budgetAssumptions',
-  'itineraryItems', 'planningPages', 'fileLinks', 'seatingTables', 'seats',
+  'planningPages', 'fileLinks',
 ] as const satisfies readonly EditableTable[];
 
 const listRecords = readTool({
   name: 'list_records',
   title: 'Planning records',
   description:
-    'Use this when you need the stored rows behind the plans: events, days, expenses, vendors, payments, itinerary items, planning page titles, file entries, prices or seating, with the IDs and updatedAt that changes need. File entries give a name, path and link, never the file itself.',
+    'Use this when you need the stored rows behind the plans: events, days, expenses, vendors, payments, planning page titles, file entries or prices, with the IDs and updatedAt that changes need. File entries give a name, path and link, never the file itself.',
   input: z.strictObject({
     table: z.enum(RECORD_TABLES),
     search: search.optional().describe('Part of the row’s name or title'),
@@ -421,8 +394,6 @@ async function searchNotes(tx: Tx, words: string) {
   }
   const replies = await tx.select().from(rsvpSubmissions).where(has(sql`${rsvpSubmissions.notes}`));
   for (const row of replies) matches.push({ table: 'rsvp_submissions', id: row.id, label: `${row.wedding} reply`, field: 'notes', text: around(row.notes, words) });
-  const archive = await tx.select().from(estimateArchive).where(has(sql`${estimateArchive.notes}`));
-  for (const row of archive) matches.push({ table: 'estimate_archive', id: row.id, label: row.name, field: 'notes', text: around(row.notes, words) });
   return { total: matches.length, matches: matches.slice(0, MAX_MATCHES) };
 }
 
@@ -518,6 +489,6 @@ const listEmailDrafts = readTool({
 });
 
 export const READ_TOOLS: Tool[] = [
-  findGuests, getHousehold, rsvpSummary, awaitingReply, headcount, getBudget, listTasks, listGifts, listRecords,
+  findGuests, getHousehold, rsvpSummary, awaitingReply, headcount, getBudget, listGifts, listRecords,
   readNotes, getHistory, listEmailDrafts,
 ];

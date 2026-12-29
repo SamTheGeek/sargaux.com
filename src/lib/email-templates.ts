@@ -6,6 +6,8 @@
  * Design mirrors the NYC (dark moss) and France (prussian blue) site themes.
  */
 
+import type { Lang } from '../content/strings';
+
 export interface EmailTemplate {
   subject: string;
   html: string;
@@ -537,17 +539,23 @@ export function renderReminderBodyText(body: string): string {
     .join('\n\n');
 }
 
+/** "Bonjour" because "Cher" and "Chère" depend on gender, which we don't record. */
+const REMINDER_GREETING: Record<Lang, string> = { en: 'Dear', fr: 'Bonjour' };
+
 export interface ReminderGeneralParams {
   guestName: string;
   subject: string;
   body: string; // Markdown subset — see renderReminderBodyHtml
+  lang?: Lang;
 }
 
 export function reminderGeneral({
   guestName,
   subject,
   body,
+  lang = 'en',
 }: ReminderGeneralParams): EmailTemplate {
+  const greeting = REMINDER_GREETING[lang];
   const sans     = "'Helvetica Neue',Helvetica,Arial,sans-serif";
   const cream    = '#FFF9F0';
   const surface  = '#17320b';
@@ -556,7 +564,7 @@ export function reminderGeneral({
   const htmlBody = renderReminderBodyHtml(body, textStyle, bodyText);
 
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -574,7 +582,7 @@ export function reminderGeneral({
           </tr>
           <tr>
             <td style="background:${cream};padding:32px 40px 40px;">
-              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escHtml(guestName)},</p>
+              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">${greeting} ${escHtml(guestName)},</p>
               ${htmlBody}
             </td>
           </tr>
@@ -590,7 +598,7 @@ export function reminderGeneral({
 </body>
 </html>`;
 
-  const plainText = [`Dear ${guestName},`, '', renderReminderBodyText(body)].join('\n');
+  const plainText = [`${greeting} ${guestName},`, '', renderReminderBodyText(body)].join('\n');
 
   return { subject, html, text: plainText };
 }

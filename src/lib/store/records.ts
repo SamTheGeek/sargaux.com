@@ -17,7 +17,6 @@ import {
   payments,
   planningPages,
   PRICING_RULES,
-  tasks,
 } from '../../db/schema';
 import { preserveFormerName } from '../guest-name';
 import { isUuid, lockRow, runBatch, TABLES, type ChangeBatch, type Row, type TableName } from './changes';
@@ -182,22 +181,6 @@ const COLUMNS: Record<EditableTable, Editable> = {
       label: required, notes,
     },
   },
-  tasks: {
-    table: 'tasks',
-    noun: 'task',
-    columns: {
-      name: required, who: list(), status: { parse: oneOf(tasks.status.enumValues) }, date: optional(day),
-      endDate: optional(day), wedding: optional(wedding), notes,
-    },
-  },
-  itineraryItems: {
-    table: 'itinerary_items',
-    noun: 'itinerary item',
-    columns: {
-      wedding: optional(wedding), name: required, startTime: text, duration: text, locations: list(), people: list(),
-      sortOrder, notes,
-    },
-  },
   planningPages: {
     table: 'planning_pages',
     noun: 'page',
@@ -284,12 +267,8 @@ async function checkRow(tx: Tx, spec: Editable, changed: Row, row: Row): Promise
     if (!row.path && !row.url) throw new InvalidChangeError('A file entry needs a path or a link.');
     if ('ownerTable' in changed || 'ownerId' in changed) {
       const owner = row.ownerTable as string;
-      // The one owner that isn't an editable table: the read-only estimate.
-      if (Object.hasOwn(TABLES, owner)) await requireVisible(tx, owner as TableName, row.ownerId as string, 'linked row');
+      await requireVisible(tx, owner as TableName, row.ownerId as string, 'linked row');
     }
-  }
-  if (spec.table === 'tasks' && row.date && row.endDate && (row.endDate as string) < (row.date as string)) {
-    throw new InvalidChangeError('The end date is before the start date.');
   }
   if (spec.table === 'planning_pages' && changed.parentId) {
     const seen = new Set([row.id]);

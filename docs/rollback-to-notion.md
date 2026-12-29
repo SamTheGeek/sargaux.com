@@ -277,7 +277,7 @@ change.
 | Who sent an RSVP, and how | Notion has no column for it |
 | Map pins for changed addresses | The address is right, the pin isn't |
 | Bed limits per night | Part of a Notion formula. Change it there by hand |
-| Budget, vendors, tasks, planning pages, itinerary, gifts, seating | Not copied. Export them |
+| Budget, vendors, planning pages, gifts | Not copied. Export them |
 
 Someone removed after the move keeps a Notion page, invited to nothing. Nothing is ever deleted: a
 reply that was reset goes to Notion's trash, where it can be restored for 30 days.
@@ -286,8 +286,8 @@ reply that was reset goes to Notion's trash, where it can be restored for 30 day
 
 ```bash
 mkdir -p scripts/output/csv
-for table in budget_categories vendors expenses payments price_tiers budget_assumptions estimate_archive \
-  tasks itinerary_items planning_pages file_links gifts gift_guests seating_tables seats \
+for table in budget_categories vendors expenses payments price_tiers budget_assumptions \
+  planning_pages file_links gifts gift_guests \
   households guests events days; do
   node --env-file=.env.local scripts/lib/pg.mjs NEON_LIVE_DIRECT_URL psql --csv --command "select * from $table" > "scripts/output/csv/$table.csv"
 done

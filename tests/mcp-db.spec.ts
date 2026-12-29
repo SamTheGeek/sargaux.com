@@ -60,13 +60,13 @@ test.describe('the protocol', () => {
     expect((await app.raw({ jsonrpc: '2.0', method: 'notifications/initialized' })).status).toBe(202);
     expect((await send('ping')).body.result).toEqual({});
     expect((await send('tools/list')).body.result).not.toHaveProperty('ttlMs');
-    expect((await send('tools/call', { name: 'list_tasks', arguments: {} })).body.result.isError).toBe(false);
+    expect((await send('tools/call', { name: 'list_gifts', arguments: {} })).body.result.isError).toBe(false);
     expect((await send('resources/list')).body.error.code).toBe(-32601);
   });
 
   test('malformed and mismatched requests get the exact error the spec names', async ({ db }) => {
     const { app } = await setUp(db);
-    const call = { name: 'list_tasks', arguments: {} };
+    const call = { name: 'list_gifts', arguments: {} };
     const cases: [Awaited<ReturnType<FakeApp['raw']>>, number, number][] = [
       [await app.raw('{'), 400, -32700],
       [await app.raw([{ jsonrpc: '2.0', id: 1, method: 'ping' }]), 400, -32600],
@@ -186,7 +186,6 @@ test.describe('reading', () => {
     const vendor = await app.tool('add_record', { table: 'vendors', values: { wedding: 'nyc', name: 'Florist', notes: 'Peonies only' } });
     await app.tool('add_record', { table: 'payments', values: { vendorId: vendor.id, title: 'Deposit', amount: 100.5 } });
     await app.tool('add_record', { table: 'expenses', values: { wedding: 'nyc', name: 'Flowers', vendorId: vendor.id, unitPrice: 250, contractQty: 1 } });
-    await app.tool('add_record', { table: 'tasks', values: { name: 'Order peonies', date: '2027-01-02', who: ['Sam'] } });
     const gift = await app.tool('add_record', { table: 'gifts', values: { name: 'Teapot', guestNote: 'With love' } });
     await db.insert(s.giftGuests).values({ giftId: gift.id, guestId: home.guests[0].id });
     const pageId = (await app.tool('add_record', { table: 'planningPages', values: { title: 'Ideas', body: 'Lanterns by the river' } })).id;
@@ -194,7 +193,6 @@ test.describe('reading', () => {
     const budget = await app.tool('get_budget', { wedding: 'nyc', lines: true });
     expect(budget).toMatchObject({ currency: 'USD', totals: { projected: 250, paid: 100.5, balance: 149.5 } });
     expect(budget.expenses).toMatchObject([{ name: 'Flowers', vendor: 'Florist' }]);
-    expect((await app.tool('list_tasks', { who: 'sam', dueBy: '2027-02-01' })).rows).toMatchObject([{ name: 'Order peonies' }]);
     expect((await app.tool('list_gifts', { search: 'odile' })).rows).toMatchObject([{ name: 'Teapot', guestWrote: { note: 'With love' } }]);
     expect((await app.tool('read_notes', { pageId })).body).toBe('Lanterns by the river');
     expect((await app.tool('read_notes', { search: 'RIVER' })).matches).toMatchObject([{ table: 'planning_pages', field: 'body' }]);

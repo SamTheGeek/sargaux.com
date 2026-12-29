@@ -43,14 +43,9 @@ const TABLES = [
   ['payments', schema.payments, ['id']],
   ['priceTiers', schema.priceTiers, ['id']],
   ['budgetAssumptions', schema.budgetAssumptions, ['key']],
-  ['estimateArchive', schema.estimateArchive, ['id']],
-  ['tasks', schema.tasks, ['id']],
-  ['itineraryItems', schema.itineraryItems, ['id']],
   ['planningPages', schema.planningPages, ['id']],
   ['gifts', schema.gifts, ['id']],
   ['giftGuests', schema.giftGuests, ['giftId', 'guestId']],
-  ['seatingTables', schema.seatingTables, ['id']],
-  ['seats', schema.seats, ['id']],
   ['fileLinks', schema.fileLinks, ['id']],
 ] as const satisfies readonly (readonly [keyof Mapped, PgTable, readonly string[]])[];
 

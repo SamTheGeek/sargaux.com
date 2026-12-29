@@ -5,7 +5,7 @@
  *
  * Seating has its own project, so its two tables have no screen here yet.
  */
-import { MAIL_STATUSES, PRICING_RULES, tasks } from '../../db/schema';
+import { MAIL_STATUSES, PRICING_RULES } from '../../db/schema';
 import type { EditableTable } from '../store/contract';
 
 export type ScreenTable = Exclude<EditableTable, 'seatingTables' | 'seats'>;
@@ -60,7 +60,6 @@ export const WEDDING_OPTIONS: Option[] = [
 
 const notes: Field = { name: 'notes', label: 'Notes', kind: 'long', help: 'Only you two see these.' };
 const wedding: Field = { name: 'wedding', label: 'Wedding', kind: 'choice', required: true, options: WEDDING_OPTIONS };
-const anyWedding: Field = { name: 'wedding', label: 'Wedding', kind: 'choice', options: WEDDING_OPTIONS };
 const order: Field = { name: 'sortOrder', label: 'Position in lists', kind: 'number', help: 'Lower numbers come first.' };
 const name: Field = { name: 'name', label: 'Name', kind: 'text', required: true };
 const NAME_HELP = 'Changing this affects how they log in.';
@@ -224,38 +223,6 @@ export const SCREENS: Record<ScreenTable, Screen> = {
     fields: [
       { name: 'label', label: 'What it means', kind: 'text', required: true },
       { name: 'value', label: 'Value', kind: 'number', required: true },
-      notes,
-    ],
-  },
-  tasks: {
-    title: 'Tasks',
-    one: 'task',
-    path: '/admin/tasks',
-    files: true,
-    fields: [
-      name,
-      { name: 'status', label: 'Status', kind: 'choice', required: true, initial: 'Not started', options: same(tasks.status.enumValues) },
-      { name: 'who', label: 'Who', kind: 'tags' },
-      { name: 'date', label: 'Date', kind: 'date' },
-      { name: 'endDate', label: 'End date', kind: 'date' },
-      anyWedding,
-      notes,
-    ],
-  },
-  itineraryItems: {
-    title: 'Itinerary',
-    one: 'itinerary item',
-    path: '/admin/itinerary',
-    intro: 'Your own running order. Guests never see it.',
-    files: true,
-    fields: [
-      name,
-      anyWedding,
-      { name: 'startTime', label: 'Start time', kind: 'text' },
-      { name: 'duration', label: 'Length', kind: 'text' },
-      { name: 'locations', label: 'Places', kind: 'lines', help: 'One per line.' },
-      { name: 'people', label: 'People', kind: 'lines', help: 'One per line.' },
-      order,
       notes,
     ],
   },

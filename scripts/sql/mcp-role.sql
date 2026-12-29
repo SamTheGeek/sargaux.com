@@ -30,7 +30,7 @@ grant select, insert, update on
   households, guests, days, events,
   rsvp_answers, rsvp_event_choices,
   budget_categories, vendors, expenses, payments, price_tiers, budget_assumptions,
-  tasks, itinerary_items, planning_pages, file_links,
+  planning_pages, file_links,
   gifts, gift_guests, seating_tables, seats,
   pending_changes
 to :"role";
@@ -39,16 +39,13 @@ to :"role";
 grant select, insert on audit_log, rsvp_submissions to :"role";
 grant update (notes) on rsvp_submissions to :"role";
 
--- The 2025 estimate is an archive; only its notes change.
-grant select, update (notes, updated_at) on estimate_archive to :"role";
-
 -- Names for "who did this". Not the WebAuthn handle, so name the columns when selecting.
 grant select (id, name, guest_id, disabled_at) on admins to :"role";
 
 -- Email: draft and test, never approve or send.
 grant select on email_sends to :"role";
 grant select, insert on email_drafts to :"role";
-grant update (wedding, subject, body, recipient_guest_ids, content_hash, tested_hash, tested_at, updated_at, removed_at)
+grant update (wedding, language, subject, body, recipient_guest_ids, content_hash, tested_hash, tested_at, updated_at, removed_at)
   on email_drafts to :"role";
 
 -- Drizzle's inserts name every column, so column grants can't cover inserting a draft.

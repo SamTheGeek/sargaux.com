@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { Database } from '../src/db/client';
-import { auditLog, days, events, expenses, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions, tasks } from '../src/db/schema';
+import { auditLog, days, events, expenses, gifts, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../src/db/schema';
 import { importInto, type ImportResult } from '../src/lib/import/apply';
 import { exportWithRowIds, readIdMap } from '../src/lib/import/id-map';
 import { mapExport } from '../src/lib/import/map';
@@ -153,12 +153,12 @@ test('a row edited on the new site is kept, and a clash with Notion is reported'
 
 test('rows gone from Notion are hidden; rows made on the new site are not', async ({ db }) => {
   await run(db);
-  const [mine] = await db.insert(tasks).values({ name: 'Made on the site' } as typeof tasks.$inferInsert).returning();
-  await db.insert(auditLog).values({ channel: 'website', action: 'task.create', tableName: 'tasks', rowKey: mine.id, before: null, after: {}, batchId: uuid(1) });
-  const result = await run(db, { exportedAt: LATER, edit: without('Schedule & Tasks', uuid(69)) });
-  expect(result.changes.tasks.hidden).toBe(1);
-  const removed = new Map((await db.select().from(tasks)).map((row) => [row.id, row.removedAt !== null]));
-  expect(removed).toEqual(new Map([[uuid(69), true], [mine.id, false]]));
+  const [mine] = await db.insert(gifts).values({ name: 'Made on the site' }).returning();
+  await db.insert(auditLog).values({ channel: 'website', action: 'gift.create', tableName: 'gifts', rowKey: mine.id, before: null, after: {}, batchId: uuid(1) });
+  const result = await run(db, { exportedAt: LATER, edit: without('Registry Gifts & Thank-You Notes', uuid(71)) });
+  expect(result.changes.gifts.hidden).toBe(1);
+  const removed = new Map((await db.select().from(gifts)).map((row) => [row.id, row.removedAt !== null]));
+  expect(removed).toEqual(new Map([[uuid(71), true], [mine.id, false]]));
 });
 
 test('a household that loses its links splits, and nobody is left in a hidden one', async ({ db }) => {

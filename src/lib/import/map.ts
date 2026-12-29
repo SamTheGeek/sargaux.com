@@ -6,7 +6,6 @@ import {
   type budgetAssumptions,
   type budgetCategories,
   type days,
-  type estimateArchive,
   type events,
   type expenses,
   type fileLinks,
@@ -14,27 +13,23 @@ import {
   type gifts,
   type guests,
   type households,
-  type itineraryItems,
   type payments,
   type planningPages,
   type priceTiers,
   type rsvpSubmissions,
-  type seatingTables,
-  type seats,
-  type tasks,
   type vendors,
 } from '../../db/schema';
 import { normalize } from '../normalize';
 import type { Wedding } from '../store/contract';
 import { isTestGuest, isTestGuestFromNotionProps } from '../test-guests';
-import { DROPPED, unmappedColumns } from './columns';
+import { DROPPED, UNUSED_TABLES, unmappedColumns } from './columns';
 import { readCorrections, type Corrections } from './corrections';
 import type { MatchedFile } from './files';
 import { readBudgetConstants } from './formulas';
 import { stableId } from './ids';
 import { blocksToMarkdown, blockValue, indexBlocks, richText } from './markdown';
 import {
-  checked, database, day, lines, multi, number, parts, plainValue, prop, relation, rowsOf, select, single, status,
+  checked, day, lines, multi, number, parts, prop, relation, rowsOf, select, single, status,
   text, textOrNull, titleOf, type NotionBlock, type NotionExport, type NotionRow,
 } from './notion';
 import { mapAnswers, readResponse, responseSubmitter, type Disagreement, type MappedAnswer } from './rsvps';
@@ -64,16 +59,11 @@ export interface Mapped {
   payments: (typeof payments.$inferInsert)[];
   priceTiers: (typeof priceTiers.$inferInsert)[];
   budgetAssumptions: (typeof budgetAssumptions.$inferInsert)[];
-  estimateArchive: (typeof estimateArchive.$inferInsert)[];
-  tasks: (typeof tasks.$inferInsert)[];
-  itineraryItems: (typeof itineraryItems.$inferInsert)[];
   /** Parents come before their sub-pages. */
   planningPages: (typeof planningPages.$inferInsert)[];
   fileLinks: (typeof fileLinks.$inferInsert)[];
   gifts: (typeof gifts.$inferInsert)[];
   giftGuests: (typeof giftGuests.$inferInsert)[];
-  seatingTables: (typeof seatingTables.$inferInsert)[];
-  seats: (typeof seats.$inferInsert)[];
 }
 export interface MapResult {
   rows: Mapped;
@@ -506,14 +496,6 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
   const assumptionList = Object.entries(LABELS).map(([key, label]) => ({
     key, label, value: constants.assumptions[key as keyof typeof LABELS],
   }));
-  const estimateList = [...rowsOf(data, 'Wedding Estimate - Margaux & Sam')]
-    .sort((a, b) => (select(a, 'Day') ?? '~').localeCompare(select(b, 'Day') ?? '~') || byAge(a, b))
-    .map((row, index) => ({
-      id: row.id, name: text(row, 'Name'), day: select(row, 'Day'), type: select(row, 'Type'),
-      status: status(row, 'Status'), totalTtc: number(row, 'Total TTC (€)'),
-      properties: Object.fromEntries(Object.entries(row.properties).map(([key, value]) => [key, plainValue(value)])),
-      sortOrder: index, notes: withNotes(row), ...created(row),
-    }));
   for (const row of rowsOf(data, 'Budget Overview FRANCE')) {
     if (pageText(row)) throw new Error(`Budget Overview row ${where(row)} has text, which has nowhere to go.`);
   }
@@ -521,32 +503,6 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
   remarks.push('"Budget Overview FRANCE" holds only totals. Postgres calculates them, so its rows are not stored.');
 
   // ── Planning ──────────────────────────────────────────────────────────────
-  const taskList = rowsOf(data, 'Schedule & Tasks').map((row): Mapped['tasks'][number] => {
-    const state = status(row, 'Done');
-    if (state !== 'Not started' && state !== 'Scheduled' && state !== 'In progress' && state !== 'Done') {
-      throw new Error(`Unknown task status "${state}" on ${where(row)}.`);
-    }
-    const when = prop(row, 'Date', 'date').date;
-    if ([when?.start, when?.end].some((value) => value && value.length !== 10)) {
-      throw new Error(`Task ${where(row)} has a time of day, which has no column.`);
-    }
-    return {
-      id: row.id, name: text(row, 'Name'), who: multi(row, 'Who'), status: state,
-      date: when?.start ?? null, endDate: when?.end ?? null, wedding: weddingOf(select(row, 'Select'), where(row)),
-      notes: notesFor(row), ...created(row),
-    };
-  });
-  const clock = (row: NotionRow) => {
-    const match = text(row, 'Start Time').match(/(\d+):(\d+)\s*([AP])M/i);
-    return match ? ((Number(match[1]) % 12) + (match[3].toUpperCase() === 'P' ? 12 : 0)) * 60 + Number(match[2]) : 9999;
-  };
-  const itineraryList = [...rowsOf(data, 'Wedding Day Itinerary')]
-    .sort((a, b) => clock(a) - clock(b) || byAge(a, b))
-    .map((row, index) => ({
-      id: row.id, name: text(row, 'Event'), startTime: textOrNull(row, 'Start Time'), duration: textOrNull(row, 'Duration'),
-      locations: multi(row, 'Location'), people: multi(row, "Who's Involved?"), sortOrder: index,
-      notes: notesFor(row), ...created(row),
-    }));
   const giftRows = rowsOf(data, 'Registry Gifts & Thank-You Notes');
   const giftList = giftRows.map((row) => ({
     id: row.id, name: text(row, 'Gift / Item'), recordType: select(row, 'Record Type'), source: select(row, 'Gift Source'),
@@ -556,12 +512,6 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
     thankYouLanguage: select(row, 'Thank-You Language'), acknowledgement: select(row, 'Acknowledgement Text'),
     notes: withNotes(row), ...created(row),
   }));
-  const tableRows = [...rowsOf(data, 'Seating Chart')].sort((a, b) =>
-    titleOf(a).localeCompare(titleOf(b), 'en', { numeric: true })
-  );
-  // Notion has a trailing space in this column's name.
-  const seatColumn = Object.keys(database(data, 'Seating Chart').schema.properties).find((key) => key.trim() === 'Guest List')!;
-
   // ── Planning pages ────────────────────────────────────────────────────────
   const venueRows = new Set(rowsOf(data, 'Venue Comparisons').map((row) => row.id));
   const planningRows = [
@@ -615,12 +565,18 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
   // ── Files ─────────────────────────────────────────────────────────────────
   const owners = new Map<string, Owner>();
   const own = (table: Owner, rows: { id?: string }[]) => rows.forEach((row) => row.id && owners.set(row.id, table));
-  own('expenses', expenseList); own('vendors', vendorList); own('payments', paymentList); own('tasks', taskList);
-  own('gifts', giftList); own('events', eventList); own('itinerary_items', itineraryList);
-  own('planning_pages', pageList); own('estimate_archive', estimateList);
+  own('expenses', expenseList); own('vendors', vendorList); own('payments', paymentList);
+  own('gifts', giftList); own('events', eventList);
+  own('planning_pages', pageList);
+  // The file itself stays in Wedding Docs; there is just no row left to attach it to.
+  const unused = new Set(UNUSED_TABLES.flatMap((name) => rowsOf(data, name).map((row) => row.id)));
   const links = new Map<string, Mapped['fileLinks'][number]>();
   const unmatchedFiles: MatchedFile[] = [];
   for (const file of files) {
+    if (unused.has(file.ownerId) || unused.has(blocks.get(file.ownerId)?.pageId ?? '')) {
+      remarks.push(`"${file.name}" isn't recorded, because the row it was on isn't imported.`);
+      continue;
+    }
     if (!file.docsPath) {
       unmatchedFiles.push(file);
       continue;
@@ -661,21 +617,10 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       payments: paymentList,
       priceTiers: tierList,
       budgetAssumptions: assumptionList,
-      estimateArchive: estimateList,
-      tasks: taskList,
-      itineraryItems: itineraryList,
       planningPages: pageList,
       fileLinks: [...links.values()],
       gifts: giftList,
       giftGuests: giftRows.flatMap((row) => relation(row, 'Guest List Link').map((guestId) => ({ giftId: row.id, guestId }))),
-      seatingTables: tableRows.map((row, index) => ({
-        id: row.id, name: text(row, 'Name'), sortOrder: index, notes: notesFor(row), ...created(row),
-      })),
-      seats: tableRows.flatMap((row) =>
-        relation(row, seatColumn).map((guestId, index) => ({
-          id: stableId('seat', row.id, guestId), tableId: row.id, guestId, position: index + 1,
-        }))
-      ),
     },
     disagreements,
     decisions,

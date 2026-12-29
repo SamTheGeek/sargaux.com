@@ -42,7 +42,7 @@ async function setUp(db: Database) {
   ]);
   const app = await connectApp(db, sam.id);
   const ids = guests.map((guest) => guest.id);
-  const text = { wedding: 'france' as const, subject: 'Train times', body: 'The train leaves at **noon**.\n\n[Tickets](https://example.com/t)' };
+  const text = { wedding: 'france' as const, language: 'en' as const, subject: 'Train times', body: 'The train leaves at **noon**.\n\n[Tickets](https://example.com/t)' };
   const draft = async (guestIds = ids) => (await app.tool('draft_guest_email', { ...text, guestIds })).draftId as string;
   return { app, sam, guests, ids, text, draft };
 }
@@ -101,6 +101,61 @@ test('drafts leave out test guests, staff and the uninvited, and a test goes to 
   await app.tool('draft_guest_email', { ...text, draftId: made.draftId, body: 'The train leaves at one.', guestIds: ids });
   expect((await app.tool('list_email_drafts')).drafts).toMatchObject([{ stage: 'needs a test' }]);
   for (const bad of ['a\u202eb', 'a\u200bb', 'a\u3164b', 'a\u{e0041}b', 'a\u2800b', 'a\u200db', '😀\u200d b', 'a\ufe0fb']) expect((await app.tool('draft_guest_email', { ...text, body: bad, guestIds: ids })).isError).toBe(true);
+});
+
+test('a group is worked out from the guest list, so nobody has to be named', async ({ db }) => {
+  const { app, ids, text } = await setUp(db);
+  await addHousehold(db, [
+    { firstName: 'Pat', lastName: 'Lens', isStaff: true, email: 'pat@example.com' },
+    { firstName: 'Ola', lastName: 'Withdrawn', disabledFranceAt: new Date(), email: 'ola@example.com' },
+  ]);
+  const recorded = await app.tool('record_rsvp', {
+    wedding: 'france',
+    receivedVia: 'phone',
+    answers: [
+      { guestId: ids[0], attending: true },
+      { guestId: ids[1], attending: false },
+    ],
+  });
+  expect(recorded.isError).toBeFalsy();
+  const sentTo = async (group: string[]) => {
+    const { draftId } = await app.tool('draft_guest_email', { ...text, group });
+    const [row] = await db.select().from(s.emailDrafts).where(eq(s.emailDrafts.id, draftId));
+    return row.recipientGuestIds;
+  };
+  expect(await sentTo(['attending'])).toEqual([ids[0]]);
+  expect(await sentTo(['declined'])).toEqual([ids[1]]);
+  // Sam and Margaux, plus the two who haven't answered.
+  const waiting = await sentTo(['awaiting reply']);
+  expect(waiting).toHaveLength(4);
+  expect(waiting).toEqual(expect.arrayContaining([ids[2], ids[3]]));
+  expect(await sentTo(['attending', 'declined', 'awaiting reply'])).toHaveLength(6);
+  expect((await app.tool('draft_guest_email', text)).isError).toBe(true);
+  expect((await app.tool('draft_guest_email', { ...text, group: ['attending'], guestIds: ids })).isError).toBe(true);
+});
+
+test('French goes to French-speaking guests, with a French greeting, and says who is left', async ({ db }) => {
+  const { app, ids, text } = await setUp(db);
+  await db.update(s.guests).set({ country: 'FRANCE' }).where(eq(s.guests.id, ids[0]));
+  const group = ['awaiting reply'];
+  const french = { ...text, language: 'fr' as const, subject: 'Horaires', body: 'Le train part à midi.' };
+
+  const made = await app.tool('draft_guest_email', { ...french, group });
+  expect(made).toMatchObject({ recipients: 1, otherLanguage: expect.stringMatching(/^5 more .* English/) });
+  const { included, sample } = await reviewDraft(made.draftId);
+  expect(included.map((guest) => guest.id)).toEqual([ids[0]]);
+  expect(sample).toMatchObject({ text: expect.stringMatching(/^Bonjour Ana Belmonte,/), html: expect.stringContaining('<html lang="fr">') });
+  await app.tool('send_test_email', { draftId: made.draftId });
+  expect(app.mail.at(-1)).toMatchObject({ text: expect.stringMatching(/^Bonjour Samuel Gross,/) });
+
+  const english = await app.tool('draft_guest_email', { ...text, group });
+  expect(english).toMatchObject({ recipients: 5, otherLanguage: expect.stringMatching(/^1 more .* French/) });
+  // Named people are kept, whatever their language, but pointed out.
+  const named = await app.tool('draft_guest_email', { ...french, guestIds: ids.slice(0, 2) });
+  expect(named).toMatchObject({ recipients: 2, seeTheSiteInAnotherLanguage: [{ id: ids[1] }] });
+  // Switching the language alone needs a new test.
+  await app.tool('draft_guest_email', { ...french, language: 'en', draftId: made.draftId, guestIds: [ids[0]] });
+  expect((await reviewDraft(made.draftId)).tested).toBe(false);
 });
 
 test('only a passkey, used for exactly this email, approves it', async ({ db }) => {

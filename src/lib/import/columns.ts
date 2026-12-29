@@ -21,7 +21,14 @@ const columns = (stored: string[], mirror: string[] = [], dropped: string[] = []
 export const DROPPED = {
   'Guest List › Days Invited': 'everyone invited to a wedding is invited to all of its days',
   'Wedding Timeline › Guest List': 'it is the other end of Days Invited',
+  'Schedule & Tasks': 'Sam and Margaux no longer use the task list',
+  'Wedding Day Itinerary': 'the Itinerary page replaced it',
+  'Wedding Estimate - Margaux & Sam': 'the budget replaced it',
+  'Seating Chart': 'its tables are empty, and seating will be built later',
 };
+
+/** Tables left behind whole. Sam decided on 2026-12-29. */
+export const UNUSED_TABLES = ['Schedule & Tasks', 'Wedding Day Itinerary', 'Wedding Estimate - Margaux & Sam', 'Seating Chart'];
 
 export const TABLES: Record<string, Record<string, Use>> = {
   'Guest List': columns(
@@ -31,8 +38,8 @@ export const TABLES: Record<string, Record<string, Use>> = {
       'NYC Invite Sent', 'France Save the Date Sent', 'NYC Thank You Sent', 'France Thank You Sent', 'Gift For', 'RSVP',
       'Related Guests',
     ],
-    ['RSVP Responses', 'Gifts', 'Events Attending', 'Staying Fri Night', 'Staying Sat Night', 'Last RSVP', 'Seating Chart'],
-    ['Days Invited']
+    ['RSVP Responses', 'Gifts', 'Events Attending', 'Staying Fri Night', 'Staying Sat Night', 'Last RSVP'],
+    ['Days Invited', 'Seating Chart']
   ),
   'RSVP Responses': columns([
     'Response', 'Guest', 'Event', 'Status', 'Submitted At', 'Guests Attending', 'Dietary Needs', 'Message', 'Details',
@@ -62,17 +69,17 @@ export const TABLES: Record<string, Record<string, Use>> = {
   'Budget Overview FRANCE': columns([], ['Name', 'Wedding Expenses']),
   'Vendors FRANCE': columns(['Name', 'Contact', 'Notes'], ['Expenses', 'Payments']),
   'Payments FRANCE': columns(['Payment', 'Vendor', 'Amount', 'Date', 'Method', 'Notes']),
-  'Wedding Estimate - Margaux & Sam': columns([
+  'Wedding Estimate - Margaux & Sam': columns([], [], [
     'Name', 'Day', 'Type', 'Status', 'Total TTC (€)', 'Total HT (€)', 'Quantity', 'Unit Price (€)', 'Unit Price TTC',
     'Tips', 'Food selections', 'Final Number Due Date', 'Files & media', 'Notes',
   ]),
-  'Schedule & Tasks': columns(['Name', 'Who', 'Done', 'Date', 'Select']),
-  'Wedding Day Itinerary': columns(['Event', 'Start Time', 'Duration', 'Location', "Who's Involved?"]),
+  'Schedule & Tasks': columns([], [], ['Name', 'Who', 'Done', 'Date', 'Select']),
+  'Wedding Day Itinerary': columns([], [], ['Event', 'Start Time', 'Duration', 'Location', "Who's Involved?"]),
   'Registry Gifts & Thank-You Notes': columns([
     'Gift / Item', 'Record Type', 'Gift Source', 'Received Date', 'Amount', 'Delivery / Cash Status', 'Registry Item Link',
     'Guest Note', 'Thank-You Status', 'Thank-You Language', 'Acknowledgement Text', 'Notes', 'Guest List Link',
   ]),
-  'Seating Chart': columns(['Name', 'Guest List']),
+  'Seating Chart': columns([], [], ['Name', 'Guest List']),
   'Venue Comparisons': columns(['Name', 'Type', 'Estimated Cost']),
   'Wedding Plan Overview': columns(['Name']),
 };
