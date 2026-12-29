@@ -31,7 +31,7 @@
   "dependencies": {
     "@astrojs/netlify": "^8.2.15",
     "@astrojs/node": "^11.2.0",
-    "@netlify/blobs": "^11.1.12",
+    "@netlify/blobs": "^11.1.15",
     "@notionhq/client": "^5.35.2",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
