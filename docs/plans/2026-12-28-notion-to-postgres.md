@@ -417,9 +417,9 @@ commits in the morning. Merging and going live also wait for Sam.
 - [x] Notion on monthly billing; integration connected; inventory done.
 - [x] Sam: Neon account created.
 - [x] Sam: two Neon projects (`sargaux.com` and `sargaux.com-test`), Postgres 18, AWS `us-east-2`.
-- [ ] Sam: in Netlify, `DATABASE_URL` for **Production only** and `DATABASE_URL_PREVIEW` (the test
-      project) for previews, both for Functions. Previews refuse to use the live one. `DATABASE_URL_MCP` is a third login, made
-      with `scripts/sql/mcp-role.sql`. Also both direct strings in `.env.local`. GitHub needs only a
+- [x] Sam: in Netlify, `DATABASE_URL` with a value per deploy context: the live project for Production,
+      the test project for previews and branch deploys. `DATABASE_URL_MCP` is a second login, made
+      with `scripts/sql/mcp-role.sql`, for Production only. Also both direct strings in `.env.local`. GitHub needs only a
       read-only backup login, added with the backup job.
 - [x] Sam: install Postgres 18 on this Mac with Homebrew. Same major version as Neon.
 - [x] Agree the schema and function signatures: `src/db/schema.ts` and `src/lib/store/contract.ts`.
@@ -449,7 +449,8 @@ commits in the morning. Merging and going live also wait for Sam.
       invitations; RSVP pre-fill; calendar file.
 - [ ] Every budget line, vendor and category matches to the cent. Counts match for every table. Every
       recorded file path exists in Wedding Docs.
-- [ ] Restore a backup. Rehearse the rollback with the 🤖 guests.
+- [ ] Restore a backup.
+- [x] Rehearse the rollback with the 🤖 guests. Passed December 29; see the log in the rollback guide.
 - [x] Contact sync: turned off. Group emails go through the MCP server, see `2026-12-29-contact-sync.md`.
 
 ### Friday, January 1: cutover

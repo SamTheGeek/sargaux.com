@@ -16,7 +16,7 @@ name: Database Backup
 #
 # Settings → Secrets and variables → Actions:
 #   Secret:    BACKUP_DATABASE_URL (read-only login, direct address, not the pooler)
-#   Variables: BACKUP_CERTIFICATE (public), BACKUP_ROLE_ARN, BACKUP_BUCKET, BACKUP_AWS_REGION
+#   Variables: BACKUP_PUBLIC_KEY (an RSA SSH public key), BACKUP_ROLE_ARN, BACKUP_BUCKET, BACKUP_AWS_REGION
 # Until the role variable exists the job is skipped.
 
 on:
@@ -49,7 +49,7 @@ jobs:
       - name: Dump and encrypt
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-          BACKUP_CERTIFICATE: ${{ vars.BACKUP_CERTIFICATE }}
+          BACKUP_PUBLIC_KEY: ${{ vars.BACKUP_PUBLIC_KEY }}
         run: ./scripts/backup-database.sh "$RUNNER_TEMP/backup.dump.cms"
 
       - name: Assume the backup role (OIDC)

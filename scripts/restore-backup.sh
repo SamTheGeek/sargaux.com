@@ -4,7 +4,10 @@
 #
 #   createdb sargaux_restore
 #   RESTORE_DATABASE_URL=postgresql://localhost/sargaux_restore \
-#     scripts/restore-backup.sh backup.dump.cms backup-private.pem
+#     scripts/restore-backup.sh backup.dump.cms 'op://Private/Sargaux backup/private key'
+#
+# The key is a 1Password reference, read with the `op` command and Touch ID and never
+# saved to disk, or a PKCS#8 key file.
 #
 # Refuses a database that has tables, and any database that is not on this
 # machine unless --remote is given. See docs/database-backups.md.
@@ -13,8 +16,8 @@ umask 077
 
 remote=no
 if [[ ${1:-} == --remote ]]; then remote=yes; shift; fi
-backup=${1:?Usage: scripts/restore-backup.sh [--remote] <backup file> <private key file>}
-key=${2:?Usage: scripts/restore-backup.sh [--remote] <backup file> <private key file>}
+backup=${1:?Usage: scripts/restore-backup.sh [--remote] <backup file> <1Password reference or key file>}
+key=${2:?Usage: scripts/restore-backup.sh [--remote] <backup file> <1Password reference or key file>}
 : "${RESTORE_DATABASE_URL:?is not set}"
 # shellcheck source=scripts/lib/openssl.sh
 source "$(dirname "$0")/lib/openssl.sh"
@@ -37,7 +40,18 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # Decrypted in full first: a damaged file is only detected at its end.
-if ! "$OPENSSL" cms -decrypt -binary -inform DER -in "$backup" -inkey "$key" -out "$work/dump" 2>/dev/null; then
+if [[ $key == op://* ]]; then
+  # Read first, so a refusal here isn't mistaken for a wrong key. `tr`: some versions add carriage returns.
+  secret=$(op read "$key" | tr -d '\r') || { echo 'Could not read that key from 1Password.' >&2; exit 1; }
+else
+  secret=$(cat "$key")
+fi
+if [[ $secret == *'BEGIN OPENSSH'* ]]; then
+  echo 'That key is in OpenSSH format. Export it from 1Password as PKCS#8 instead.' >&2
+  exit 1
+fi
+# printf is built into bash, so the key never appears in the list of running programs.
+if ! "$OPENSSL" cms -decrypt -binary -inform DER -in "$backup" -inkey <(printf '%s\n' "$secret") -out "$work/dump" 2>/dev/null; then
   echo 'Could not decrypt it: the wrong private key, or a damaged file.' >&2
   exit 1
 fi

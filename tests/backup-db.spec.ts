@@ -12,7 +12,8 @@ let folder: string;
 test.beforeAll(() => {
   folder = mkdtempSync(join(tmpdir(), 'sargaux-backup-'));
   for (const name of ['right', 'wrong']) {
-    execFileSync('bash', ['-c', `source scripts/lib/openssl.sh && "$OPENSSL" req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=test -keyout "$1/$2.key" -out "$1/$2.pem"`, 'bash', folder, name], { stdio: 'pipe' });
+    // PKCS#8 with an SSH public key, which is what 1Password gives.
+    execFileSync('ssh-keygen', ['-q', '-t', 'rsa', '-b', '2048', '-m', 'PKCS8', '-N', '', '-f', join(folder, name)]);
   }
 });
 test.afterAll(() => rmSync(folder, { recursive: true, force: true }));
@@ -21,7 +22,7 @@ const run = (script: string, args: string[], env: Record<string, string>) => {
   const { status, stdout, stderr } = spawnSync(`scripts/${script}`, args, { env: { ...process.env, ...env }, encoding: 'utf8' });
   return { status, output: stdout + stderr };
 };
-const certificate = () => readFileSync(join(folder, 'right.pem'), 'utf8');
+const publicKey = () => readFileSync(join(folder, 'right.pub'), 'utf8').trim();
 
 test('a backup restores into an empty database with its data and protections, and only with the right key', async ({ db }) => {
   const [home] = await db.insert(s.households).values({ label: 'Invented household' }).returning();
@@ -29,7 +30,7 @@ test('a backup restores into an empty database with its data and protections, an
   await db.insert(s.auditLog).values({ channel: 'script', action: 'test', tableName: 'guests', rowKey: 'x', batchId: home.id });
 
   const file = join(folder, 'backup.cms');
-  const backup = run('backup-database.sh', [file], { BACKUP_DATABASE_URL: process.env.DATABASE_URL!, BACKUP_CERTIFICATE: certificate() });
+  const backup = run('backup-database.sh', [file], { BACKUP_DATABASE_URL: process.env.DATABASE_URL!, BACKUP_PUBLIC_KEY: publicKey() });
   expect(backup.status, backup.output).toBe(0);
   expect(readFileSync(file).includes('Zéphyrine')).toBe(false);
 
@@ -39,13 +40,18 @@ test('a backup restores into an empty database with its data and protections, an
   const restore = (source: string, key: string) => run('restore-backup.sh', [source, join(folder, key)], { RESTORE_DATABASE_URL: url.href });
   await db.execute(sql.raw(`create database ${name}`));
   try {
-    expect(restore(file, 'wrong.key')).toMatchObject({ status: 1, output: expect.stringContaining('Could not decrypt') });
+    expect(restore(file, 'wrong')).toMatchObject({ status: 1, output: expect.stringContaining('Could not decrypt') });
     const damaged = readFileSync(file);
     damaged[Math.floor(damaged.length / 2)] ^= 1;
     writeFileSync(`${file}.damaged`, damaged);
-    expect(restore(`${file}.damaged`, 'right.key')).toMatchObject({ status: 1, output: expect.stringContaining('Could not decrypt') });
+    expect(restore(`${file}.damaged`, 'right')).toMatchObject({ status: 1, output: expect.stringContaining('Could not decrypt') });
 
-    const restored = restore(file, 'right.key');
+    // The key comes from 1Password through `op`, which is played here by a stand-in.
+    writeFileSync(join(folder, 'op'), `#!/bin/sh\n[ "$1 $2" = "read op://Vault/Backup/private key" ] && sed 's/$/\\r/' "${join(folder, 'right')}"\n`, { mode: 0o755 });
+    const restored = run('restore-backup.sh', [file, 'op://Vault/Backup/private key'], {
+      RESTORE_DATABASE_URL: url.href,
+      PATH: `${folder}:${process.env.PATH}`,
+    });
     expect(restored.status, restored.output).toBe(0);
     expect(restored.output).toMatch(/guests +1\n/);
 
@@ -58,7 +64,7 @@ test('a backup restores into an empty database with its data and protections, an
     } finally {
       await pool.end();
     }
-    expect(restore(file, 'right.key')).toMatchObject({ status: 1, output: expect.stringContaining('already has tables') });
+    expect(restore(file, 'right')).toMatchObject({ status: 1, output: expect.stringContaining('already has tables') });
   } finally {
     await db.execute(sql.raw(`drop database if exists ${name} with (force)`));
   }
@@ -68,9 +74,18 @@ test('a failed backup says nothing about the database and leaves no file', async
   const file = join(folder, 'failed.cms');
   const { status, output } = run('backup-database.sh', [file], {
     BACKUP_DATABASE_URL: 'postgresql://some_login:some_password@secret-host.invalid/some_database',
-    BACKUP_CERTIFICATE: certificate(),
+    BACKUP_PUBLIC_KEY: publicKey(),
   });
   expect(status).toBe(1);
   expect(output).not.toMatch(/some_|secret-host/);
   expect(() => readFileSync(file)).toThrow();
+});
+
+test('a key that cannot encrypt, such as Ed25519, is refused before the database is read', () => {
+  const { status, output } = run('backup-database.sh', [join(folder, 'refused.cms')], {
+    BACKUP_DATABASE_URL: 'postgresql://secret-host.invalid/db',
+    BACKUP_PUBLIC_KEY: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGludmVudGVk',
+  });
+  expect(status).toBe(1);
+  expect(output).toContain('must start with ssh-rsa');
 });

@@ -3,9 +3,9 @@
 How to move sargaux.com from Postgres back to Notion without losing RSVPs. Written for an agent who
 has never seen this project. Read all of it before doing anything.
 
-> **Status: not rehearsed.** The copy script passes its tests against an imitation Notion. It has never
-> talked to the real one. Steps marked 🧪 have never been run. After a rehearsal, update this note and
-> the [log](#rehearsal-log).
+> **Status: the copy is rehearsed, the deploys are not.** Step 4 ran against the real Notion with test
+> guests on December 29, 2026 (see the [log](#rehearsal-log)). Steps marked 🧪 have never been run.
+> After a rehearsal, update this note and the log.
 
 **Who does what**
 
@@ -67,8 +67,7 @@ Names only. Never print a value or ask for one in chat.
 | `NOTION_API_KEY` | Netlify, GitHub secrets, `.env.local` | The site and the copy script |
 | `NOTION_GUEST_LIST_DB`, `NOTION_EVENT_CATALOG_DB`, `NOTION_RSVP_RESPONSES_DB` | Same three | Which Notion databases |
 | `NEON_LIVE_DIRECT_URL` | `.env.local` | The copy script reads the live database |
-| `DATABASE_URL` | Netlify, **Production only** (live); `.env.local` (a database on the Mac) | The site on Postgres |
-| `DATABASE_URL_PREVIEW` | Netlify, Deploy Previews and branch deploys (the test project) | Previews. They refuse to use `DATABASE_URL` |
+| `DATABASE_URL` | Netlify, a different value per deploy context: Production (live), Deploy Previews and branch deploys (the test project); `.env.local` (a database on the Mac) | The site on Postgres |
 | `DATABASE_URL_MCP` | Netlify, Production, Functions | Claude and ChatGPT's own limited login. `/mcp` and emailing guests stop by themselves once the site is back on Notion |
 | `RESEND_ADMIN_SECRET` | Netlify, GitHub secrets, `.env.local` | Clearing the cache, refreshing calendars |
 | `SESSION_HMAC_SECRET`, `CALENDAR_HMAC_SECRET` | Netlify, GitHub secrets | **Never change these.** It signs everyone out and breaks every calendar link |
@@ -276,6 +275,7 @@ change.
 | History, passkeys, admin accounts | Stay in Postgres |
 | Who sent an RSVP, and how | Notion has no column for it |
 | Map pins for changed addresses | The address is right, the pin isn't |
+| Who is invited to what, within a household | Someone invited only to France also shows as "not attending" on the household's New York page. The old site always did this |
 | Bed limits per night | Part of a Notion formula. Change it there by hand |
 | Budget, vendors, planning pages, gifts | Not copied. Export them |
 
@@ -330,7 +330,9 @@ Don't run it while tests run on GitHub, because they use the same guests.
 
 1. Import current Notion data into a database on the Mac, and note the time in UTC.
 2. Run the site on that database. As a test guest, change an RSVP. In `/admin`, reset another, and add a
-   test guest to the household, marked as a test guest.
+   test guest to the household. `/admin` can't mark someone as a test guest, so set it in the database on
+   the Mac: `update guests set is_test = true where id = '<their id>'`. Without it the script skips the
+   household. For France, answer yes to staying on site, or the nights are never recorded.
 3. Look, then write, then look again:
 
    ```bash
@@ -341,8 +343,10 @@ Don't run it while tests run on GitHub, because they use the same guests.
 
    The last must find nothing to do. The script refuses if a test guest is linked to a real one.
 4. Run the site on Notion and check that each test guest sees the right answer.
-5. Put it back: the **Repair Test Party** workflow restores their names. Move the added guest's page to
-   the trash, and delete `scripts/output/notion-id-map.json`.
+5. Put it back. Move the added guest's page and the test guests' replies to the trash, and restore their
+   own columns from the first `copy-back-<time>.json`, or from a copy taken before starting. The **Repair
+   Test Party** workflow only restores names. Then delete `scripts/output/notion-id-map.json`, which a
+   real rollback must not start from.
 
 **A rehearsal skips events and days**, because real guests share them. That part stays untested against
 the real Notion. On the day, check the first event change by eye in Notion.
@@ -358,4 +362,4 @@ the real Notion. On the day, check the first event change by eye in Notion.
 
 | Date | What was run | Result |
 |---|---|---|
-| | Nothing yet | |
+| 2026-12-29 | Step 3's Notion export, a full import into a database on the Mac, then step 4 for the test guests: a changed reply, a new reply, a reset, an added guest and an untouched reply. The old site was then opened as each guest | Passed. 2 pages created, 4 updated, 1 moved to trash; the second look found nothing left. Every form and confirmation page showed the right answers. Test guests restored, and no other guest, reply or event had changed. The export took about 6 minutes and the copy a few seconds. **Not covered:** deploys, pausing RSVPs, live calendars, events and days, going forward to Postgres again |

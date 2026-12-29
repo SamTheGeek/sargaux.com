@@ -21,14 +21,14 @@ the rest: a mistake found weeks later, or losing the Neon account.
 
 - The repo's logs are public. The scripts never print `pg_dump`'s messages, because they name the host.
 - The dump is encrypted as it is made. Readable data is never on the runner's disk.
-- It is encrypted to a certificate, which is public. Opening it takes the **private key, which only Sam
-  has**. Neither GitHub nor AWS can read a backup.
+- It is encrypted to an SSH public key. Opening it takes the **private key, which exists only in
+  1Password**. Neither GitHub nor AWS can read a backup.
 - The database login can read and nothing else.
 - The AWS role works only for runs on `main` of this repo, and can only add files. It cannot read, list
   or delete them. There is no AWS key to steal.
 - Backups are never saved as Actions artifacts, which anyone can download from a public repo.
 
-**If the private key is lost, every backup is unreadable.** Keep it in 1Password, shared with Margaux.
+**If the private key is lost, every backup is unreadable.** Never delete it from 1Password, and share it with Margaux.
 
 Daily copies are kept 35 days. The copy from the 1st of each month is kept 400 days.
 
@@ -42,16 +42,16 @@ steps handle secrets. Run everything from the repo root.
 
 ### 1. The encryption key
 
-```bash
-OPENSSL="$(brew --prefix openssl@3)/bin/openssl"
-mkdir -m 700 ~/backup-key
-"$OPENSSL" req -x509 -newkey rsa:4096 -nodes -days 3650 -subj "/CN=database-backup" \
-  -keyout ~/backup-key/private.pem -out ~/backup-key/certificate.pem
-gh variable set BACKUP_CERTIFICATE < ~/backup-key/certificate.pem
-```
+1Password makes the key and keeps it. Nothing is saved on the Mac.
 
-Save **`private.pem`** in 1Password as a document, open it there once to check it, then delete
-`~/backup-key`.
+1. In 1Password, choose **New Item → SSH Key → Add Private Key → Generate a New Key**.
+2. Pick **RSA, 4096-bit**. The suggested Ed25519 can only sign, so it can't encrypt a file.
+3. Name it `Sargaux backup` and save it. Make sure Margaux can open it too.
+4. Copy the **public** key. In GitHub, under **Settings → Secrets and variables → Actions → Variables**,
+   add it as `BACKUP_PUBLIC_KEY`. It starts with `ssh-rsa`.
+
+The SSH agent isn't used, because agents only sign and can't decrypt. To restore, the script reads the
+key with 1Password's command-line tool instead, which asks for Touch ID.
 
 ### 2. The read-only database login
 
@@ -102,24 +102,29 @@ missing, so add it last.
 
 ## Restoring
 
-Needs Postgres 18 and OpenSSL 3 on the Mac (`brew install postgresql@18 openssl@3`).
+Needs Postgres 18, OpenSSL 3 and 1Password's command-line tool on the Mac
+(`brew install postgresql@18 openssl@3 1password-cli`). In 1Password, turn on **Settings → Developer →
+Integrate with 1Password CLI**.
 
 1. Download a file from the bucket in the AWS console: `daily/` or `monthly/`, ending in `.dump.cms`.
-2. Save the private key from 1Password as a file.
+2. In 1Password, open the key, and from the private key's menu choose **Copy Secret Reference**. It
+   starts with `op://`. It is an address, not the key.
 3. Restore into a new, empty database on the Mac:
 
    ```bash
    createdb sargaux_restore
    RESTORE_DATABASE_URL=postgresql://localhost/sargaux_restore \
-     scripts/restore-backup.sh ~/Downloads/<file>.dump.cms ~/Downloads/private.pem
+     scripts/restore-backup.sh ~/Downloads/<file>.dump.cms 'op://<vault>/Sargaux backup/private key'
    ```
 
 4. It prints the number of rows in every table. Compare them with what you expect.
-5. When finished: `dropdb sargaux_restore`, then delete the backup and the key file.
+5. When finished: `dropdb sargaux_restore`, then delete the downloaded backup.
 
 | Message | Meaning |
 |---|---|
 | `Could not decrypt it` | Wrong private key, or a damaged file. Try another night's file |
+| `Could not read that key` | The tool isn't connected to 1Password, or the reference is wrong |
+| `OpenSSH format` | 1Password gave the key in another format. Export it as PKCS#8 to a file, pass that file's path instead, and delete it straight after |
 | `already has tables` | It only restores into an empty database. Make a new one |
 | `not on this machine` | You gave a remote address. Add `--remote` if you mean it |
 
@@ -135,7 +140,7 @@ it, then point the site at it. This changes production, so Sam decides. Not rehe
 - Restore a real backup every three months, and before any rollback.
 - New tables are covered automatically, as long as the same database owner adds them.
 - To replace the login's password, repeat step 2. To replace the key, repeat step 1, and keep the old
-  private key for as long as its backups exist.
+  key in 1Password for as long as its backups exist.
 
 ## The MCP server's login
 

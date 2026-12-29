@@ -2,7 +2,7 @@
  * The MCP server's own database login. Whatever a tool does, this login can't delete,
  * rewrite history, read sign-in secrets or approve an email: see scripts/sql/mcp-role.sql.
  *
- * `databaseUrl` gives preview deploys their own setting and throws when it is missing.
+ * `databaseUrl` throws when this deploy has no address for it.
  * There is no fallback to `DATABASE_URL`, not even locally, and a login that can do
  * more than it should is refused. Otherwise a wrong setting would go unnoticed.
  */

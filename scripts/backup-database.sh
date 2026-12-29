@@ -3,7 +3,7 @@
 # Dumps the database and encrypts it on the way, so readable data never touches
 # the disk. Only the private key, kept in 1Password, can open the result.
 #
-#   BACKUP_DATABASE_URL=… BACKUP_CERTIFICATE="$(cat backup-certificate.pem)" \
+#   BACKUP_DATABASE_URL=… BACKUP_PUBLIC_KEY='ssh-rsa AAAA…' \
 #     scripts/backup-database.sh backup.dump.cms
 #
 # Runs nightly in GitHub Actions, where logs are public: it never prints what
@@ -12,15 +12,21 @@ set -euo pipefail
 umask 077
 
 out=${1:?Usage: scripts/backup-database.sh <output file>}
-: "${BACKUP_DATABASE_URL:?is not set}" "${BACKUP_CERTIFICATE:?is not set}"
+: "${BACKUP_DATABASE_URL:?is not set}" "${BACKUP_PUBLIC_KEY:?is not set}"
 # shellcheck source=scripts/lib/openssl.sh
 source "$(dirname "$0")/lib/openssl.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-printf '%s\n' "$BACKUP_CERTIFICATE" > "$work/certificate.pem"
-if ! "$OPENSSL" x509 -in "$work/certificate.pem" -noout 2>/dev/null; then
-  echo 'BACKUP_CERTIFICATE is not a certificate.' >&2
+# 1Password makes SSH keys, but OpenSSL encrypts to a certificate, so wrap the public
+# key in one. It is signed with a throwaway key: nothing checks who signed it.
+printf '%s\n' "$BACKUP_PUBLIC_KEY" > "$work/key.pub"
+if [[ $BACKUP_PUBLIC_KEY != 'ssh-rsa '* ]] ||
+  ! ssh-keygen -e -m PKCS8 -f "$work/key.pub" > "$work/key.pem" 2>/dev/null ||
+  ! "$OPENSSL" req -new -newkey rsa:2048 -nodes -subj /CN=throwaway -keyout "$work/throwaway.key" -out "$work/request.pem" 2>/dev/null ||
+  ! "$OPENSSL" x509 -req -in "$work/request.pem" -signkey "$work/throwaway.key" -force_pubkey "$work/key.pem" \
+    -days 1 -out "$work/certificate.pem" 2>/dev/null; then
+  echo 'BACKUP_PUBLIC_KEY is not an RSA SSH public key (it must start with ssh-rsa).' >&2
   exit 1
 fi
 
