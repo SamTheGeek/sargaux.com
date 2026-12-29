@@ -327,7 +327,7 @@ test.describe('changing', () => {
     await app.twice('edit_site_text', { key, english: 'Yes, see [Travel](/france/travel) or https://sargaux.com/france. Free from 10.30am, 2.5 km away, etc.' });
     await recordStore.update('siteText', key, { en: 'See [here](https://example.com/a).' }, { channel: 'admin' });
     await app.twice('edit_site_text', { key, english: 'Look [here](https://example.com/a).' });
-    for (const link of ['[a](https://example.com/b)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org', '[a]\u200B(https://example.org)', '[a](ht\u200Btps://example.org)', 'ht\u00ADtps://example.org', 'x@example.org', 'example.org', 'example\uFF0Eorg', 'exam\u034Fple.org', 'https://sargaux.com.example.org', 'https://sargaux.com/,https://example.org', 'https://sargaux.com@example.org']) {
+    for (const link of ['[a](https://example.com/b)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org', '[a]\u200B(https://example.org)', '[a](ht\u200Btps://example.org)', 'ht\u00ADtps://example.org', 'x@example.org', 'example.org', 'example\uFF0Eorg', 'exam\u034Fple.org', 'https://sargaux.com.example.org', 'https://sargaux.com/,https://example.org', 'https://sargaux.com@example.org', '[example](/france).org', '[x@example](/france).org', 'exam**ple.org**', '192.0.2.1']) {
       expect((await app.tool('edit_site_text', { key, english: `Go to ${link}` })).error, link).toContain('/admin/text');
     }
 
