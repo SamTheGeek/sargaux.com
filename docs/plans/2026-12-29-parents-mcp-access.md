@@ -203,8 +203,12 @@ emails in `guest-email-db`.
 
 ## Release
 
-1. Apply the migration to test, then live, before merging.
-2. Run `viewer-role.sql` on live. Save `DATABASE_URL_VIEWER` in Netlify: Production, Functions, secret.
+1. Apply the migration to test, then live, before merging. The 3.0.4 site and apps work unchanged on the
+   migrated database. The exception is `scripts/admin-enroll.ts` from an older checkout: it can't add a
+   **new** admin. New links for existing ones still work.
+2. Run `mcp-role.sql` on live again, **before merging**. The new code reads `role` through our own apps'
+   login, and without it test emails and changing a guest's email address fail there.
+   Then run `viewer-role.sql` on live. Save `DATABASE_URL_VIEWER` in Netlify: Production, Functions, secret.
 3. Merge and deploy. Check `/admin` and our own connected apps still work.
 4. The first parent helps with the trial: add them, connect **both** apps if they have both, and leave
    them connected for an hour. Test guests can't be chosen, so this can't be tried on one.
