@@ -5,25 +5,25 @@
  */
 import type { APIRoute } from 'astro';
 import { fail, guarded, json, readJson, requireOwnPage } from '../../../../lib/admin/http';
-import { requireAdmin, requireRecentPasskey } from '../../../../lib/admin/session';
+import { requirePerson, requirePersonWithPasskey } from '../../../../lib/admin/session';
 import { answerUrl, approve, checkAuthorizeRequest } from '../../../../lib/oauth/authorize';
 
 export const POST: APIRoute = guarded(async (context) => {
-  const admin = await requireAdmin(context);
-  if (admin instanceof Response) return admin;
+  const person = await requirePerson(context);
+  if (person instanceof Response) return person;
   const site = requireOwnPage(context);
   if (site instanceof Response) return site;
   const body = await readJson(context.request);
   if (typeof body?.query !== 'string' || typeof body.approve !== 'boolean') return fail(400, 'invalid_request');
 
-  const checked = await checkAuthorizeRequest(site, new URLSearchParams(body.query));
+  const checked = await checkAuthorizeRequest(site, new URLSearchParams(body.query), person.role);
   if (checked.kind === 'refuse') return fail(400, 'invalid_request', checked.message);
   if (checked.kind === 'redirect') return json({ location: checked.location });
   const { request } = checked;
   if (!body.approve) {
     return json({ location: answerUrl(site, request.redirectUri, request.state, { error: 'access_denied' }) });
   }
-  const recent = await requireRecentPasskey(context);
+  const recent = await requirePersonWithPasskey(context);
   if (recent instanceof Response) return recent;
-  return json({ location: await approve(site, admin.adminId, request) });
+  return json({ location: await approve(site, person.adminId, request) });
 });

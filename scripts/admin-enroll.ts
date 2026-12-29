@@ -42,7 +42,7 @@ try {
   if (people.length === 0) throw new Error('Nobody matches. Use --only sam or --only margaux.');
   console.log(`Each link works once, for ${ENROLLMENT_MINUTES} minutes, and only adds a passkey.\n`);
   for (const person of people) {
-    console.log(`${person.name}: ${await createEnrollmentLink(db, site, person.id, null)}`);
+    console.log(`${person.name}: ${(await createEnrollmentLink(db, site, person.id, null))?.link}`);
     if (!person.guestId) {
       console.log('  No matching guest row, so signing in here will not also sign in to the guest site.');
     }

@@ -446,11 +446,13 @@ npm run db:migrate                  # apply migrations on this Mac; add -- --to 
 npx tsx scripts/admin-enroll.ts     # one-time links to add a passkey (15 minutes)
 ```
 
-Migrate live **before** merging code that needs the new column, since merging deploys. After adding a table, check whether `scripts/sql/mcp-role.sql` and `scripts/sql/readonly-role.sql` need it.
+Migrate live **before** merging code that needs the new column, since merging deploys. After adding a table, check whether `scripts/sql/mcp-role.sql` and `scripts/sql/readonly-role.sql` need it. After adding or recreating a `viewer_…` view, run `scripts/sql/viewer-role.sql` again.
 
 **`/admin`** opens only with a passkey, for Sam and Margaux. It shares nothing with guest login or `RESEND_ADMIN_SECRET`. Wide or hard-to-undo changes show a preview first, and the endpoints refuse them without it.
 
 **`/mcp`** lets Claude (Sam) and ChatGPT (Margaux) read and change wedding data, signed in through OAuth with a passkey. It uses its own database login (`DATABASE_URL_MCP`) that can't delete, rewrite history, read sign-in secrets or approve an email. Changes to many rows take two calls: a preview, then the same call with its code. Events guests can see, and showing or cancelling one, are only for Sam and Margaux in `/admin`, and so is the nightly room price. Keep it that way when adding a tool.
+
+**Viewers** (our parents) connect their own Claude or ChatGPT to `/mcp` to look at guests, RSVPs, and what rooms in France cost and who has paid, and nothing else. They are rows in `admins` with `role = 'viewer'`, picked from the guest list at `/admin/security`. **So a row in `admins` is not proof of an admin**: `getAdminSession`/`requireAdmin` return Sam or Margaux only, and `getSignedInPerson`/`requirePerson` return either and must limit a viewer to their own things. Their tools are in `src/lib/mcp/viewer-tools.ts`, and their login (`DATABASE_URL_VIEWER`, `scripts/sql/viewer-role.sql`) can read only the `viewer_…` views in `src/db/schema.ts`. Never show them the budget, gifts, notes, guests' messages, staff, 🤖 guests or emails; a withdrawn invitation must look like one never sent. Never name a parent in the repo. Rolling back past 3.1.0 makes viewers full admins: see `docs/rollback-to-notion.md`.
 
 **Pausing RSVPs**: `FEATURE_GLOBAL_RSVP_MAINTENANCE` closes both forms while data is moved. Set it in the Netlify dashboard, not `netlify.toml`.
 
@@ -593,6 +595,7 @@ This is easy to violate by accident, because real names are exactly what's in fr
 - `NOTION_RSVP_RESPONSES_DB` — RSVP Responses database page ID
 - `DATABASE_URL` — pooled Neon address. Netlify only, secret, with a value per deploy context (see "The Two Backends"). In `.env.local` it is a database on this Mac.
 - `DATABASE_URL_MCP` — the MCP server's restricted login, `sargaux_mcp`. Netlify Production only.
+- `DATABASE_URL_VIEWER` — the parents' login, `sargaux_viewer`, which reads five views. Netlify Production only. Without it their apps get an error, never another login.
 - `NEON_LIVE_DIRECT_URL` / `NEON_TEST_DIRECT_URL` — direct Neon addresses for `--to live` and `--to test`. `.env.local` only. They can change everything, so never print them.
 - `BACKUP_DATABASE_URL` — read-only login for the nightly backup. GitHub Actions secret. `BACKUP_PUBLIC_KEY` and the AWS names beside it are **variables**, not secrets; the private key stays in 1Password. See `docs/database-backups.md`.
 - `CALENDAR_HMAC_SECRET` — HMAC-SHA256 signing secret for personalized calendar subscription tokens. Must be stable across deploys — changing it invalidates all existing `webcal://` subscription URLs. Set in Netlify Dashboard (all contexts: production, deploy-preview, branch-deploy) and GitHub Secrets. **Never delete and recreate a guest's Notion page** — the page ID is baked into the subscription token; deletion invalidates the URL permanently (edit the existing page instead). Use `GET /api/calendar/health` to verify the secret is live without a real token (`{ ok: true }` only — no config flags).

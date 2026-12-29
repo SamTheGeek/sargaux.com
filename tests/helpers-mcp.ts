@@ -12,24 +12,25 @@ import { asRole } from './helpers-role';
 
 export { expect } from './helpers-db';
 
-/** `DATABASE_URL_MCP` is the login from scripts/sql/mcp-role.sql for the whole worker. */
-export const test = base.extend<object, { mcpLogin: string }>({
-  mcpLogin: [
-    async ({ workerDb }, use) => {
-      const previous = process.env.DATABASE_URL_MCP;
-      await asRole(workerDb, 'mcp-role.sql', async (_db, _role, url) => {
-        process.env.DATABASE_URL_MCP = url;
-        try {
-          await use(url);
-        } finally {
-          await closeMcpDb();
-          if (previous === undefined) delete process.env.DATABASE_URL_MCP;
-          else process.env.DATABASE_URL_MCP = previous;
-        }
-      });
-    },
-    { scope: 'worker', auto: true },
-  ],
+/** Points a setting at a real login made by one of the files in scripts/sql/. */
+async function withLogin(db: Database, setting: 'DATABASE_URL_MCP' | 'DATABASE_URL_VIEWER', file: string, use: (url: string) => Promise<void>) {
+  const previous = process.env[setting];
+  await asRole(db, file, async (_db, _role, url) => {
+    process.env[setting] = url;
+    try {
+      await use(url);
+    } finally {
+      await closeMcpDb();
+      if (previous === undefined) delete process.env[setting];
+      else process.env[setting] = previous;
+    }
+  });
+}
+
+/** Both of the MCP server's logins, for the whole worker. */
+export const test = base.extend<object, { mcpLogin: string; viewerLogin: string }>({
+  mcpLogin: [({ workerDb }, use) => withLogin(workerDb, 'DATABASE_URL_MCP', 'mcp-role.sql', use), { scope: 'worker', auto: true }],
+  viewerLogin: [({ workerDb }, use) => withLogin(workerDb, 'DATABASE_URL_VIEWER', 'viewer-role.sql', use), { scope: 'worker', auto: true }],
 });
 
 export async function connectApp(db: Database, adminId: string, app: App = 'claude', scopes: Scope[] = ['wedding:read', 'wedding:write']) {

@@ -57,6 +57,8 @@ const ACTIONS: Record<string, string> = {
   'access.passkey-added': 'Added a passkey',
   'access.passkey-revoked': 'Removed a passkey',
   'access.session-revoked': 'Signed out a device',
+  'access.viewer-added': 'Let someone look at guests and RSVPs',
+  'access.viewer-removed': 'Removed someone who could look',
   'access.app-connected': 'Connected an app',
   'access.app-disconnected': 'Disconnected an app',
   'import.run': 'Imported from Notion',

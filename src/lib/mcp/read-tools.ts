@@ -11,28 +11,12 @@ import { TABLES, type Row, type TableName } from '../store/changes';
 import type { EditableTable } from '../store/contract';
 import { InvalidChangeError } from '../store/errors';
 import { editableColumns } from '../store/records';
+import { id, MAX_CONTACTS, page, paged, search, wedding } from './inputs';
 import { brief, contactOf, detail, headcounts, headsOf, invitedTo, loadPeople, namesOf, reading } from './people';
 import { labelOf, labelsFor, shownValues, sqlName } from './rows';
 import { clip, isoTime, readTool, type Tool } from './tool';
 
-const id = z.guid();
-export const wedding = z.enum(['nyc', 'france']);
-const search = z.string().trim().min(2).max(100);
-const page = {
-  limit: z.int().min(1).max(100).default(50),
-  offset: z.int().min(0).max(100_000).default(0),
-};
-
-const paged = <T>(rows: T[], { limit, offset }: { limit: number; offset: number }) => ({
-  total: rows.length,
-  ...(offset + limit < rows.length && { nextOffset: offset + limit }),
-  rows: rows.slice(offset, offset + limit),
-});
-
 const money = (cents: number) => cents / 100;
-
-/** Contact details come a few people at a time, never as a list of everyone. */
-const MAX_CONTACTS = 25;
 
 const findGuests = readTool({
   name: 'find_guests',

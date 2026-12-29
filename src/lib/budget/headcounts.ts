@@ -40,7 +40,7 @@ const plus = (a: Heads, b: Heads): Heads => ({
 
 const HEADS_KEY: Record<AgeGroup, keyof Heads> = { adult: 'adults', child: 'children', baby: 'babies' };
 
-export function countHeads(guests: Iterable<GuestFacts>): Heads {
+export function countHeads(guests: Iterable<Pick<GuestFacts, 'isBaby' | 'isChild'>>): Heads {
   const heads: Heads = { adults: 0, children: 0, babies: 0 };
   for (const guest of guests) heads[HEADS_KEY[ageGroup(guest)]] += 1;
   return heads;

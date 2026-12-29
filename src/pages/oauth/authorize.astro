@@ -6,14 +6,14 @@
  */
 import AdminSignIn from '../../components/admin/AdminSignIn.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { getAdminSession } from '../../lib/admin/session';
+import { getSignedInPerson } from '../../lib/admin/session';
 import { siteFor } from '../../lib/admin/site';
 import { checkAuthorizeRequest } from '../../lib/oauth/authorize';
 import { APP_NAMES, SCOPES } from '../../lib/oauth/config';
 
 const site = siteFor(Astro.url);
-const admin = await getAdminSession(Astro);
-const checked = admin && site ? await checkAuthorizeRequest(site, Astro.url.searchParams) : null;
+const person = await getSignedInPerson(Astro);
+const checked = person && site ? await checkAuthorizeRequest(site, Astro.url.searchParams, person.role) : null;
 // Not an early return: those break pages with bundled scripts.
 if (checked?.kind === 'redirect') {
   Astro.response.status = 302;
@@ -25,7 +25,7 @@ const app = request && APP_NAMES[request.client.app];
 ---
 
 <AdminLayout title={app ? `Connect ${app}` : 'Connect an app'} narrow>
-  {!admin && <AdminSignIn />}
+  {!person && <AdminSignIn />}
   {
     checked?.kind === 'refuse' && (
       <>
@@ -35,11 +35,11 @@ const app = request && APP_NAMES[request.client.app];
     )
   }
   {
-    admin && request && (
+    person && request && (
       <>
         <h1>Connect {app}?</h1>
         <p>
-          You’re signed in as {admin.name}. {app} will be able to:
+          You’re signed in as {person.name}. {app} will be able to:
         </p>
         <ul class="admin-list">
           {request.scopes.map((scope) => (
@@ -47,8 +47,8 @@ const app = request && APP_NAMES[request.client.app];
           ))}
         </ul>
         <p>
-          It can’t delete anything or email guests by itself. What it reads is sent to the company that runs it. You can
-          disconnect it at any time under Security.
+          {person.role === 'owner' ? 'It can’t delete anything or email guests by itself.' : 'It can’t change anything.'} What it reads is sent to the company that runs it. You can
+          disconnect it at any time under <a href="/admin/security">Security</a>.
         </p>
         <p>
           Your approval goes to <strong>{new URL(request.redirectUri).hostname}</strong>. Only continue if you just

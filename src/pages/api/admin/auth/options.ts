@@ -9,7 +9,7 @@ import type { APIRoute } from 'astro';
 import { enrollmentOptions } from '../../../../lib/admin/enrollment';
 import { fail, guarded, json, limited, readJson, requireOwnPage } from '../../../../lib/admin/http';
 import { REVERIFY_SUBJECT, confirmOptions, signInOptions } from '../../../../lib/admin/passkeys';
-import { requireAdmin } from '../../../../lib/admin/session';
+import { requirePerson } from '../../../../lib/admin/session';
 
 export const POST: APIRoute = guarded(async (context) => {
   const tooMany = limited(context.request, 'admin-options', 40);
@@ -24,11 +24,13 @@ export const POST: APIRoute = guarded(async (context) => {
     return options ? json(options) : fail(410, 'link_expired', 'This link has expired or was already used.');
   }
   if (body?.purpose === 'confirm') {
-    const admin = await requireAdmin(context);
-    if (admin instanceof Response) return admin;
+    const person = await requirePerson(context);
+    if (person instanceof Response) return person;
     const subject = body.subject ?? REVERIFY_SUBJECT;
     if (typeof subject !== 'string' || !subject || subject.length > 500) return fail(400, 'invalid_request');
-    return json(await confirmOptions(site, admin, subject));
+    // Everything else that takes a confirmation is an admin's to approve.
+    if (person.role !== 'owner' && subject !== REVERIFY_SUBJECT) return fail(403, 'forbidden');
+    return json(await confirmOptions(site, person, subject));
   }
   return fail(400, 'invalid_request');
 });
