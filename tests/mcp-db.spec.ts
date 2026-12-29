@@ -318,6 +318,14 @@ test.describe('changing', () => {
     expect((await stored()).frenchStatus).toBe('ready');
     expect((await app.tool('undo_change', { batchId: given.applied.batchId })).isError).toBe(true);
 
+    // Links to our own pages are fine, and so is one Sam or Margaux put there.
+    await app.twice('edit_site_text', { key, english: 'Yes, see [Travel](/france/travel).' });
+    await recordStore.update('siteText', key, { en: 'See [here](https://example.com/a).' }, { channel: 'admin' });
+    await app.twice('edit_site_text', { key, english: 'Look [here](https://example.com/a).' });
+    for (const link of ['[a](https://example.com/b)', '[a](//example.org)', '[a](/\\example.org)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org']) {
+      expect((await app.tool('edit_site_text', { key, english: `Go to ${link}` })).error, link).toContain('/admin/text');
+    }
+
     const refused: Record<string, unknown>[] = [
       { key }, { key: 'nope', english: 'x' }, { key, french: 'Oui' }, { key, frenchFrom: 'person', english: 'x' },
       { key: priced.rows[0].key, english: 'Cheap' }, { key, english: ' ' }, { key: toDo[0].key, english: 'x', frenchStillRight: true },

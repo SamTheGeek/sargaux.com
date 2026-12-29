@@ -19,6 +19,12 @@ import { twoStep } from './two-step';
 const PAGES = [...new Set(TEXT_ENTRIES.map((entry) => entry.page))];
 const TIME_NOTE = 'These are only the words on the page. The RSVP form and calendars use the event itself, which may need the same change.';
 
+/** Where a text leads outside this site: links to anything but our own pages, and addresses typed out. */
+const outside = (text: string): string[] => [
+  ...[...text.matchAll(/\]\(\s*([^)\s]+)/g)].map((match) => match[1]).filter((target) => !/^\/(?![/\\])/.test(target)),
+  ...(text.match(/(?:https?:|mailto:|www\.)[^\s)]+/gi) ?? []),
+];
+
 const shown = (text: SiteText) => ({
   key: text.key,
   name: text.name,
@@ -73,7 +79,7 @@ export const editSiteText = changeTool({
 Give only the languages that change. Never change French nobody asked about.
 When the English changes, always bring up the French. If it is simple (a label, a button, or one short factual sentence), offer a translation, show it, and use it only if they agree. Match the site: "vous", and the words nearby texts use. For anything else (several sentences, humor, feeling, idiom, or instructions guests must follow), ask them for the French, and don't draft it unless they ask. If they don't have it yet, save only the English; the French stays and is marked to check.
 frenchFrom says who wrote the French: "person" only if they gave you those exact words, otherwise "assistant", even if they agreed to it. Yours is marked to check.
-Keep every {placeholder}. Text whose format is markdown can hold **bold**, *italic*, [links](/france/travel) and "- " lists. This text is public: never put a guest's name, an address or a door code in it.`,
+Keep every {placeholder}. Text whose format is markdown can hold **bold**, *italic*, [links](/france/travel) and "- " lists. A new link to another website, or to an email address, can only be added on /admin/text. This text is public: never put a guest's name, an address or a door code in it.`,
   input: z.strictObject({
     key: z.string().min(1).max(200).describe('From find_site_text'),
     english: z.string().max(10_000).optional(),
@@ -92,6 +98,13 @@ Keep every {placeholder}. Text whose format is markdown can hold **bold**, *ital
     const text = await loadText(key);
     if (!text) throw new InvalidChangeError("That text doesn't exist. find_site_text gives the keys.");
     if (frenchStillRight && text.frenchStatus !== 'ready') throw new InvalidChangeError('The French of this text isn’t approved yet, so it can’t still be right.');
+
+    // The code goes to the assistant, so nothing proves a person agreed. A guest's message that
+    // tricks it must not be able to send other guests to someone else's website.
+    const known = new Set(outside(`${text.en}\n${text.fr}`));
+    if (outside(`${english ?? ''}\n${french ?? ''}`).some((target) => !known.has(target))) {
+      throw new InvalidChangeError('A new link to another website or an email address can only be added by Sam or Margaux, on /admin/text.');
+    }
 
     const status = frenchStillRight || frenchFrom === 'person' ? 'ready' : frenchFrom === 'assistant' ? 'check' : undefined;
     const values = {
