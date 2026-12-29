@@ -451,7 +451,6 @@ commits in the morning. Merging and going live also wait for Sam.
       recorded file path exists in Wedding Docs.
 - [ ] Restore a backup. Rehearse the rollback with the 🤖 guests.
 - [x] Contact sync: turned off. Group emails go through the MCP server, see `2026-12-29-contact-sync.md`.
-- [ ] Port the France follow-up export, which drives calls before April 1.
 
 ### Friday, January 1: cutover
 
@@ -482,6 +481,8 @@ basic screen.
 
 ### After the move
 
+- [ ] By mid-February: the France call list, see [2026-12-29-france-call-list.md](2026-12-29-france-call-list.md).
+      Until then the old script would read out-of-date Notion data, so don't run it.
 - [ ] Delete used and expired `pending_changes` rows on a schedule, with the site's own login. The AI
       apps' login can't delete anything.
 
