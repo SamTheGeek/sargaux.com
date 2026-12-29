@@ -1,5 +1,5 @@
 /**
- * RSVP name write-back, against Notion.
+ * RSVP name write-back, against Notion, or Postgres with FEATURE_GLOBAL_POSTGRES_BACKEND=true.
  *
  * This is the one suite that renames a real Guest List row, which is why it
  * lives in its own Playwright project (`mutating` in playwright.config.ts) that
@@ -20,6 +20,9 @@
  */
 
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { eq } from 'drizzle-orm';
+import { connect, type Database } from '../src/db/client';
+import { guests } from '../src/db/schema';
 import {
   TEST_GUEST_NAME,
   TEST_GUEST_PARTNER_NAME,
@@ -75,8 +78,21 @@ test.describe('RSVP name write-back', () => {
     expect(response.status()).toBe(200);
   }
 
-  /** Read one guest's `Also Known As` lines straight from Notion. */
+  /** Alternate names on whichever backend the site under test uses. On Postgres, only a database on this machine. */
+  const onPostgres = process.env.FEATURE_GLOBAL_POSTGRES_BACKEND === 'true';
+  async function inPostgres<T>(run: (db: Database) => Promise<T>): Promise<T> {
+    const url = process.env.DATABASE_URL ?? '';
+    if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('Rename tests only run against a local database.');
+    const { db, pool } = connect(url, 1);
+    return run(db).finally(() => pool.end());
+  }
+
+  /** Read one guest's `Also Known As` lines straight from storage. */
   async function readAka(guestId: string): Promise<string> {
+    if (onPostgres) {
+      const [row] = await inPostgres((db) => db.select({ aka: guests.aka }).from(guests).where(eq(guests.id, guestId)));
+      return row.aka.join('\n');
+    }
     const res = await fetch(`https://api.notion.com/v1/pages/${guestId}`, {
       headers: {
         Authorization: `Bearer ${process.env.NOTION_API_KEY}`,
@@ -99,6 +115,10 @@ test.describe('RSVP name write-back', () => {
    * on every run and hand the bot login aliases it should not have.
    */
   async function writeAka(guestId: string, value: string): Promise<void> {
+    if (onPostgres) {
+      await inPostgres((db) => db.update(guests).set({ aka: value.split('\n').filter(Boolean) }).where(eq(guests.id, guestId)));
+      return;
+    }
     await fetch(`https://api.notion.com/v1/pages/${guestId}`, {
       method: 'PATCH',
       headers: {

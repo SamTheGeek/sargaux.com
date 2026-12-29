@@ -230,7 +230,7 @@ export async function verifyImport(db: Executor, data: NotionExport, kept: Reado
         if (isWedding && want !== '') want = WEDDINGS[String(want)];
         if (field === 'dayId') want = dayNow(want);
         // Notion may tick two. Only one is kept.
-        if (field === 'isChild' || field === 'isPlusOne') {
+        if (field === 'isChild' || field === 'isPlusOne' || field === 'isBaby') {
           const ticked = { isPlusOne: raw(row, '+1') === true, isChild: raw(row, 'Is Child') === true, isBaby: raw(row, 'Is Baby') === true };
           want = oneKind({ ...ticked, ...corrections?.guests.get(row.id)?.flags })[field];
         }

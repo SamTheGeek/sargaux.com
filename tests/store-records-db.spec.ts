@@ -203,6 +203,8 @@ test('only groups already in use can be chosen while new ones are turned off', a
 
 test('nobody can be invited to a wedding that has taken place', async ({ db }) => {
   await addEvents(db);
+  // Cancelled, so its later date doesn't keep the wedding open.
+  await db.insert(schema.events).values({ wedding: 'nyc', name: 'Cancelled party', date: '2099-01-01', showOnWebsite: false });
   const values = { firstName: 'Ada', lastName: 'Quill' };
   await expect(recordStore.create('guests', { ...values, invitedNyc: true }, admin)).rejects.toThrow(/New York wedding has taken place/);
   const { id } = await recordStore.create('guests', { ...values, invitedFrance: true }, admin);
