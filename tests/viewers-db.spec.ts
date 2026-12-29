@@ -98,8 +98,10 @@ test.describe('what a viewer’s app can see', () => {
     const [odile] = (await app.tool('find_guests', { search: 'odile', includeContact: true })).rows;
     expect(odile).toMatchObject({ groups: ['Neighbors'], contact: { email: 'odile@example.com', mailingAddress: '1 Rue Inventée' } });
     expect((await app.tool('find_guests', { includeContact: true })).isError).toBe(true);
-    await addHousehold(db, Array.from({ length: 26 }, (_, i) => ({ firstName: `Guest${i}`, lastName: 'Crowd' })));
+    const crowd = await addHousehold(db, Array.from({ length: 26 }, (_, i) => ({ firstName: `Guest${i}`, lastName: 'Crowd' })));
     expect((await app.tool('find_guests', { search: 'crowd', includeContact: true })).isError).toBe(true);
+    expect((await app.tool('get_household', { householdId: crowd.id, includeContact: true })).isError).toBe(true);
+    expect((await app.tool('get_household', { householdId: crowd.id })).members).toHaveLength(26);
     // Marked as a test only by name, as on the login.
     await db.insert(s.guests).values({ householdId: home.id, firstName: 'Alex', lastName: 'Rivera', invitedNyc: true });
     expect((await app.tool('find_guests', { search: 'rivera' })).total).toBe(0);

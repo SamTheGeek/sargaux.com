@@ -101,6 +101,13 @@ const contactOf = ({ row }: Person) => ({
   country: row.country,
 });
 
+/** For every tool that can give contact details. */
+function requireFew(people: Person[]): void {
+  if (people.length > MAX_CONTACTS) {
+    throw new InvalidChangeError(`That is ${people.length} people. Contact details are given for at most ${MAX_CONTACTS}. Choose fewer with find_guests.`);
+  }
+}
+
 const nights = (person: Person) =>
   person.room.unknown ? 'Not said yet' : { friday: person.stayingFriday, saturday: person.stayingSaturday };
 
@@ -137,9 +144,7 @@ const findGuests = viewerTool({
       if (input.wedding && rsvp[input.wedding] === 'not invited') return false;
       return !input.status || rsvp[input.wedding!] === input.status;
     });
-    if (input.includeContact && found.length > MAX_CONTACTS) {
-      throw new InvalidChangeError(`That matches ${found.length} people. Contact details are given for at most ${MAX_CONTACTS}.`);
-    }
+    if (input.includeContact) requireFew(found);
     return {
       data: paged(found.map((person) => ({ ...brief(person), ...(input.includeContact && { contact: contactOf(person) }) })), input),
     };
@@ -156,6 +161,7 @@ const getHousehold = viewerTool({
     const { people, events } = await load();
     const members = people.filter((person) => person.row.householdId === householdId.toLowerCase());
     if (members.length === 0) throw new InvalidChangeError('That household does not exist.');
+    if (includeContact) requireFew(members);
     return {
       data: {
         id: members[0].row.householdId,
