@@ -15,6 +15,18 @@ jobs:
     # Skip tests for draft PRs
     if: github.event_name == 'push' || github.event.pull_request.draft == false
 
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -102,15 +114,7 @@ jobs:
         if: steps.filter.outputs.docs_only != 'true'
         run: npx playwright test tests/performance.spec.ts --workers=1
         env:
-          FEATURE_GLOBAL_WEDDING_SITE_ENABLED: 'true'
-          FEATURE_GLOBAL_NOTION_BACKEND: 'true'
-          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
-          NOTION_GUEST_LIST_DB: ${{ secrets.NOTION_GUEST_LIST_DB }}
-          NOTION_EVENT_CATALOG_DB: ${{ secrets.NOTION_EVENT_CATALOG_DB }}
-          NOTION_RSVP_RESPONSES_DB: ${{ secrets.NOTION_RSVP_RESPONSES_DB }}
-          CALENDAR_HMAC_SECRET: ${{ secrets.CALENDAR_HMAC_SECRET }}
-          SESSION_HMAC_SECRET: ${{ secrets.SESSION_HMAC_SECRET }}
-          RESEND_ADMIN_SECRET: ${{ secrets.RESEND_ADMIN_SECRET }}
+          TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
       - name: Upload test results
         if: steps.filter.outputs.docs_only != 'true'

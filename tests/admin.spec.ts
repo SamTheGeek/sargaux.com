@@ -11,17 +11,12 @@
  */
 
 import { test, expect } from '@playwright/test';
-
-// Admin endpoints require Notion backend to fetch guests
-const notionRequired =
-  process.env.FEATURE_GLOBAL_NOTION_BACKEND !== 'true' ||
-  !process.env.NOTION_API_KEY ||
-  !process.env.NOTION_GUEST_LIST_DB;
+import { noGuestList } from './backend';
 
 const ADMIN_SECRET = process.env.RESEND_ADMIN_SECRET ?? 'test-secret-not-set';
 
 test.describe('Admin: send-stds', () => {
-  test.skip(notionRequired, 'Notion backend required for admin endpoint tests');
+  test.skip(noGuestList(), 'No guest list to test against');
 
   test('returns 401 without Authorization header', async ({ request }) => {
     const res = await request.post('/api/admin/send-stds', {
@@ -63,7 +58,7 @@ test.describe('Admin: send-stds', () => {
 });
 
 test.describe('Admin: send-email', () => {
-  test.skip(notionRequired, 'Notion backend required for admin endpoint tests');
+  test.skip(noGuestList(), 'No guest list to test against');
 
   test('returns 401 without Authorization header', async ({ request }) => {
     const res = await request.post('/api/admin/send-email', {

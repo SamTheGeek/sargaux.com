@@ -66,8 +66,3 @@ jobs:
         run: npm run typecheck
         env:
           FEATURE_GLOBAL_WEDDING_SITE_ENABLED: 'true'
-          FEATURE_GLOBAL_NOTION_BACKEND: 'true'
-          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
-          NOTION_GUEST_LIST_DB: ${{ secrets.NOTION_GUEST_LIST_DB }}
-          NOTION_EVENT_CATALOG_DB: ${{ secrets.NOTION_EVENT_CATALOG_DB }}
-          NOTION_RSVP_RESPONSES_DB: ${{ secrets.NOTION_RSVP_RESPONSES_DB }}

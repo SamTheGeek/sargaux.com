@@ -1,7 +1,7 @@
 /**
- * RSVP name write-back, against Notion, or Postgres with FEATURE_GLOBAL_POSTGRES_BACKEND=true.
+ * RSVP name write-back, on whichever backend the suite uses (tests/backend.ts).
  *
- * This is the one suite that renames a real Guest List row, which is why it
+ * This is the one suite that renames a guest, which is why it
  * lives in its own Playwright project (`mutating` in playwright.config.ts) that
  * depends on `chromium`: several suites assert on this guest's name, files run
  * in parallel, and a rename window of even a few seconds would flake them.
@@ -11,10 +11,8 @@
  *
  * **Idempotent by construction.** Both `beforeAll` and `afterAll` write the
  * canonical names from tests/fixtures.ts rather than whatever was read at the
- * start, so a run that dies mid-rename is repaired by the next one. If a crash
- * ever leaves the party renamed and the rest of the suite red because of it,
- * run the `Repair Test Party` workflow (.github/workflows/repair-test-party.yml)
- * or, locally:
+ * start, so a run that dies mid-rename is repaired by the next one. If a crash on
+ * Notion leaves the Notion party renamed, repair it with:
  *
  *     npx playwright test --project=mutating --no-deps --grep "restoring puts the original name back"
  */
@@ -23,6 +21,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { connect, type Database } from '../src/db/client';
 import { guests } from '../src/db/schema';
+import { noGuestList, onPostgres } from './backend';
 import {
   TEST_GUEST_NAME,
   TEST_GUEST_PARTNER_NAME,
@@ -36,10 +35,7 @@ const RENAMED_TO = 'Wren Calloway';
 test.describe('RSVP name write-back', () => {
   test.describe.configure({ mode: 'serial' });
 
-  test.skip(
-    process.env.FEATURE_GLOBAL_NOTION_BACKEND !== 'true',
-    'Notion backend not configured'
-  );
+  test.skip(noGuestList(), 'No guest list to test against');
 
   let api: APIRequestContext;
   let authHeaders: Record<string, string>;
@@ -79,7 +75,6 @@ test.describe('RSVP name write-back', () => {
   }
 
   /** Alternate names on whichever backend the site under test uses. On Postgres, only a database on this machine. */
-  const onPostgres = process.env.FEATURE_GLOBAL_POSTGRES_BACKEND === 'true';
   async function inPostgres<T>(run: (db: Database) => Promise<T>): Promise<T> {
     const url = process.env.DATABASE_URL ?? '';
     if (!['localhost', '127.0.0.1'].includes(new URL(url).hostname)) throw new Error('Rename tests only run against a local database.');
@@ -89,7 +84,7 @@ test.describe('RSVP name write-back', () => {
 
   /** Read one guest's `Also Known As` lines straight from storage. */
   async function readAka(guestId: string): Promise<string> {
-    if (onPostgres) {
+    if (onPostgres()) {
       const [row] = await inPostgres((db) => db.select({ aka: guests.aka }).from(guests).where(eq(guests.id, guestId)));
       return row.aka.join('\n');
     }
@@ -115,7 +110,7 @@ test.describe('RSVP name write-back', () => {
    * on every run and hand the bot login aliases it should not have.
    */
   async function writeAka(guestId: string, value: string): Promise<void> {
-    if (onPostgres) {
+    if (onPostgres()) {
       await inPostgres((db) => db.update(guests).set({ aka: value.split('\n').filter(Boolean) }).where(eq(guests.id, guestId)));
       return;
     }

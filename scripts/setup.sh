@@ -203,6 +203,16 @@ info "Installing Playwright browsers..."
 npx playwright install --with-deps chromium
 ok "Playwright browsers installed"
 
+# ---------- Postgres (the tests make their own databases on it) ----------
+if brew list postgresql@18 &>/dev/null; then
+  ok "Postgres 18 already installed"
+else
+  info "Installing Postgres 18..."
+  brew install postgresql@18
+  ok "Postgres 18 installed"
+fi
+brew services start postgresql@18 >/dev/null
+
 # ---------- Netlify CLI ----------
 info "Checking Netlify CLI..."
 if command -v netlify &>/dev/null; then

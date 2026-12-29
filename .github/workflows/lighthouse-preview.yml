@@ -12,8 +12,7 @@ on:
 # src/lib/test-guest-login.ts), and runs Lighthouse on every page with that
 # session. Report-only: scores go in the job summary and never fail the run.
 #
-# It only reads pages, so unlike e2e-tests.yml it stays out of the
-# notion-security-tests concurrency group. A newer push to the same PR cancels
+# It only reads pages. A newer push to the same PR cancels
 # the older run, whose preview is stale anyway.
 concurrency:
   group: lighthouse-preview-${{ github.event.pull_request.number }}

@@ -1,22 +1,17 @@
 /**
- * Alternate-name login, end to end against Notion.
+ * Alternate-name login, end to end.
  *
  * `tests/envelope-login-unit.spec.ts` covers the matching rules as pure
  * functions. This file covers the plumbing those rules depend on and unit tests
- * cannot see: that `Also Known As` is actually read off the Guest List page,
+ * cannot see: that `Also Known As` is actually read off the guest's record,
  * that the targeted candidate query finds a guest by an alias rather than their
  * name, and that `POST /api/login` returns the right shape for each outcome.
  *
- * Runs entirely against the synthetic 🤖 party (see docs/test-guests.md), which
- * is why it can hit the real database at all — no real guest's record is read,
- * written, or named here.
- *
- * Notion data these assertions depend on, set on the Guest List rows:
- *   Alex Rivera   Also Known As: "Lex"
- *   Jordan Chen   Also Known As: "Jordan Delacroix"
+ * Runs as the synthetic 🤖 party, whose alternate names are in fixtures.ts.
  */
 
 import { test, expect } from '@playwright/test';
+import { noGuestList } from './backend';
 import {
   TEST_GUEST_NAME,
   TEST_GUEST_PARTNER_NAME,
@@ -33,11 +28,8 @@ interface LoginResult {
   candidates?: { id: string; name: string }[];
 }
 
-test.describe('Alternate-name login (Notion-backed)', () => {
-  test.skip(
-    process.env.FEATURE_GLOBAL_NOTION_BACKEND !== 'true',
-    'Notion backend not configured'
-  );
+test.describe('Alternate-name login (end to end)', () => {
+  test.skip(noGuestList(), 'No guest list to test against');
 
   async function login(
     request: import('@playwright/test').APIRequestContext,

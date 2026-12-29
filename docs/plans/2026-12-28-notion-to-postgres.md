@@ -456,7 +456,7 @@ commits in the morning. Merging and going live also wait for Sam.
 ### Friday, January 1: cutover
 
 > **Done three days early, December 29, 2026 at 17:45 UTC.** No guest replied during the switch, so step 4
-> wasn't needed. Still open: step 6's lock, step 7, Margaux's passkey, and connecting Claude and ChatGPT.
+> wasn't needed. The browser tests moved to Postgres the same day. Still open: step 6's lock, step 7, Margaux's passkey, and connecting Claude and ChatGPT.
 
 1. **12:00 New York time, go/no-go.** Any failing check means no cutover. Waiting costs $26.13.
 2. Fresh Notion copy and Neon backup, final import, final comparison.

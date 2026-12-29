@@ -6,12 +6,8 @@
 import { test, expect } from '@playwright/test';
 import { createSessionToken, parseSessionToken, SESSION_MAX_AGE_SECONDS } from '../src/lib/auth';
 import { hmacSha256Hex } from '../src/lib/hmac';
+import { noGuestList } from './backend';
 import { TEST_GUEST_NAME } from './fixtures';
-
-const notionRequired =
-  process.env.FEATURE_GLOBAL_NOTION_BACKEND !== 'true' ||
-  !process.env.NOTION_API_KEY ||
-  !process.env.NOTION_GUEST_LIST_DB;
 
 test.describe('Security — Session tokens', () => {
   test('unsigned cookie cannot access protected routes', async ({ request }) => {
@@ -67,7 +63,7 @@ test.describe('Security — Session tokens', () => {
 });
 
 test.describe('Security — RSVP hardening', () => {
-  test.skip(notionRequired, 'Notion backend required');
+  test.skip(noGuestList(), 'No guest list to test against');
   test.describe.configure({ mode: 'serial' });
 
   let authCookie: string | undefined;
@@ -279,7 +275,7 @@ test.describe('Security — Ops endpoints', () => {
   });
 
   test('GET /api/warm succeeds with admin secret', async ({ request }) => {
-    test.skip(notionRequired, 'Notion backend required');
+    test.skip(noGuestList(), 'No guest list to test against');
     const secret = process.env.RESEND_ADMIN_SECRET ?? 'test-secret-not-set';
     const response = await request.get('/api/warm', {
       headers: { Authorization: `Bearer ${secret}` },
