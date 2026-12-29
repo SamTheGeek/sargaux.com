@@ -28,7 +28,7 @@ test('one-time links are copied and never shown, and adding your own passkey nee
   const { db, pool } = connect(e2eDatabaseUrl(), 1);
   try {
     const [household] = await db.insert(households).values({ label: 'Odile Fournel' }).returning();
-    await db.insert(guests).values({ firstName: 'Odile', lastName: 'Fournel', aka: ['Bitsy'], householdId: household.id });
+    await db.insert(guests).values({ firstName: 'Odile', lastName: 'Fournel', aka: ['Bitsy', 'Cœur'], householdId: household.id });
     const [sam] = await ensureAdmins(db);
     const enrollment = await createEnrollmentLink(db, LOCAL_SITE, sam.id, null);
 
@@ -58,6 +58,8 @@ test('one-time links are copied and never shown, and adding your own passkey nee
     await search.pressSequentially('b');
     await expect(row).toBeHidden();
     await search.pressSequentially('its');
+    await expect(row).toBeVisible();
+    await search.fill('coeur');
     await expect(row).toBeVisible();
     page.on('dialog', (dialog) => dialog.accept());
     await row.getByRole('button', { name: 'Give access' }).click();

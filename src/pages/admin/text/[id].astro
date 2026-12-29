@@ -9,7 +9,7 @@ import { loadHistory } from '../../../lib/admin/history';
 import { getAdminSession, signInFirst } from '../../../lib/admin/session';
 import { SCREENS } from '../../../lib/admin/tables';
 import { previewHtml } from '../../../lib/admin/text-preview';
-import { loadText, placeholdersFor, valuesIn } from '../../../lib/admin/texts';
+import { isTimeOrDate, loadText, placeholdersFor, valuesIn } from '../../../lib/admin/texts';
 
 const admin = await getAdminSession(Astro);
 if (!admin) return signInFirst(Astro);
@@ -22,7 +22,7 @@ const inUse = text ? placeholdersIn(TEXT_BY_KEY.get(text.key)!.en + text.en + te
 const used = placeholders.filter((one) => inUse.includes(one.name));
 const others = placeholders.filter((one) => !inUse.includes(one.name));
 const statuses = SCREENS.siteText.fields.find((field) => field.name === 'frenchStatus')!.options!;
-const isTime = text && /\.(time|timeEnd|sunsetTime|date|heroDate|deadlineDate)$/i.test(text.key);
+const isTime = text && isTimeOrDate(text.key);
 // French nobody has written yet is a copy of the English. An empty box says that better.
 const written = { en: text?.en ?? '', fr: text?.frenchStatus === 'needed' ? '' : (text?.fr ?? '') };
 const languages = text?.englishOnly
