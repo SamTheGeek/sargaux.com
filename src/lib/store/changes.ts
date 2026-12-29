@@ -143,6 +143,7 @@ export class ChangeBatch {
     if (Object.keys(changed).length === 0) return current;
     if (name === 'guests' && 'email' in changed) await this.requireOpenEmail(String(current.id));
     if (name === 'events') this.requireHiddenEvent(current, Object.keys(changed));
+    if (current.key === 'nightlyRepayment' && 'value' in changed) this.requireOwnRoomPrice();
     await this.noteBudget(name, Object.keys(changed));
 
     // Always later than the last edit, even within one millisecond, because
@@ -186,6 +187,12 @@ export class ChangeBatch {
     throw new InvalidChangeError(
       `Guests can see this event, or would, so only Sam or Margaux can do that: /admin/events${event.id ? `/${String(event.id)}` : ''}`
     );
+  }
+
+  /** The same rule for the nightly room price, which the website shows. */
+  private requireOwnRoomPrice(): void {
+    if (!['claude', 'chatgpt'].includes(this.actor.channel)) return;
+    throw new InvalidChangeError('Guests can see the room price, so only Sam or Margaux can change it: /admin/housing');
   }
 
   private async noteBudget(name: TableName, columns: string[]): Promise<void> {

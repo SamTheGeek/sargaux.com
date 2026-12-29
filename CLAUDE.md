@@ -447,7 +447,7 @@ Migrate live **before** merging code that needs the new column, since merging de
 
 **`/admin`** opens only with a passkey, for Sam and Margaux. It shares nothing with guest login or `RESEND_ADMIN_SECRET`. Wide or hard-to-undo changes show a preview first, and the endpoints refuse them without it.
 
-**`/mcp`** lets Claude (Sam) and ChatGPT (Margaux) read and change wedding data, signed in through OAuth with a passkey. It uses its own database login (`DATABASE_URL_MCP`) that can't delete, rewrite history, read sign-in secrets or approve an email. Changes to many rows take two calls: a preview, then the same call with its code. Events guests can see, and showing or cancelling one, are only for Sam and Margaux in `/admin`. Keep it that way when adding a tool.
+**`/mcp`** lets Claude (Sam) and ChatGPT (Margaux) read and change wedding data, signed in through OAuth with a passkey. It uses its own database login (`DATABASE_URL_MCP`) that can't delete, rewrite history, read sign-in secrets or approve an email. Changes to many rows take two calls: a preview, then the same call with its code. Events guests can see, and showing or cancelling one, are only for Sam and Margaux in `/admin`, and so is the nightly room price. Keep it that way when adding a tool.
 
 **Pausing RSVPs**: `FEATURE_GLOBAL_RSVP_MAINTENANCE` closes both forms while data is moved. Set it in the Netlify dashboard, not `netlify.toml`.
 
