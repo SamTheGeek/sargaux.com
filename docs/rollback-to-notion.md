@@ -86,10 +86,11 @@ A checkout of current `main`, `nvm use`, `npm ci`, Postgres 18 (`psql --version`
 
 ### The cutover time
 
-You need the moment the site moved to Postgres, in UTC. It is the finish time of the first 3.0.0
-production deploy, on Netlify's **Deploys** page.
+You need the moment the site moved to Postgres, in UTC. It is the finish time of the first
+production deploy with the flag on, on Netlify's **Deploys** page.
 
-> Cutover: **not filled in yet.** Write it here on the day, like `2027-01-01T18:00:00Z`.
+> Cutover: `2026-12-29T17:45:17Z`, Netlify deploy `6b33f161608c589eb34482ac`, version 3.0.2, commit `1359c30`.
+> 3.0.0 and 3.0.1 were live earlier but still read Notion.
 
 Too early is safe: the script compares both sides and writes only differences. Too late loses changes.
 If unsure, go a day earlier.

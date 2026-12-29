@@ -416,7 +416,7 @@ The project version in `package.json` follows semantic versioning with wedding m
 
 ## The Two Backends
 
-The site is moving from Notion to Postgres. The plan is `docs/plans/2026-12-28-notion-to-postgres.md`; going back is `docs/rollback-to-notion.md`. **Before touching guest data, find out which backend is live.** `FEATURE_GLOBAL_POSTGRES_BACKEND` is set in the Netlify dashboard, never in `netlify.toml`:
+The site moved from Notion to Postgres on December 29, 2026 (17:45 UTC). The plan is `docs/plans/2026-12-28-notion-to-postgres.md`; going back is `docs/rollback-to-notion.md`. **Before touching guest data, find out which backend is live.** `FEATURE_GLOBAL_POSTGRES_BACKEND` is set in the Netlify dashboard, never in `netlify.toml`:
 
 - **Off or unset**: Notion is live, and notes below about Notion apply as written. `/admin` shows Postgres with a warning, `/mcp` answers 503, and edits in `/admin` don't reach guests.
 - **On**: Postgres is live. **Editing Notion then does nothing.** Where a note below says to edit a Notion property, use the same field in `/admin`.
@@ -433,6 +433,7 @@ It must be set for Builds **and** Functions, or the scheduled calendar refresh k
 - **A guest is at most one of** plus-one, child, baby or staff (`src/lib/guest-kind.ts`; the database refuses two).
 - **Nobody can be newly invited to a wedding that has taken place** (`src/lib/store/over.ts`).
 - **France rooms**: `guests.room_paid` is what someone paid us back for their bed, marked at `/admin/housing`. **The nightly price is set only there** (`budget_assumptions.nightlyRepayment`). The budget, what households owe, the RSVP form and the France details page all read it through `getNightlyRoomPrice()` or the budget; a price on a "Per housed guest" expense is ignored. On Notion the site uses `DEFAULT_ASSUMPTIONS`. The budget's totals already have the money we expect back taken off, including an average stay for guests who haven't said which nights.
+- **CI still tests against Notion**: the browser suite reads and writes the 🤖 party there. Run it on Postgres locally with `FEATURE_GLOBAL_POSTGRES_BACKEND=true` and a local `DATABASE_URL`.
 - **Adding a guest, RSVP or event column**: `tests/copy-back-unit.spec.ts` fails until `scripts/lib/copy-back.ts` copies it to Notion or says why not.
 
 **Databases.** There are two Neon projects: `sargaux.com` (live) and `sargaux.com-test`. `DATABASE_URL` has a different value in each Netlify deploy context: live in Production, test in Deploy Previews and branch deploys. In `.env.local`, `DATABASE_URL` is a database on this Mac. Scripts reach Neon only when told to, with `--to test` or `--to live`. **Never run anything `--to live` that writes unless Sam asks for it.**
