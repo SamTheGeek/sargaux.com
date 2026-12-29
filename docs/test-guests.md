@@ -1,6 +1,6 @@
 # Synthetic test guests
 
-Playwright, CI, and local authenticated testing use **dedicated synthetic guests** in the real guest list — never the couple's records or any real guest.
+Playwright, CI, and local authenticated testing use **dedicated synthetic guests** — never the couple's records or any real guest.
 
 ## Records
 
@@ -15,7 +15,7 @@ What marks them as test guests:
 - **By name, on both backends**: `isTestGuest()` in `src/lib/test-guests.ts`. In Notion this is the only marker. Their pages have a robot icon (🤖), but there is no **Test Guest** checkbox, and the code that looks for one finds nothing.
 - **In Postgres, also by `guests.is_test`**. The import sets it from the names. `/admin` shows it but can't change it.
 
-The import brings them into Postgres too. CI uses the Notion ones, because the Playwright build runs on Notion. The `*-db.spec.ts` tests don't use them: they invent their own guests in a throwaway database.
+They are in the live and test databases, brought there from Notion. The browser suite uses neither: `tests/seed-e2e.ts` makes the same three guests in a throwaway database at the start of every run. The `*-db.spec.ts` tests invent their own guests.
 
 The same names exist in the hardcoded dev fallback list (`src/lib/auth.ts`) so login works when `FEATURE_GLOBAL_NOTION_BACKEND` is off.
 
@@ -29,7 +29,7 @@ Their names are public (this repo), so the login refuses them except where a str
 
 ## What tests do
 
-- **RSVP API / security suites** log in as Alex Rivera, submit RSVPs, and **delete** that party's RSVP Responses rows on every run. Guest List `RSVP` status for the party is rewritten — that churn is expected and isolated.
+- **RSVP API / security suites** log in as Alex Rivera, submit RSVPs, and **delete** that party's replies on every run, in the throwaway database only.
 - **Never** point tests at Samuel Gross, Margaux Ancel, or any real guest. A prior regression wiped the couple's real RSVP when tests used Sam's record.
 
 ## Exclusion from production operations

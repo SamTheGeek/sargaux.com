@@ -3,7 +3,7 @@ name: Calendar Health Check
 on:
   schedule:
     # Every Monday at noon UTC — keeps the production function warm and
-    # verifies CALENDAR_HMAC_SECRET + NOTION_API_KEY are still configured.
+    # verifies CALENDAR_HMAC_SECRET + DATABASE_URL are still configured.
     - cron: '0 12 * * 1'
   workflow_dispatch:
 
@@ -24,7 +24,7 @@ jobs:
           echo "Status: ${HTTP_CODE}"
           if [ "${HTTP_CODE}" -ne 200 ]; then
             echo "Error: calendar health check failed with status ${HTTP_CODE}"
-            echo "CALENDAR_HMAC_SECRET or NOTION_API_KEY may be missing from Netlify env vars"
+            echo "CALENDAR_HMAC_SECRET or DATABASE_URL may be missing from Netlify env vars"
             exit 1
           fi
           if echo "$BODY" | grep -qE 'hasSecret|hasNotionKey|blobsOk'; then

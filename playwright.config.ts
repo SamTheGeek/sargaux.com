@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { e2eDatabaseUrl } from './tests/backend';
 import { UNIT_SPECS } from './tests/unit-specs';
 
 function loadDotEnvLocal(): void {
@@ -64,6 +65,21 @@ if (!process.env.CALENDAR_HMAC_SECRET) {
   process.env.CALENDAR_HMAC_SECRET = 'test-calendar-hmac-secret-for-playwright';
 }
 
+// The server below always has the site on. Specs read this too, and skip without it.
+process.env.FEATURE_GLOBAL_WEDDING_SITE_ENABLED = 'true';
+
+// The suite runs on a throwaway Postgres database that tests/seed-e2e.ts makes at
+// the start of every run. FEATURE_GLOBAL_POSTGRES_BACKEND=false runs it on Notion.
+process.env.FEATURE_GLOBAL_POSTGRES_BACKEND ??= 'true';
+const onPostgres = process.env.FEATURE_GLOBAL_POSTGRES_BACKEND === 'true';
+if (onPostgres) {
+  process.env.DATABASE_URL = e2eDatabaseUrl();
+  // Nothing in a Postgres run may reach Notion, not even by accident.
+  for (const name of ['NOTION_API_KEY', 'NOTION_GUEST_LIST_DB', 'NOTION_EVENT_CATALOG_DB', 'NOTION_RSVP_RESPONSES_DB']) {
+    process.env[name] = '';
+  }
+}
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -119,7 +135,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run build && node ./dist/server/entry.mjs',
+    command: `${onPostgres ? 'npx tsx tests/seed-e2e.ts && ' : ''}npm run build && node ./dist/server/entry.mjs`,
     url: 'http://127.0.0.1:1213',
     reuseExistingServer: false,
     timeout: 120000,
@@ -145,7 +161,7 @@ export default defineConfig({
       FEATURE_GLOBAL_TEST_GUEST_LOGIN: 'true',
       FEATURE_GLOBAL_I18N: process.env.FEATURE_GLOBAL_I18N ?? 'true',
       FEATURE_GLOBAL_NOTION_BACKEND:
-        process.env.FEATURE_GLOBAL_NOTION_BACKEND ?? 'true',
+        process.env.FEATURE_GLOBAL_NOTION_BACKEND ?? String(!onPostgres),
       FEATURE_GLOBAL_RSVP_DELETE_ENABLED:
         process.env.FEATURE_GLOBAL_RSVP_DELETE_ENABLED ?? 'true',
       FEATURE_GLOBAL_ENVELOPE_LOGIN:

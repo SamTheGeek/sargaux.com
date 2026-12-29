@@ -3,20 +3,15 @@
  *
  * Tests for /api/rsvp POST, GET, and DELETE endpoints
  *
- * NOTE: These tests require:
- * - Notion backend enabled (FEATURE_GLOBAL_NOTION_BACKEND=true)
- * - Valid NOTION_API_KEY, NOTION_GUEST_LIST_DB, NOTION_RSVP_RESPONSES_DB env vars
- * - The synthetic test guest (TEST_GUEST_NAME, see fixtures.ts) exists in the
- *   Notion Guest List database as a party of two invited to both weddings
- *
- * Skip these tests if Notion backend is not configured.
+ * They write as the synthetic 🤖 party (TEST_GUEST_NAME, see fixtures.ts).
  */
 
 import { test, expect } from '@playwright/test';
+import { noGuestList } from './backend';
 import { TEST_GUEST_NAME, TEST_GUEST_PARTNER_NAME } from './fixtures';
 
 test.describe('RSVP API Endpoints', () => {
-  // Run tests serially — they write to shared Notion state (the synthetic
+  // Run tests serially — they write to shared state (the synthetic
   // test party's RSVPs) and must not run in parallel with each other.
   test.describe.configure({ mode: 'serial' });
 
@@ -24,13 +19,7 @@ test.describe('RSVP API Endpoints', () => {
   let partyGuestIds: string[] = [];
   let nycEventIds: string[] = [];
 
-  // Skip all tests if Notion backend is not enabled
-  // This is detected by checking if the login redirects to /nyc (Notion enabled) or stays on / (hardcoded list)
-  test.skip(
-    !process.env.FEATURE_GLOBAL_NOTION_BACKEND ||
-      process.env.FEATURE_GLOBAL_NOTION_BACKEND !== 'true',
-    'Notion backend not configured'
-  );
+  test.skip(noGuestList(), 'No guest list to test against');
 
   test.beforeAll(async ({ playwright }) => {
     // Login once via the API to get the auth cookie — a form POST needs no

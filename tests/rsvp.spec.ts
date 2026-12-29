@@ -1,14 +1,11 @@
 import { test, expect, type BrowserContext, type Page, type APIRequestContext, type Locator } from '@playwright/test';
+import { noGuestList } from './backend';
 import { TEST_GUEST_NAME } from './fixtures';
 
-const notionRequired =
-  process.env.FEATURE_GLOBAL_NOTION_BACKEND !== 'true' ||
-  process.env.FEATURE_NYC_RSVP_ENABLED !== 'true' ||
-  process.env.FEATURE_FRANCE_RSVP_ENABLED !== 'true' ||
-  !process.env.NOTION_API_KEY ||
-  !process.env.NOTION_GUEST_LIST_DB ||
-  !process.env.NOTION_EVENT_CATALOG_DB ||
-  !process.env.NOTION_RSVP_RESPONSES_DB;
+const formsOff =
+  noGuestList() ||
+  process.env.FEATURE_NYC_RSVP_ENABLED === 'false' ||
+  process.env.FEATURE_FRANCE_RSVP_ENABLED === 'false';
 
 async function login(page: Page) {
   await page.goto('/');
@@ -52,7 +49,7 @@ async function resetRSVP(request: APIRequestContext, authCookie: string, event: 
 }
 
 test.describe('RSVP Dynamic Forms', () => {
-  test.skip(notionRequired, 'Notion backend + RSVP flags are required for dynamic RSVP tests');
+  test.skip(formsOff, 'The RSVP forms are off, or there is no guest list');
 
   test.beforeEach(async ({ context }) => {
     await context.clearCookies();

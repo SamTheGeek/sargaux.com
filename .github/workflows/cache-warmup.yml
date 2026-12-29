@@ -44,7 +44,7 @@ jobs:
           echo "Status: ${HTTP_CODE}"
           if [ "${HTTP_CODE}" -ne 200 ]; then
             echo "Error: calendar health check failed with status ${HTTP_CODE}"
-            echo "CALENDAR_HMAC_SECRET or NOTION_API_KEY may be missing from Netlify env vars"
+            echo "CALENDAR_HMAC_SECRET or DATABASE_URL may be missing from Netlify env vars"
             exit 1
           fi
           # Health body must not leak config flags

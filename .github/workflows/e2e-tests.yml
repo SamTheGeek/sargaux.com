@@ -13,13 +13,12 @@ on:
 # Pure unit specs run in unit-tests.yml instead (SKIP_UNIT_SPECS below), and
 # performance-tests.yml stays separate because it needs --workers=1.
 #
-# The suite mutates the shared 🤖 Notion party (create/update/archive RSVP
-# Responses). Parallel runs across stacked PRs race those rows and flake as
-# "Can't edit block that is archived" or GET-after-POST misses. Queue rather
-# than cancel so every PR still gets a full run.
+# The guest list is a Postgres that exists only for this run, filled with the 🤖
+# guests by tests/seed-e2e.ts. No secrets, and nothing shared between runs, so
+# runs don't wait for each other; a new push to a PR cancels its older run.
 concurrency:
-  group: notion-security-tests
-  cancel-in-progress: false
+  group: e2e-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   e2e:
@@ -28,6 +27,18 @@ jobs:
     timeout-minutes: 15
     # Skip tests for draft PRs
     if: github.event_name == 'push' || github.event.pull_request.draft == false
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout code
@@ -108,23 +119,13 @@ jobs:
 
       # No separate build step — the Playwright webServer command runs
       # `npm run build` itself, so a standalone build would run twice.
-      # --project=chromium leaves out the `mutating` project: it renames a real
-      # Guest List row and has never run in CI; run it deliberately instead.
       # performance.spec.ts is left to performance-tests.yml (needs --workers=1).
       - name: Run e2e tests
         if: steps.filter.outputs.docs_only != 'true'
-        run: npx playwright test --project=chromium --grep-invert "Performance Tests"
+        run: npx playwright test --grep-invert "Performance Tests"
         env:
           SKIP_UNIT_SPECS: '1'
-          FEATURE_GLOBAL_WEDDING_SITE_ENABLED: 'true'
-          FEATURE_GLOBAL_NOTION_BACKEND: 'true'
-          NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
-          NOTION_GUEST_LIST_DB: ${{ secrets.NOTION_GUEST_LIST_DB }}
-          NOTION_EVENT_CATALOG_DB: ${{ secrets.NOTION_EVENT_CATALOG_DB }}
-          NOTION_RSVP_RESPONSES_DB: ${{ secrets.NOTION_RSVP_RESPONSES_DB }}
-          CALENDAR_HMAC_SECRET: ${{ secrets.CALENDAR_HMAC_SECRET }}
-          SESSION_HMAC_SECRET: ${{ secrets.SESSION_HMAC_SECRET }}
-          RESEND_ADMIN_SECRET: ${{ secrets.RESEND_ADMIN_SECRET }}
+          TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
 
       - name: Upload test results
         if: steps.filter.outputs.docs_only != 'true'
