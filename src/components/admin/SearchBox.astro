@@ -1,15 +1,16 @@
 ---
-/** Filters the list with this ID as you type. */
+/** Filters the list with this ID as you type. Give each row a `data-text`. */
 interface Props {
   list: string;
   label: string;
-  count: number;
+  /** How many rows there are. Leave out to show none until something is typed; then the rows start `hidden`. */
+  count?: number;
 }
 const { list, label, count } = Astro.props;
 ---
 
 <div class="admin-field">
   <label for={`${list}-search`}>{label}</label>
-  <input type="search" id={`${list}-search`} data-search={list} autocomplete="off" />
+  <input type="search" id={`${list}-search`} data-search={list} data-search-first={count === undefined || undefined} autocomplete="off" />
 </div>
-<p class="admin-detail" id={`${list}-count`} role="status">{count} shown</p>
+<p class="admin-detail" id={`${list}-count`} role="status">{count !== undefined && `${count} shown`}</p>
