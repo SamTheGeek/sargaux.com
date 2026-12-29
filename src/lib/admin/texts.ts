@@ -45,7 +45,7 @@ export interface PlaceholderInfo {
   href?: string;
 }
 
-const EXAMPLES: Partial<Record<TextValue, string>> = { 'photo number': '12', 'photo count': '48' };
+const EXAMPLES: Partial<Record<TextValue, string>> = { 'guest name': 'Odile Fournel', 'photo number': '12', 'photo count': '48' };
 
 /** The placeholders this text can hold, with what guests see in their place now. */
 export async function placeholdersFor(text: SiteText): Promise<PlaceholderInfo[]> {

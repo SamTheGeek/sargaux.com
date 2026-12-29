@@ -73,3 +73,10 @@ export const exportedText = (): SiteStrings => withSaved(savedText as SavedText)
 /** The site's text as edited in /admin. Pages get it from `Astro.locals.strings`. */
 export const getSiteText = async (): Promise<SiteStrings> =>
   postgresBackend() ? withSaved(await postgres.getSavedText()) : exportedText();
+
+/** The same outside a page, where a problem reading it must not stop what is being done. */
+export const getSiteTextOrExported = (): Promise<SiteStrings> =>
+  getSiteText().catch((error: unknown) => {
+    console.error('Could not read the site text, so the exported copy is used:', error);
+    return exportedText();
+  });

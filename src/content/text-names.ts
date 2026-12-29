@@ -5,6 +5,8 @@
  */
 import { siteText, type LocalizedString } from './strings';
 
+export const EMAILS_PAGE = 'Automatic emails';
+
 /** The first match wins, so the longer ones come first. Also the order of pages in the list. */
 const PAGES: [prefix: string, page: string][] = [
   ['global', 'Every page'],
@@ -31,6 +33,7 @@ const PAGES: [prefix: string, page: string][] = [
   ['photos', 'Photo galleries'],
   ['registry', 'Registry'],
   ['notFound', 'Page not found'],
+  ['emails', EMAILS_PAGE],
 ];
 
 /** Parts of a key that only group others. */
@@ -85,6 +88,18 @@ const NAMES: Record<string, string> = {
   'home.identity.groupLabel': 'Choosing who you are, for screen readers',
   'home.identity.back': 'Choosing who you are: none of these',
   'home.identity.expired': 'Choosing who you are: took too long',
+  'emails.shared.greeting': 'Every email: greeting',
+  'emails.shared.date': 'Every email: date at the top',
+  'emails.shared.signOff': 'Every email: sign-off',
+  'emails.confirmation.moreDetails': 'Confirmation: link to the site',
+  'emails.confirmation.notAttending': 'Confirmation: not coming',
+  'emails.confirmation.attending': 'Confirmation: coming',
+  'emails.confirmation.closingAttending': 'Confirmation: closing, coming',
+  'emails.confirmation.closingNotAttending': 'Confirmation: closing, not coming',
+  'emails.confirmation.calendarBtn': 'Confirmation: calendar button',
+  'emails.confirmation.update': 'Confirmation: changing the answer',
+  'emails.saveTheDate.next': 'Save the date: what comes next',
+  'emails.saveTheDate.fullDate': 'Save the date: the date',
   'photos.band': 'Title of the section',
   'photos.saveReady': 'Download button, once ready on a phone',
 };

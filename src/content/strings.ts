@@ -116,6 +116,69 @@ export const siteText = {
   },
 
   // ─────────────────────────────────────────
+  // Automatic emails — sent by src/lib/email-templates.ts. A guest's email is in
+  // French only once all of its French is approved, `shared` included.
+  // ─────────────────────────────────────────
+  emails: {
+    shared: {
+      greeting: draft('Dear {guest name},', 'Bonjour {guest name},'),
+      date:     s('May 28–30, 2027', '28–30 mai 2027'),
+      signOff:  rich(draft('With love,\nMargaux & Sam', 'Avec toute notre affection,\nMargaux & Sam')),
+    },
+    confirmation: {
+      subject: draft(
+        'RSVP Confirmation — Margaux Ancel & Sam Gross · France Celebration',
+        'Confirmation de votre RSVP — Margaux Ancel & Sam Gross · Mariage en France'
+      ),
+      attending: rich(draft(
+        "We've received your RSVP — we're excited that you are **attending** our France celebration.",
+        'Nous avons bien reçu votre RSVP et nous sommes ravis que vous soyez **des nôtres** pour notre mariage en France.'
+      )),
+      notAttending: rich(draft(
+        "We've received your RSVP — we're sorry to miss you.",
+        'Nous avons bien reçu votre RSVP. Vous allez nous manquer.'
+      )),
+      moreDetails: rich(draft(
+        'For more details, visit [sargaux.com/france](/france).',
+        'Pour plus de détails, rendez-vous sur [sargaux.com/france](/france).'
+      )),
+      guestsHeading:     draft('Guests Attending', 'Invités présents'),
+      eventsHeading:     s('Events', 'Événements'),
+      activitiesHeading: s('Special Activities', 'Activités spéciales'),
+      dietaryHeading:    draft('Dietary Notes', 'Besoins alimentaires'),
+      dressCodeHeading:  s('Dress Code', 'Dress Code'),
+      dressCode: rich(draft(
+        'Wondering what to wear? [Dress code & inspiration →](/france/lookbook)',
+        'Vous vous demandez quoi porter ? [Inspiration & idées →](/france/lookbook)'
+      )),
+      calendar: rich(draft(
+        "Subscribe to your personalized calendar event feed and it'll stay up to date automatically.",
+        'Abonnez-vous à votre calendrier personnalisé : il se mettra à jour automatiquement.'
+      )),
+      calendarBtn: draft('Add to Calendar', 'Ajouter au calendrier'),
+      update: rich(draft(
+        'Need to update your response? [Update your RSVP](/france/rsvp).',
+        'Besoin de modifier votre réponse ? [Mettez à jour votre RSVP](/france/rsvp).'
+      )),
+      closingAttending:    rich(draft("We're so excited to celebrate with you!", 'Nous avons hâte de faire la fête avec vous !')),
+      closingNotAttending: rich(draft('We hope to see you another time.', 'Nous espérons vous voir à une autre occasion.')),
+    },
+    saveTheDate: {
+      subject: draft(
+        'Save the Date — Margaux Ancel & Sam Gross · France Celebration',
+        'Save the Date — Margaux Ancel & Sam Gross · Mariage en France'
+      ),
+      intro: rich(draft(
+        "We're getting married in France! Please save the date:",
+        'Nous nous marions en France ! Réservez la date :'
+      )),
+      // May 28, 2027 is a Friday.
+      fullDate: draft('Friday–Sunday, May 28–30, 2027', 'Du vendredi 28 au dimanche 30 mai 2027'),
+      next:     rich(draft('Formal invitation and details to follow.', 'L’invitation officielle et les détails suivront.')),
+    },
+  },
+
+  // ─────────────────────────────────────────
   // 404 page
   // ─────────────────────────────────────────
   notFound: {

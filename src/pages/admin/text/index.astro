@@ -23,6 +23,7 @@ const waiting = all.filter(frenchToDo).length;
   <p>What the website says, in English and French. A change is on the site as soon as you save it.</p>
   <p>
     Names, times and places of events are under <a href="/admin/events">Events</a>.
+    <a href="/admin/text/emails">See the automatic emails</a>.
     {waiting > 0 && !toDo && ' '}
     {waiting > 0 && !toDo && <a href="/admin/text?french=todo">French still to do: {waiting}</a>}
   </p>

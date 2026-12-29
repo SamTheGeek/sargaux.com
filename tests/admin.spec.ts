@@ -20,7 +20,7 @@ test.describe('Admin: send-stds', () => {
 
   test('returns 401 without Authorization header', async ({ request }) => {
     const res = await request.post('/api/admin/send-stds', {
-      data: { event: 'nyc' },
+      data: { event: 'france' },
     });
     expect(res.status()).toBe(401);
     const body = await res.json();
@@ -30,25 +30,25 @@ test.describe('Admin: send-stds', () => {
   test('returns 401 with wrong secret', async ({ request }) => {
     const res = await request.post('/api/admin/send-stds', {
       headers: { Authorization: 'Bearer wrong-secret' },
-      data: { event: 'nyc' },
+      data: { event: 'france' },
     });
     expect(res.status()).toBe(401);
   });
 
-  test('returns 400 with invalid event', async ({ request }) => {
+  test('returns 400 for New York, which is over', async ({ request }) => {
     const res = await request.post('/api/admin/send-stds', {
       headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
-      data: { event: 'invalid' },
+      data: { event: 'nyc' },
     });
     expect(res.status()).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/invalid event/i);
   });
 
-  test('returns 200 with nyc event (email send skipped — flag off)', async ({ request }) => {
+  test('returns 200 with france event (email send skipped — flag off)', async ({ request }) => {
     const res = await request.post('/api/admin/send-stds', {
       headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
-      data: { event: 'nyc' },
+      data: { event: 'france' },
     });
     expect(res.status()).toBe(200);
     const body = await res.json();
@@ -62,7 +62,7 @@ test.describe('Admin: send-email', () => {
 
   test('returns 401 without Authorization header', async ({ request }) => {
     const res = await request.post('/api/admin/send-email', {
-      data: { templateId: 'save-the-date-nyc', guestIds: ['some-id'] },
+      data: { templateId: 'save-the-date-france', guestIds: ['some-id'] },
     });
     expect(res.status()).toBe(401);
     const body = await res.json();
@@ -72,7 +72,7 @@ test.describe('Admin: send-email', () => {
   test('returns 401 with wrong secret', async ({ request }) => {
     const res = await request.post('/api/admin/send-email', {
       headers: { Authorization: 'Bearer wrong-secret' },
-      data: { templateId: 'save-the-date-nyc', guestIds: ['some-id'] },
+      data: { templateId: 'save-the-date-france', guestIds: ['some-id'] },
     });
     expect(res.status()).toBe(401);
   });
@@ -88,7 +88,7 @@ test.describe('Admin: send-email', () => {
   });
 
   test('returns 400 with missing or empty guestIds', async ({ request }) => {
-    for (const data of [{ templateId: 'save-the-date-nyc' }, { templateId: 'save-the-date-nyc', guestIds: [] }]) {
+    for (const data of [{ templateId: 'save-the-date-france' }, { templateId: 'save-the-date-france', guestIds: [] }]) {
       const res = await request.post('/api/admin/send-email', {
         headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
         data,
@@ -101,7 +101,7 @@ test.describe('Admin: send-email', () => {
   test('returns 200 with valid templateId and guestIds (email send skipped — flag off)', async ({ request }) => {
     const res = await request.post('/api/admin/send-email', {
       headers: { Authorization: `Bearer ${ADMIN_SECRET}` },
-      data: { templateId: 'save-the-date-nyc', guestIds: ['00000000-0000-0000-0000-000000000000'] },
+      data: { templateId: 'save-the-date-france', guestIds: ['00000000-0000-0000-0000-000000000000'] },
     });
     // 200 even if guestId isn't found (noEmail: 1, sent: 0)
     expect(res.status()).toBe(200);

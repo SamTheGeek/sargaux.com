@@ -2,6 +2,8 @@
 import { eq } from 'drizzle-orm';
 import * as s from '../src/db/schema';
 import type { Database } from '../src/db/client';
+import { sendSample } from '../src/lib/admin/automatic-emails';
+import { recordStore } from '../src/lib/store/records';
 import { EmailError, type EmailPayload } from '../src/lib/email';
 import { contentHash, reviewDraft, sendNext, type Sender } from '../src/lib/guest-email';
 import { resetRateLimitsForTests } from '../src/lib/rate-limit';
@@ -287,4 +289,19 @@ test('someone who changes while the others are being emailed is not emailed', as
     await db.update(s.guests).set({ disabledFranceAt: null, isStaff: false, email, lastName }).where(eq(s.guests.id, order[1].id));
     resetRateLimitsForTests();
   }
+});
+
+test('a test of an automatic email goes to the two of us, with the text as it is saved', async ({ db }) => {
+  await setUp(db);
+  await recordStore.update('siteText', 'emails.confirmation.closingAttending', { fr: 'À très vite !', frenchStatus: 'check' }, { channel: 'admin' });
+  const mail: EmailPayload[] = [];
+  const fake: Sender = async (payload) => (mail.push(payload), 'fake');
+  expect(await sendSample('coming', 'fr', fake)).toEqual(['Margaux', 'Sam']);
+  expect(mail.map((one) => one.to)).toEqual(['margaux@example.com', 'sam@example.com']);
+  expect(mail[1].text).toContain('Bonjour Samuel Gross,');
+  expect(mail[1].text).toContain('À très vite !');
+
+  process.env[FLAG] = 'false';
+  await expect(sendSample('coming', 'fr', fake)).rejects.toThrow(/turned off/);
+  expect(mail).toHaveLength(2);
 });

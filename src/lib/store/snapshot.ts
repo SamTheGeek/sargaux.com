@@ -178,12 +178,12 @@ export async function loadSnapshot(db: Database): Promise<Snapshot> {
         .from(budgetAssumptions)
         .where(eq(budgetAssumptions.key, 'nightlyRepayment'));
 
-      const textRows = await tx.select({ key: siteText.key, en: siteText.en, fr: siteText.fr }).from(siteText);
+      const textRows = await tx.select({ key: siteText.key, en: siteText.en, fr: siteText.fr, frenchStatus: siteText.frenchStatus }).from(siteText);
 
       const choices = Map.groupBy(choiceRows, (row) => `${row.guestId}|${row.wedding}`);
       return {
         nightlyRoomPrice: price?.value ?? DEFAULT_ASSUMPTIONS.nightlyRepayment,
-        siteText: Object.fromEntries(textRows.map(({ key, en, fr }) => [key, { en, fr }])),
+        siteText: Object.fromEntries(textRows.map(({ key, ...text }) => [key, text])),
         guests: toSnapshotGuests(guestRows),
         events: eventRows.map(toEventRecord).sort(compareEvents),
         answers: answerRows.map((row) => ({

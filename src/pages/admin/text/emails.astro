@@ -1,0 +1,76 @@
+---
+/** The automatic emails, whole. Their words are edited one by one under Site text. */
+import { EMAILS_PAGE } from '../../../content/text-names';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { isSample, sampleEmail, SAMPLES, type Sample } from '../../../lib/admin/automatic-emails';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const asked = Astro.url.searchParams.get('email');
+const sample: Sample = isSample(asked) ? asked : 'coming';
+const lang = Astro.url.searchParams.get('lang') === 'fr' ? 'fr' : 'en';
+const { frenchReady, compose } = await sampleEmail(sample, lang);
+const email = compose('Odile Fournel');
+const words = `/admin/text?page=${encodeURIComponent(EMAILS_PAGE)}`;
+---
+
+<AdminLayout title={EMAILS_PAGE} section="/admin/text">
+  <p><a href={words}>Edit the words</a></p>
+  <h1>{EMAILS_PAGE}</h1>
+  <p>Guests in France and Canada get these in French, everyone else in English.</p>
+  {
+    !frenchReady && (
+      <p class="admin-notice">
+        This email goes to everyone in English for now. It goes out in French once <a href={`${words}&french=todo`}>all of its French</a> is marked “Ready”.
+      </p>
+    )
+  }
+  <form method="get" class="admin-filters">
+    <label>
+      Email
+      <select name="email">
+        {Object.entries(SAMPLES).map(([value, label]) => <option value={value} selected={value === sample}>{label}</option>)}
+      </select>
+    </label>
+    <label>
+      Language
+      <select name="lang">
+        <option value="en">English</option>
+        <option value="fr" selected={lang === 'fr'}>French</option>
+      </select>
+    </label>
+    <button type="submit" class="btn btn-outline admin-small">Show</button>
+  </form>
+  <h2 lang={lang}>{email.subject}</h2>
+  <iframe class="email-preview" title="The email" sandbox="" srcdoc={email.html}></iframe>
+  <p class="admin-detail">An example, with a made-up guest and the events guests can see now.</p>
+  <div class="admin-actions">
+    <button type="button" class="btn btn-primary" id="email-test" data-sample={sample} data-lang={lang}>Send this to Sam and Margaux</button>
+  </div>
+  <p class="admin-status" id="email-status" role="status"></p>
+</AdminLayout>
+
+<style>
+  .email-preview {
+    width: 100%;
+    height: 40rem;
+    border: 1px solid var(--color-text-muted);
+    background: #fff;
+  }
+</style>
+
+<script>
+  import { onPress, post } from '../../../scripts/admin-access';
+
+  const button = document.querySelector<HTMLButtonElement>('#email-test');
+  const status = document.querySelector<HTMLElement>('#email-status');
+  if (button && status) {
+    onPress(button, status, async () => {
+      const { sample, lang } = button.dataset;
+      const { sentTo } = await post<{ sentTo: string[] }>('/api/admin/email/test-automatic', { sample, lang });
+      status.textContent = `Sent to ${sentTo.join(' and ')}.`;
+    });
+  }
+</script>

@@ -6,7 +6,13 @@ import { siteText, strings, type SiteStrings } from './strings';
 import { fillShared } from './text-values';
 
 /** Edited entries by key, such as `france.faq.items.wifi.a`. */
-export type SavedText = Record<string, { en: string; fr: string }>;
+export interface SavedEntry {
+  en: string;
+  fr: string;
+  /** Left out: as the code has it. */
+  frenchStatus?: 'ready' | 'check' | 'needed';
+}
+export type SavedText = Record<string, SavedEntry>;
 
 const built = new WeakMap<SavedText, SiteStrings>();
 
@@ -18,7 +24,9 @@ export function withSaved(saved: SavedText): SiteStrings {
       if (!node || typeof node !== 'object') return node;
       if ('en' in node && typeof node.en === 'string') {
         const edit = Object.hasOwn(saved, path) ? saved[path] : undefined;
-        return edit ? { ...node, en: edit.en, fr: edit.fr } : node;
+        if (!edit) return node;
+        const { en, fr, frenchStatus } = edit;
+        return { ...node, en, fr, ...(frenchStatus && { french: frenchStatus === 'ready' ? undefined : frenchStatus }) };
       }
       const entries = Object.entries(node).map(([part, value]) => [part, walk(value, path ? `${path}.${part}` : part)] as const);
       return Array.isArray(node) ? entries.map(([, value]) => value) : Object.fromEntries(entries);
