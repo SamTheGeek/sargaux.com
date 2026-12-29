@@ -15,7 +15,7 @@ export async function people(db: Database) {
 
 export async function linkToken(db: Database, adminId: string): Promise<string> {
   const link = await createEnrollmentLink(db, LOCAL_SITE, adminId, null);
-  return new URL(link!).hash.slice(1);
+  return new URL(link!.link).hash.slice(1);
 }
 
 /** Runs the whole enrollment; returns the final response. */

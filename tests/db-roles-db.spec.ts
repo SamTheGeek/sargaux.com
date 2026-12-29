@@ -25,7 +25,7 @@ async function tablesWith(owner: Database, role: string, privilege: string, chec
 }
 
 test('the MCP login can work with the data but never delete, rewrite history or read secrets', async ({ db }) => {
-  const [admin] = await db.insert(s.admins).values({ name: 'Robin', webauthnUserId: new Uint8Array([1]) }).returning();
+  const [admin] = await db.insert(s.admins).values({ name: 'Robin', role: 'owner', webauthnUserId: new Uint8Array([1]) }).returning();
   const [home] = await db.insert(s.households).values({}).returning();
 
   await asRole(db, 'mcp-role.sql', async (mcp, role) => {
@@ -74,6 +74,26 @@ test('the MCP login can work with the data but never delete, rewrite history or 
     await refused(mcp.update(s.emailDrafts).set({ wedding: 'nyc' }));
     await refused(mcp.update(s.emailDrafts).set({ language: 'fr' }));
     await refused(mcp.insert(s.emailSends).values({ draftId: randomUUID(), guestId: guest.id, status: 'pending' }));
+  });
+});
+
+test('the viewers’ login reads its five views, and can change nothing even through them', async ({ db }) => {
+  await db.insert(s.events).values({ wedding: 'france', name: 'Dinner', showOnWebsite: true });
+  await asRole(db, 'viewer-role.sql', async (viewer, role) => {
+    const { rows } = await db.execute<{ name: string }>(sql`
+      select relname as name from pg_class where relkind in ('r', 'v') and relnamespace in ('public'::regnamespace, 'drizzle'::regnamespace)
+        and has_any_column_privilege(${role}, oid, 'select, insert, update, references') order by relname collate "C"`);
+    const views = ['viewer_answers', 'viewer_event_choices', 'viewer_events', 'viewer_guests', 'viewer_nights'];
+    expect(rows.map((row) => row.name)).toEqual(views);
+    for (const never of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) expect(await tablesWith(db, role, never)).toEqual([]);
+
+    expect(await viewer.select().from(s.viewerEvents)).toHaveLength(1);
+    await refused(viewer.select().from(s.guests));
+    await refused(viewer.select().from(s.expenses));
+    // Postgres lets a simple view be written through, so the grant has to say no as well.
+    await viewer.execute(sql`set default_transaction_read_only = off`);
+    await refused(viewer.execute(sql`update viewer_events set name = 'x'`));
+    await refused(viewer.execute(sql`delete from viewer_events`));
   });
 });
 

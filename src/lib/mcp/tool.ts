@@ -45,6 +45,9 @@ export const readTool = <S extends z.ZodType>(tool: Definition<S>): Tool => ({
   ...tool,
 });
 
+/** For parents. Reads only the `viewer_…` views: its database login can see nothing else. */
+export const viewerTool = <S extends z.ZodType>(tool: Definition<S>): Tool => ({ ...readTool(tool), scope: 'guests:read' });
+
 export const changeTool = <S extends z.ZodType>(
   tool: Definition<S> & { destructive?: boolean; openWorld?: boolean }
 ): Tool => ({ scope: 'wedding:write', destructive: true, openWorld: false, ...tool });

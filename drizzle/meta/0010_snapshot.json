@@ -1,5 +1,5 @@
 {
-  "id": "4cc99437-ac9c-40d7-95a0-3ba4cea112da",
+  "id": "02043d02-1aab-4423-be04-e145d88ed7e2",
   "prevId": "e9343783-baab-4db1-979a-ca32fec63cc2",
   "version": "7",
   "dialect": "postgresql",
@@ -241,6 +241,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'viewer'"
+        },
         "guest_id": {
           "name": "guest_id",
           "type": "uuid",
@@ -274,7 +281,23 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "admins_guest_idx": {
+          "name": "admins_guest_idx",
+          "columns": [
+            {
+              "expression": "guest_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "admins_guest_id_guests_id_fk": {
           "name": "admins_guest_id_guests_id_fk",
@@ -293,7 +316,16 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "admins_role": {
+          "name": "admins_role",
+          "value": "\"admins\".\"role\" in ('owner', 'viewer')"
+        },
+        "admins_viewer_is_a_guest": {
+          "name": "admins_viewer_is_a_guest",
+          "value": "\"admins\".\"role\" = 'owner' or \"admins\".\"guest_id\" is not null"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.audit_log": {
@@ -3300,65 +3332,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.site_text": {
-      "name": "site_text",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "en": {
-          "name": "en",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fr": {
-          "name": "fr",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "french_status": {
-          "name": "french_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ready'"
-        },
-        "notes": {
-          "name": "notes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.vendors": {
       "name": "vendors",
       "schema": "",
@@ -3537,7 +3510,330 @@
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
+  "views": {
+    "public.viewer_answers": {
+      "columns": {
+        "guest_id": {
+          "name": "guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wedding": {
+          "name": "wedding",
+          "type": "wedding",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attending": {
+          "name": "attending",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "staying_friday": {
+          "name": "staying_friday",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "staying_saturday": {
+          "name": "staying_saturday",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nights_unknown": {
+          "name": "nights_unknown",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n    select a.guest_id, a.wedding, a.attending, a.answered_at, a.staying_friday, a.staying_saturday,\n      not a.staying_friday and not a.staying_saturday\n        and s.details ->> 'accommodation' is distinct from 'no'\n        and not coalesce(s.payload @> jsonb_build_object('answers', jsonb_build_array(\n          jsonb_build_object('guestId', a.guest_id, 'stayingFriday', false, 'stayingSaturday', false))), false) as nights_unknown\n    from rsvp_answers a\n    join rsvp_submissions s on s.id = a.submission_id\n    join viewer_guests g on g.id = a.guest_id\n    where case a.wedding when 'nyc' then g.invited_nyc else g.invited_france end",
+      "name": "viewer_answers",
+      "schema": "public",
+      "isExisting": false,
+      "with": {
+        "securityBarrier": true
+      },
+      "materialized": false
+    },
+    "public.viewer_event_choices": {
+      "columns": {
+        "guest_id": {
+          "name": "guest_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wedding": {
+          "name": "wedding",
+          "type": "wedding",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "definition": "\n    select c.guest_id, c.event_id, e.wedding\n    from rsvp_event_choices c\n    join events e on e.id = c.event_id\n    join viewer_guests g on g.id = c.guest_id\n    where c.attending and e.removed_at is null\n      and case e.wedding when 'nyc' then g.invited_nyc else g.invited_france end",
+      "name": "viewer_event_choices",
+      "schema": "public",
+      "isExisting": false,
+      "with": {
+        "securityBarrier": true
+      },
+      "materialized": false
+    },
+    "public.viewer_events": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wedding": {
+          "name": "wedding",
+          "type": "wedding",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "time": {
+          "name": "time",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "\n    select id, wedding, type, name, date, time from events\n    where removed_at is null and show_on_website",
+      "name": "viewer_events",
+      "schema": "public",
+      "isExisting": false,
+      "with": {
+        "securityBarrier": true
+      },
+      "materialized": false
+    },
+    "public.viewer_guests": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "household_id": {
+          "name": "household_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_name": {
+          "name": "last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invitation_title": {
+          "name": "invitation_title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aka": {
+          "name": "aka",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "groups": {
+          "name": "groups",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_plus_one": {
+          "name": "is_plus_one",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_child": {
+          "name": "is_child",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_baby": {
+          "name": "is_baby",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_nyc": {
+          "name": "invited_nyc",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_france": {
+          "name": "invited_france",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "declined_by_hand": {
+          "name": "declined_by_hand",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dietary": {
+          "name": "dietary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mailing_address": {
+          "name": "mailing_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "apartment": {
+          "name": "apartment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country": {
+          "name": "country",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "room_paid": {
+          "name": "room_paid",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "room_paid_on": {
+          "name": "room_paid_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "\n    select g.id, g.household_id, g.first_name, g.last_name, g.invitation_title, g.aka, g.groups,\n      g.is_plus_one, g.is_child, g.is_baby,\n      g.invited_nyc and g.disabled_nyc_at is null as invited_nyc,\n      g.invited_france and g.disabled_france_at is null as invited_france,\n      coalesce(g.notion_rsvp_status = 'Declined', false)\n        and not exists (select from rsvp_answers a where a.guest_id = g.id) as declined_by_hand,\n      g.dietary, g.email, g.mailing_address, g.apartment, g.country,\n      case when g.invited_france and g.disabled_france_at is null then g.room_paid end as room_paid,\n      case when g.invited_france and g.disabled_france_at is null then g.room_paid_on end as room_paid_on\n    from guests g\n    where g.removed_at is null and not g.is_test and not g.is_staff",
+      "name": "viewer_guests",
+      "schema": "public",
+      "isExisting": false,
+      "with": {
+        "securityBarrier": true
+      },
+      "materialized": false
+    },
+    "public.viewer_nights": {
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wedding": {
+          "name": "wedding",
+          "type": "wedding",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date": {
+          "name": "date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bed_cap": {
+          "name": "bed_cap",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "charges": {
+          "name": "charges",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price": {
+          "name": "price",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "definition": "\n    select d.id, d.wedding, d.name, d.date, d.bed_cap,\n      (select count(*)::int from expenses x\n        where x.day_id = d.id and x.removed_at is null and not x.excluded and x.pricing_rule = 'Per housed guest') as charges,\n      (select value::double precision from budget_assumptions where key = 'nightlyRepayment') as price\n    from days d\n    where d.removed_at is null and d.bed_cap is not null",
+      "name": "viewer_nights",
+      "schema": "public",
+      "isExisting": false,
+      "with": {
+        "securityBarrier": true
+      },
+      "materialized": false
+    }
+  },
   "_meta": {
     "columns": {},
     "schemas": {},

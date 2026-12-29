@@ -13,7 +13,7 @@ import { admins, oauthClients, oauthGrants, oauthTokens } from '../../db/schema'
 import type { Site } from '../admin/site';
 import { hashToken, isTokenShaped, newToken } from '../admin/tokens';
 import { timingSafeEqualString } from '../hmac';
-import { ACCESS_SECONDS, REFRESH_SECONDS, isMcpResource, mcpResource } from './config';
+import { ACCESS_SECONDS, REFRESH_SECONDS, VIEWER_SCOPES, isMcpResource, mcpResource } from './config';
 
 export type TokenError =
   | 'invalid_request'
@@ -95,7 +95,10 @@ export async function exchangeToken(site: Site, form: URLSearchParams): Promise<
       return refuse('invalid_grant');
     }
     const asked = form.get('scope')?.split(' ').filter((scope) => scope && scope !== 'offline_access') ?? [];
-    if (!asked.every((scope) => grant.scopes.includes(scope))) return refuse('invalid_scope');
+    // A viewer's app was given less than it asked for, and may ask for its first list again.
+    // It still gets only what was granted, and the answer says so.
+    const viewer = VIEWER_SCOPES.some((scope) => grant.scopes.includes(scope));
+    if (!viewer && !asked.every((scope) => grant.scopes.includes(scope))) return refuse('invalid_scope');
 
     const access = newToken();
     const refresh = newToken();

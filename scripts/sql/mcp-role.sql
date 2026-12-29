@@ -40,7 +40,7 @@ grant select, insert on audit_log, rsvp_submissions to :"role";
 grant update (notes) on rsvp_submissions to :"role";
 
 -- Names for "who did this". Not the WebAuthn handle, so name the columns when selecting.
-grant select (id, name, guest_id, disabled_at) on admins to :"role";
+grant select (id, name, role, guest_id, disabled_at) on admins to :"role";
 
 -- Email: draft and test, never approve or send.
 grant select on email_sends to :"role";
