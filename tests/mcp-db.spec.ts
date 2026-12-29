@@ -318,11 +318,16 @@ test.describe('changing', () => {
     expect((await stored()).frenchStatus).toBe('ready');
     expect((await app.tool('undo_change', { batchId: given.applied.batchId })).isError).toBe(true);
 
+    // Nor by undoing Sam's own removal of one.
+    await recordStore.update('siteText', key, { en: 'Go to https://example.net' }, { channel: 'admin' });
+    const removal = await recordStore.update('siteText', key, { en: 'Stay.' }, { channel: 'admin' });
+    expect((await app.tool('undo_change', { batchId: removal.batchId })).error).toContain('/admin/text');
+
     // Links to our own pages are fine, and so is one Sam or Margaux put there.
-    await app.twice('edit_site_text', { key, english: 'Yes, see [Travel](/france/travel).' });
+    await app.twice('edit_site_text', { key, english: 'Yes, see [Travel](/france/travel) or https://sargaux.com/france. Free from 10.30am, 2.5 km away, etc.' });
     await recordStore.update('siteText', key, { en: 'See [here](https://example.com/a).' }, { channel: 'admin' });
     await app.twice('edit_site_text', { key, english: 'Look [here](https://example.com/a).' });
-    for (const link of ['[a](https://example.com/b)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org', '[a]\u200B(https://example.org)', '[a](ht\u200Btps://example.org)', 'ht\u00ADtps://example.org', 'x@example.org']) {
+    for (const link of ['[a](https://example.com/b)', '[a](mailto:x@example.org)', 'www.example.org', 'HTTPS://example.org', '[a]\u200B(https://example.org)', '[a](ht\u200Btps://example.org)', 'ht\u00ADtps://example.org', 'x@example.org', 'example.org', 'example\uFF0Eorg', 'exam\u034Fple.org', 'https://sargaux.com.example.org', 'https://sargaux.com/,https://example.org', 'https://sargaux.com@example.org']) {
       expect((await app.tool('edit_site_text', { key, english: `Go to ${link}` })).error, link).toContain('/admin/text');
     }
 
@@ -331,7 +336,7 @@ test.describe('changing', () => {
     const half = await app.tool('edit_site_text', { key: 'france.rsvp.deadlineDate', english: 'https://example.org' });
     expect(half.error).toContain('/admin/text');
     await app.twice('edit_site_text', { key, english: 'By [now](http{France RSVP deadline}' });
-    expect((await app.tool('edit_site_text', { key: 'france.rsvp.deadlineDate', english: 's://example.org)' })).error).toContain('/admin/text');
+    expect((await app.tool('edit_site_text', { key: 'france.rsvp.deadlineDate', english: 's://localhost)' })).error).toContain('/admin/text');
 
     const refused: Record<string, unknown>[] = [
       { key }, { key: 'nope', english: 'x' }, { key, french: 'Oui' }, { key, frenchFrom: 'person', english: 'x' },

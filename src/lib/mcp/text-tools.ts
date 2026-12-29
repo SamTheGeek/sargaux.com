@@ -3,15 +3,15 @@
  * in `src/lib/store/site-text.ts`, as on /admin/text.
  */
 import { z } from 'astro/zod';
-import { withSaved, type SavedText } from '../../content/site-text';
 import { TEXT_ENTRIES } from '../../content/text-names';
 import { placeholdersIn } from '../../content/text-values';
+import { getDb } from '../../db/client';
 import { frenchToDo, isTimeOrDate, loadText, loadTexts, placeholdersFor, type SiteText } from '../admin/texts';
 import { textTitle } from '../admin/tables';
 import { normalize } from '../normalize';
-import { textBlocks, textPlain } from '../text-markdown';
 import { hash } from '../store/changes';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
+import { refuseNewAddress } from '../store/outside-links';
 import { recordStore } from '../store/records';
 import { settleText } from '../store/site-text';
 import { page, paged, search } from './inputs';
@@ -20,30 +20,6 @@ import { twoStep } from './two-step';
 
 const PAGES = [...new Set(TEXT_ENTRIES.map((entry) => entry.page))];
 const TIME_NOTE = 'These are only the words on the page. The RSVP form and calendars use the event itself, which may need the same change.';
-
-/** Web and email addresses as a guest would read them. */
-const ADDRESS = /(?:https?:|mailto:|www\.)[^\s)]*|[^\s()@]+@[^\s()@]+\.[^\s()@]+/gi;
-
-/**
- * Every place outside this site that the site's text leads to or spells out. It reads
- * the finished text through the page's own renderer, with deadlines filled in and
- * invisible characters gone, so nothing can look different here than it does to guests.
- */
-function outsideAddresses(saved: SavedText): Set<string> {
-  const found = new Set<string>();
-  const walk = (node: unknown): void => {
-    if (!node || typeof node !== 'object') return;
-    if (!('en' in node && typeof node.en === 'string' && 'fr' in node && typeof node.fr === 'string')) return Object.values(node).forEach(walk);
-    for (const text of [node.en, node.fr]) {
-      for (const [, url] of textBlocks(text).matchAll(/<a href="([^"]*)"/g)) if (!url.startsWith('/')) found.add(url);
-      for (const [address] of `${text}\n${textPlain(text)}`.replace(/\p{Cf}/gu, '').matchAll(ADDRESS)) {
-        if (!/^https:\/\/sargaux\.com(\/|$)/.test(address)) found.add(address);
-      }
-    }
-  };
-  walk(withSaved(saved));
-  return found;
-}
 
 const shown = (text: SiteText) => ({
   key: text.key,
@@ -99,7 +75,7 @@ export const editSiteText = changeTool({
 Give only the languages that change. Never change French nobody asked about.
 When the English changes, always bring up the French. If it is simple (a label, a button, or one short factual sentence), offer a translation, show it, and use it only if they agree. Match the site: "vous", and the words nearby texts use. For anything else (several sentences, humor, feeling, idiom, or instructions guests must follow), ask them for the French, and don't draft it unless they ask. If they don't have it yet, save only the English; the French stays and is marked to check.
 frenchFrom says who wrote the French: "person" only if they gave you those exact words, otherwise "assistant", even if they agreed to it. Yours is marked to check.
-Keep every {placeholder}. Text whose format is markdown can hold **bold**, *italic*, [links](/france/travel) and "- " lists. A new link to another website, or to an email address, can only be added on /admin/text. This text is public: never put a guest's name, an address or a door code in it.`,
+Keep every {placeholder}. Text whose format is markdown can hold **bold**, *italic*, [links](/france/travel) and "- " lists. A new web or email address can only be added on /admin/text. This text is public: never put a guest's name, an address or a door code in it.`,
   input: z.strictObject({
     key: z.string().min(1).max(200).describe('From find_site_text'),
     english: z.string().max(10_000).optional(),
@@ -119,16 +95,6 @@ Keep every {placeholder}. Text whose format is markdown can hold **bold**, *ital
     if (!text) throw new InvalidChangeError("That text doesn't exist. find_site_text gives the keys.");
     if (frenchStillRight && text.frenchStatus !== 'ready') throw new InvalidChangeError('The French of this text isn’t approved yet, so it can’t still be right.');
 
-    // The code goes to the assistant, so nothing proves a person agreed. A guest's message that
-    // tricks it must not be able to send other guests to someone else's website.
-    // Checked over the whole site, since a deadline is filled into other texts.
-    const saved: SavedText = Object.fromEntries((await loadTexts()).map((one) => [one.key, { en: one.en, fr: one.fr }]));
-    const known = outsideAddresses(saved);
-    const next = outsideAddresses({ ...saved, [key]: { en: english ?? text.en, fr: french ?? text.fr } });
-    if ([...next].some((address) => !known.has(address))) {
-      throw new InvalidChangeError('A new link to another website or an email address can only be added by Sam or Margaux, on /admin/text.');
-    }
-
     const status = frenchStillRight || frenchFrom === 'person' ? 'ready' : frenchFrom === 'assistant' ? 'check' : undefined;
     const values = {
       ...(english !== undefined && { en: english }),
@@ -140,6 +106,8 @@ Keep every {placeholder}. Text whose format is markdown can hold **bold**, *ital
     return twoStep(context, 'edit_site_text', input, {
       async preview() {
         const next = { ...now, ...settleText(now, values) };
+        // The store refuses it again when it saves.
+        await refuseNewAddress(getDb(), key, next);
         const same = (['en', 'fr', 'frenchStatus'] as const).every((column) => next[column] === now[column]);
         const after = shown({ ...text, ...next } as SiteText);
         return {
