@@ -179,7 +179,8 @@ export async function sendTest(draftId: string, actor: Actor, send: Sender): Pro
     .select({ admin: admins.name, firstName: guests.firstName, lastName: guests.lastName, invitationTitle: guests.invitationTitle, email: guests.email })
     .from(admins)
     .leftJoin(guests, and(eq(guests.id, admins.guestId), isNull(guests.removedAt)))
-    .where(isNull(admins.disabledAt))
+    // Never the parents: they are in `admins` too, with an address of their own.
+    .where(and(eq(admins.role, 'owner'), isNull(admins.disabledAt)))
     .orderBy(asc(admins.name));
   const missing = people.filter((person) => !person.email?.trim()).map((person) => person.admin);
   if (people.length === 0 || missing.length > 0) {

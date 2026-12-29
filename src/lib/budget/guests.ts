@@ -37,7 +37,7 @@ export const declinedByHand = (guest: Pick<GuestFacts, 'notionRsvpStatus' | 'rep
 export function isPending(
   guest: Pick<GuestFacts, 'notionRsvpStatus' | 'replies' | 'eventIds'>,
   wedding: Wedding,
-  events: ReadonlyMap<string, EventFacts>,
+  events: ReadonlyMap<string, Pick<EventFacts, 'wedding'>>,
   rule: CountingRules['pending']
 ): boolean {
   if (rule === 'notion-status') return PENDING_STATUSES.includes(guest.notionRsvpStatus ?? '');

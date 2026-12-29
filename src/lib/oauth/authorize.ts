@@ -4,9 +4,10 @@ import { oauthClients, oauthGrants, oauthTokens } from '../../db/schema';
 import { eq } from 'drizzle-orm';
 import { logAccess } from '../admin/audit';
 import type { Site } from '../admin/site';
+import type { PersonSession } from '../store/contract';
 import { hashToken, newToken } from '../admin/tokens';
 import { resolveClient, type Client } from './clients';
-import { ALL_SCOPES, APP_NAMES, CODE_SECONDS, appForRedirect, isMcpResource, mcpResource, type Scope } from './config';
+import { ALL_SCOPES, APP_NAMES, CODE_SECONDS, VIEWER_SCOPES, appForRedirect, isMcpResource, mcpResource, type Scope } from './config';
 
 export interface AuthorizeRequest {
   client: Client;
@@ -40,6 +41,7 @@ export function answerUrl(
 export async function checkAuthorizeRequest(
   site: Site,
   params: URLSearchParams,
+  role: PersonSession['role'],
   resolve: (id: string) => Promise<Client | null> = resolveClient
 ): Promise<CheckedRequest> {
   if (new Set(params.keys()).size !== [...params.keys()].length) {
@@ -67,7 +69,8 @@ export async function checkAuthorizeRequest(
   if (!isMcpResource(site, params.get('resource') ?? '')) return error('invalid_target');
 
   const asked = params.get('scope')?.split(' ').filter(Boolean) ?? [];
-  const scopes = asked.length ? ALL_SCOPES.filter((scope) => asked.includes(scope)) : ALL_SCOPES;
+  const scopes =
+    role === 'viewer' ? VIEWER_SCOPES : asked.length ? ALL_SCOPES.filter((scope) => asked.includes(scope)) : ALL_SCOPES;
   if (scopes.length === 0) return error('invalid_scope');
   return { kind: 'ok', request: { client, redirectUri, scopes, codeChallenge, state } };
 }

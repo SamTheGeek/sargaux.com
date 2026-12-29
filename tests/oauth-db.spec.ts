@@ -112,7 +112,7 @@ test.describe('connecting an app', () => {
   test('an unknown app or return address is never redirected to', async ({ db }) => {
     await people(db);
     const { client_id } = await registerClaude();
-    const check = (params: URLSearchParams) => checkAuthorizeRequest(LOCAL_SITE, params);
+    const check = (params: URLSearchParams) => checkAuthorizeRequest(LOCAL_SITE, params, 'owner');
     const twice = query(client_id, newVerifier());
     twice.append('redirect_uri', 'https://evil.example/cb');
     for (const params of [
@@ -136,7 +136,7 @@ test.describe('connecting an app', () => {
     test(`a request with ${why} goes back as ${error}`, async ({ db }) => {
       await people(db);
       const { client_id } = await registerClaude();
-      const checked = await checkAuthorizeRequest(LOCAL_SITE, query(client_id, newVerifier(), change));
+      const checked = await checkAuthorizeRequest(LOCAL_SITE, query(client_id, newVerifier(), change), 'owner');
       expect(checked).toMatchObject({ kind: 'redirect' });
       const sent = new URL((checked as { location: string }).location);
       expect(sent.href.startsWith(`${REDIRECT}?`)).toBe(true);
@@ -153,7 +153,7 @@ test.describe('connecting an app', () => {
         return { client_id: CIMD, client_name: 'x', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none' };
       });
     const verifier = newVerifier();
-    const checked = await checkAuthorizeRequest(LOCAL_SITE, query(CIMD, verifier, { scope: 'wedding:read offline_access' }), resolve);
+    const checked = await checkAuthorizeRequest(LOCAL_SITE, query(CIMD, verifier, { scope: 'wedding:read offline_access' }), 'owner', resolve);
     if (checked.kind !== 'ok') throw new Error(checked.kind);
     const code = new URL(await approve(LOCAL_SITE, sam.id, checked.request)).searchParams.get('code')!;
     await resolve(CIMD);
@@ -251,12 +251,12 @@ test.describe('codes', () => {
 
 test.describe('refresh tokens', () => {
   test('an old one shown again ends the connection, new tokens included', async ({ db }) => {
-    const { tokens, refresh } = await connected(db);
+    const { tokens, refresh, sam } = await connected(db);
     const second = (await refresh(tokens.refresh_token)).body;
     expect((await refresh(tokens.refresh_token)).body.error).toBe('invalid_grant');
     expect((await refresh(second.refresh_token)).body.error).toBe('invalid_grant');
     expect(await call(second.access_token)).toMatchObject({ status: 401 });
-    expect((await listAccess()).apps).toHaveLength(0);
+    expect((await listAccess({ adminId: sam.id, role: 'owner' })).apps).toHaveLength(0);
   });
 
   test('one presented by another client ends the connection', async ({ db }) => {
@@ -310,8 +310,8 @@ test.describe('calling /mcp', () => {
 
 test.describe('disconnecting', () => {
   test('from the security screen', async ({ db }) => {
-    const { tokens, browser } = await connected(db);
-    const [app] = (await listAccess()).apps;
+    const { tokens, browser, sam } = await connected(db);
+    const [app] = (await listAccess({ adminId: sam.id, role: 'owner' })).apps;
     expect(app).toMatchObject({ owner: 'Sam', name: 'Claude' });
     expect((await browser.post(revokeAccess, { kind: 'app', id: app.id })).status).toBe(200);
     expect(await call(tokens.access_token)).toMatchObject({ status: 401 });

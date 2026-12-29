@@ -3,6 +3,8 @@ import type { Executor } from '../../db/client';
 import { auditLog } from '../../db/schema';
 
 export type AccessAction =
+  | 'access.viewer-added'
+  | 'access.viewer-removed'
   | 'access.link-created'
   | 'access.passkey-added'
   | 'access.passkey-revoked'
@@ -21,7 +23,7 @@ export async function logAccess(
     action: AccessAction;
     /** Null when the local script did it. */
     adminId: string | null;
-    table: 'admin_enrollments' | 'passkeys' | 'admin_sessions' | 'oauth_grants';
+    table: 'admins' | 'admin_enrollments' | 'passkeys' | 'admin_sessions' | 'oauth_grants';
     rowKey: string;
     detail?: Record<string, unknown>;
   }

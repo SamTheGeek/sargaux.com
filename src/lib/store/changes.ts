@@ -170,7 +170,7 @@ export class ChangeBatch {
   private async requireOpenEmail(guestId: string): Promise<void> {
     if (['admin', 'script'].includes(this.actor.channel)) return;
     const { admins } = schema;
-    const [admin] = await this.tx.select({ id: admins.id }).from(admins).where(eq(admins.guestId, guestId));
+    const [admin] = await this.tx.select({ id: admins.id }).from(admins).where(and(eq(admins.guestId, guestId), eq(admins.role, 'owner')));
     if (admin) throw new InvalidChangeError('This email address can only be changed by Sam or Margaux.');
   }
 

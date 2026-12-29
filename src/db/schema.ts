@@ -31,6 +31,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  pgView,
   primaryKey,
   text,
   timestamp,
@@ -492,16 +493,30 @@ export const seats = pgTable(
 // ── Sign-in for Sam and Margaux ─────────────────────────────────────────────
 // Every token and code below is stored as a SHA-256 hash, never as issued.
 
-export const admins = pgTable('admins', {
-  id: id(),
-  name: text('name').notNull(),
-  /** Their own guest row, so an admin sign-in can also issue the guest cookie. */
-  guestId: uuid('guest_id').references(() => guests.id),
-  /** Random WebAuthn user handle. */
-  webauthnUserId: bytea('webauthn_user_id').notNull(),
-  ...stamps(),
-  disabledAt: at('disabled_at'),
-});
+/** `owner` is Sam and Margaux. `viewer` may only connect an app that reads guests and RSVPs. */
+export const ROLES = ['owner', 'viewer'] as const;
+
+/** Everyone with a passkey. **Not everyone here is an admin**: check `role`. */
+export const admins = pgTable(
+  'admins',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    /** The least by default, so a row added carelessly opens nothing. */
+    role: text('role', { enum: ROLES }).notNull().default('viewer'),
+    /** Their own guest row, so signing in can also issue the guest cookie. */
+    guestId: uuid('guest_id').references(() => guests.id),
+    /** Random WebAuthn user handle. */
+    webauthnUserId: bytea('webauthn_user_id').notNull(),
+    ...stamps(),
+    disabledAt: at('disabled_at'),
+  },
+  (t) => [
+    uniqueIndex('admins_guest_idx').on(t.guestId),
+    check('admins_role', sql`${t.role} in ('owner', 'viewer')`),
+    check('admins_viewer_is_a_guest', sql`${t.role} = 'owner' or ${t.guestId} is not null`),
+  ]
+);
 
 export const passkeys = pgTable(
   'passkeys',
@@ -730,3 +745,122 @@ export const NO_NOTES_TABLES = [
   'audit_log',
   'pending_changes',
 ] as const;
+
+// ── What the parents' apps can read ─────────────────────────────────────────
+
+/**
+ * The only things the viewers' database login can see (`scripts/sql/viewer-role.sql`).
+ * Staff, test guests and removed guests are left out here, and a withdrawn invitation
+ * looks exactly like one that was never sent. **Never add a gift, a note, a guest's
+ * message or anything from the budget** except what a room costs.
+ *
+ * Postgres won't drop or retype a column one of these uses: change the view in the
+ * same migration.
+ */
+export const viewerGuests = pgView('viewer_guests', {
+  id: uuid('id').notNull(),
+  householdId: uuid('household_id').notNull(),
+  firstName: text('first_name').notNull(),
+  lastName: text('last_name').notNull(),
+  invitationTitle: text('invitation_title').notNull(),
+  aka: text('aka').array().notNull(),
+  groups: text('groups').array().notNull(),
+  isPlusOne: boolean('is_plus_one').notNull(),
+  isChild: boolean('is_child').notNull(),
+  isBaby: boolean('is_baby').notNull(),
+  invitedNyc: boolean('invited_nyc').notNull(),
+  invitedFrance: boolean('invited_france').notNull(),
+  /** Marked as a no in Notion, with no reply for either wedding. Same rule as `declinedByHand`. */
+  declinedByHand: boolean('declined_by_hand').notNull(),
+  dietary: text('dietary'),
+  email: text('email'),
+  mailingAddress: text('mailing_address'),
+  apartment: text('apartment'),
+  country: text('country'),
+  roomPaid: money('room_paid'),
+  roomPaidOn: date('room_paid_on', { mode: 'string' }),
+})
+  .with({ securityBarrier: true })
+  .as(sql`
+    select g.id, g.household_id, g.first_name, g.last_name, g.invitation_title, g.aka, g.groups,
+      g.is_plus_one, g.is_child, g.is_baby,
+      g.invited_nyc and g.disabled_nyc_at is null as invited_nyc,
+      g.invited_france and g.disabled_france_at is null as invited_france,
+      coalesce(g.notion_rsvp_status = 'Declined', false)
+        and not exists (select from rsvp_answers a where a.guest_id = g.id) as declined_by_hand,
+      g.dietary, g.email, g.mailing_address, g.apartment, g.country,
+      case when g.invited_france and g.disabled_france_at is null then g.room_paid end as room_paid,
+      case when g.invited_france and g.disabled_france_at is null then g.room_paid_on end as room_paid_on
+    from guests g
+    where g.removed_at is null and not g.is_test and not g.is_staff`);
+
+export const viewerAnswers = pgView('viewer_answers', {
+  guestId: uuid('guest_id').notNull(),
+  wedding: wedding('wedding').notNull(),
+  attending: boolean('attending'),
+  answeredAt: at('answered_at').notNull(),
+  stayingFriday: boolean('staying_friday').notNull(),
+  stayingSaturday: boolean('staying_saturday').notNull(),
+  /** Coming, but hasn't said which nights. The same rule as `loadFacts` in `src/lib/budget/load.ts`. */
+  nightsUnknown: boolean('nights_unknown').notNull(),
+})
+  .with({ securityBarrier: true })
+  .as(sql`
+    select a.guest_id, a.wedding, a.attending, a.answered_at, a.staying_friday, a.staying_saturday,
+      not a.staying_friday and not a.staying_saturday
+        and s.details ->> 'accommodation' is distinct from 'no'
+        and not coalesce(s.payload @> jsonb_build_object('answers', jsonb_build_array(
+          jsonb_build_object('guestId', a.guest_id, 'stayingFriday', false, 'stayingSaturday', false))), false) as nights_unknown
+    from rsvp_answers a
+    join rsvp_submissions s on s.id = a.submission_id
+    join viewer_guests g on g.id = a.guest_id
+    where case a.wedding when 'nyc' then g.invited_nyc else g.invited_france end`);
+
+/** Cancelled events count too: they can be all that says someone is coming. `viewerEvents` never names one. */
+export const viewerEventChoices = pgView('viewer_event_choices', {
+  guestId: uuid('guest_id').notNull(),
+  eventId: uuid('event_id').notNull(),
+  wedding: wedding('wedding').notNull(),
+})
+  .with({ securityBarrier: true })
+  .as(sql`
+    select c.guest_id, c.event_id, e.wedding
+    from rsvp_event_choices c
+    join events e on e.id = c.event_id
+    join viewer_guests g on g.id = c.guest_id
+    where c.attending and e.removed_at is null
+      and case e.wedding when 'nyc' then g.invited_nyc else g.invited_france end`);
+
+export const viewerEvents = pgView('viewer_events', {
+  id: uuid('id').notNull(),
+  wedding: wedding('wedding').notNull(),
+  type: text('type', { enum: ['Core', 'Optional'] }).notNull(),
+  name: text('name').notNull(),
+  date: date('date', { mode: 'string' }),
+  time: text('time'),
+})
+  .with({ securityBarrier: true })
+  .as(sql`
+    select id, wedding, type, name, date, time from events
+    where removed_at is null and show_on_website`);
+
+/** The nights with beds, and what each costs a person. The price is the one set at `/admin/housing`. */
+export const viewerNights = pgView('viewer_nights', {
+  id: uuid('id').notNull(),
+  wedding: wedding('wedding').notNull(),
+  name: text('name').notNull(),
+  date: date('date', { mode: 'string' }),
+  bedCap: integer('bed_cap').notNull(),
+  /** How many times the price is charged: once, or not at all on a free night. */
+  charges: integer('charges').notNull(),
+  /** Null if the price is missing. */
+  price: doublePrecision('price'),
+})
+  .with({ securityBarrier: true })
+  .as(sql`
+    select d.id, d.wedding, d.name, d.date, d.bed_cap,
+      (select count(*)::int from expenses x
+        where x.day_id = d.id and x.removed_at is null and not x.excluded and x.pricing_rule = 'Per housed guest') as charges,
+      (select value::double precision from budget_assumptions where key = 'nightlyRepayment') as price
+    from days d
+    where d.removed_at is null and d.bed_cap is not null`);
