@@ -1,6 +1,7 @@
 ---
 import WireframeLayout from '../layouts/WireframeLayout.astro';
 import { strings } from '../content/strings';
+import Text from '../components/Text.astro';
 import { couplePhotoDateFallbacks } from '../content/couplePhotoDates';
 import { createTranslator } from '../lib/i18n';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -53,21 +54,19 @@ const heroPhotoDate = heroPhotoData?.date ?? null;
 const storyRows = [
   {
     copy: [
-      t(strings.couple.story.intro),
-      t(strings.couple.story.passions),
+      strings.couple.story.intro,
+      strings.couple.story.passions,
     ],
     doublePhotos: true,
   },
   {
     copy: [
-      t(strings.couple.story.samBackground),
-      t(strings.couple.story.margauxBackground),
+      strings.couple.story.samBackground,
+      strings.couple.story.margauxBackground,
     ],
     doublePhotos: false,
   },
 ];
-
-const closingLine = t(strings.couple.story.closing);
 
 // 8 photos: 4 for row 1 (double × 2 sides), 2 for row 2, 2 for closing row.
 // Exclude the hero photo from the gallery pool so it doesn't appear twice.
@@ -168,7 +167,7 @@ const closingCards = shuffled.slice(idx, idx + 2).map(makeCard);
 
             <article class="story-card" aria-label="Story">
               {copy.map((paragraph) => (
-                <p>{paragraph}</p>
+                <p><Text text={paragraph} /></p>
               ))}
             </article>
 
@@ -211,7 +210,7 @@ const closingCards = shuffled.slice(idx, idx + 2).map(makeCard);
             )}
           </div>
 
-          <p class="closing-line">{closingLine}</p>
+          <p class="closing-line"><Text text={strings.couple.story.closing} /></p>
 
           <div class="photo-column photo-column--right">
             {closingCards[1] && (
@@ -447,7 +446,6 @@ const closingCards = shuffled.slice(idx, idx + 2).map(makeCard);
 
   .story-card p {
     color: var(--color-text-muted);
-    white-space: pre-line;
   }
 
   .closing-line {

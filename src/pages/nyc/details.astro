@@ -4,6 +4,7 @@ import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/nyc-subpages.css';
 import { generateTokenIfPossible } from '../../lib/calendar';
 import { strings } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import CalendarCta from '../../components/CalendarCta.astro';
@@ -104,7 +105,7 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.details.whatToExpect.heading)}</span>
-          <span class="nyc-info-val nyc-info-val--prose">{t(strings.nyc.details.whatToExpect.text)}</span>
+          <span class="nyc-info-val nyc-info-val--prose"><Text text={strings.nyc.details.whatToExpect.text} /></span>
         </div>
       </div>
     </div>
@@ -120,7 +121,7 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
           <span class="nyc-info-key">{t(strings.nyc.details.schedule.dinner.time)}</span>
           <span class="nyc-info-val">
             {t(strings.nyc.details.schedule.dinner.title)}
-            <span class="nyc-info-secondary">{t(strings.nyc.details.schedule.dinner.desc)}</span>
+            <span class="nyc-info-secondary"><Text text={strings.nyc.details.schedule.dinner.desc} /></span>
           </span>
         </div>
         <div class="nyc-info-row">
@@ -131,7 +132,7 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
           <span class="nyc-info-key">{t(strings.nyc.details.schedule.dancing.time)}</span>
           <span class="nyc-info-val">
             {t(strings.nyc.details.schedule.dancing.title)}
-            <span class="nyc-info-secondary">{t(strings.nyc.details.schedule.dancing.desc)}</span>
+            <span class="nyc-info-secondary"><Text text={strings.nyc.details.schedule.dancing.desc} /></span>
           </span>
         </div>
       </div>
@@ -431,7 +432,6 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
   }
 
   html[data-event="nyc"] .nyc-info-val--prose {
-    white-space: pre-line;
     max-width: 760px;
   }
 

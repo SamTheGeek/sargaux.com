@@ -4,6 +4,7 @@ import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/nyc-subpages.css';
 import { features } from '../../config/features';
 import { strings } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 
@@ -98,35 +99,24 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.gettingAround.subway.heading)}</span>
           <span class="nyc-info-val">
-            {t(strings.nyc.travel.gettingAround.subway.intro)}
+            <Text text={strings.nyc.travel.gettingAround.subway.intro} />
             <ul class="travel-list">
-              <li>
-                {t(strings.nyc.travel.gettingAround.subway.fareBeforeLink)}
-                <a
-                  class="nyc-info-link--inline"
-                  href="https://support.apple.com/en-us/105123"
-                  target="_blank"
-                  rel="noopener"
-                >
-                  {t(strings.nyc.travel.gettingAround.subway.fareLinkText)}
-                </a>
-                {t(strings.nyc.travel.gettingAround.subway.fareAfterLink)}
-              </li>
-              <li>{t(strings.nyc.travel.gettingAround.subway.maps)}</li>
+              <li><Text text={strings.nyc.travel.gettingAround.subway.fare} linkClass="nyc-info-link--inline" /></li>
+              <li><Text text={strings.nyc.travel.gettingAround.subway.maps} /></li>
             </ul>
           </span>
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.gettingAround.ferry.heading)}</span>
-          <span class="nyc-info-val">{t(strings.nyc.travel.gettingAround.ferry.text)}</span>
+          <span class="nyc-info-val"><Text text={strings.nyc.travel.gettingAround.ferry.text} /></span>
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.gettingAround.bike.heading)}</span>
-          <span class="nyc-info-val">{t(strings.nyc.travel.gettingAround.bike.text)}</span>
+          <span class="nyc-info-val"><Text text={strings.nyc.travel.gettingAround.bike.text} /></span>
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.gettingAround.car.heading)}</span>
-          <span class="nyc-info-val">{t(strings.nyc.travel.gettingAround.car.text)}</span>
+          <span class="nyc-info-val"><Text text={strings.nyc.travel.gettingAround.car.text} /></span>
         </div>
       </div>
     </div>
@@ -140,26 +130,24 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.whileHere.upperEastSide.heading)}</span>
           <span class="nyc-info-val">
-            {t(strings.nyc.travel.whileHere.upperEastSide.body)}
+            <Text text={strings.nyc.travel.whileHere.upperEastSide.body} />
             <ul class="travel-list">
-              <li>{t(strings.nyc.travel.whileHere.upperEastSide.alsoInArea)}</li>
+              <li><Text text={strings.nyc.travel.whileHere.upperEastSide.alsoInArea} /></li>
             </ul>
           </span>
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.whileHere.prospectHeights.heading)}</span>
-          <span class="nyc-info-val">{t(strings.nyc.travel.whileHere.prospectHeights.body)}</span>
+          <span class="nyc-info-val"><Text text={strings.nyc.travel.whileHere.prospectHeights.body} /></span>
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.whileHere.dumbo.heading)}</span>
-          <span class="nyc-info-val">{t(strings.nyc.travel.whileHere.dumbo.body)}</span>
+          <span class="nyc-info-val"><Text text={strings.nyc.travel.whileHere.dumbo.body} /></span>
         </div>
         <div class="nyc-info-row">
           <span class="nyc-info-key">{t(strings.nyc.travel.whileHere.cycling.heading)}</span>
           <span class="nyc-info-val">
-            {t(strings.nyc.travel.whileHere.cycling.body)}{' '}
-            <a class="nyc-info-link--inline" href="https://ridewithgps.com/routes/54409165?privacy_code=KshzTPHp7mi0yNFE4vWgB8nLIRlb69QY" target="_blank" rel="noopener">{t(strings.nyc.travel.whileHere.cycling.linkText)}</a>{' '}
-            {t(strings.nyc.travel.whileHere.cycling.bodyAfter)}
+            <Text text={strings.nyc.travel.whileHere.cycling.body} linkClass="nyc-info-link--inline" />
           </span>
         </div>
       </div>

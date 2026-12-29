@@ -27,6 +27,7 @@ import {
   type NycGalleryId,
 } from '../content/nycGalleries';
 import { strings, type Lang } from '../content/strings';
+import { fill } from '../content/text-values';
 import { createTranslator } from '../lib/i18n';
 
 interface Props {
@@ -43,10 +44,7 @@ const total = photos.length;
 const src = (guid: string, size: 'thumb' | 'full') =>
   `/api/photos/${gallery}/${encodeURIComponent(guid)}?size=${size}`;
 const altFor = (n: number) =>
-  t(strings.nyc.photos.alt)
-    .replace('{gallery}', title)
-    .replace('{n}', String(n))
-    .replace('{total}', String(total));
+  fill(t(strings.photos.alt), { 'gallery name': title, 'photo number': String(n), 'photo count': String(total) });
 // A download is named by the photo's place in the whole gallery, so the same
 // photo gets the same file name from the /nyc preview and the full page.
 const positions = new Map((getNycGallery(gallery)?.photos ?? photos).map((p, i) => [p.guid, i + 1]));

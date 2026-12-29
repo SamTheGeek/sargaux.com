@@ -6,22 +6,13 @@
  * Design mirrors the NYC (dark moss) and France (prussian blue) site themes.
  */
 
+import { escapeHtml, textEmailHtml, textPlain } from './text-markdown';
 import type { Lang } from '../content/strings';
 
 export interface EmailTemplate {
   subject: string;
   html: string;
   text: string;
-}
-
-// ─── Utility ─────────────────────────────────────────────────────────────────
-
-function escHtml(str: string): string {
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 // ─── Shared event info type ───────────────────────────────────────────────────
@@ -86,7 +77,7 @@ export function rsvpConfirmation({
   const dressCodeUrl  = isNYC ? null : 'https://sargaux.com/france/lookbook';
 
   const openingLine = attending
-    ? `We've received your RSVP \u2014 we're excited that you are <strong>attending</strong> our ${escHtml(locationLabel)} celebration.`
+    ? `We've received your RSVP \u2014 we're excited that you are <strong>attending</strong> our ${escapeHtml(locationLabel)} celebration.`
     : `We've received your RSVP \u2014 we're sorry to miss you.`;
 
   const signOff = attending
@@ -111,8 +102,8 @@ export function rsvpConfirmation({
       return `
         <tr>
           <td${isLast ? '' : ' style="padding-bottom:12px;"'}>
-            <p style="margin:0;font-family:${bodyStack};font-size:14px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:${bodyText};line-height:1.3;">${escHtml(ev.name)}</p>
-            ${meta ? `<p style="margin:2px 0 0;font-family:${bodyStack};font-size:13px;line-height:1.4;color:${textMuted};">${escHtml(meta)}</p>` : ''}
+            <p style="margin:0;font-family:${bodyStack};font-size:14px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:${bodyText};line-height:1.3;">${escapeHtml(ev.name)}</p>
+            ${meta ? `<p style="margin:2px 0 0;font-family:${bodyStack};font-size:13px;line-height:1.4;color:${textMuted};">${escapeHtml(meta)}</p>` : ''}
           </td>
         </tr>`;
     }).join('');
@@ -122,7 +113,7 @@ export function rsvpConfirmation({
     ${band('Guests Attending')}
     <tr>
       <td style="background:${cream};padding:18px 40px 20px;">
-        <p style="margin:0;font-family:${bodyStack};font-size:15px;line-height:1.65;color:${bodyText};">${escHtml(guestsAttending)}</p>
+        <p style="margin:0;font-family:${bodyStack};font-size:15px;line-height:1.65;color:${bodyText};">${escapeHtml(guestsAttending)}</p>
       </td>
     </tr>
     ${coreEvents && coreEvents.length > 0 ? `
@@ -147,7 +138,7 @@ export function rsvpConfirmation({
     ${band('Dietary Notes')}
     <tr>
       <td style="background:${cream};padding:18px 40px 20px;">
-        <p style="margin:0;font-family:${bodyStack};font-size:15px;line-height:1.65;color:${bodyText};">${escHtml(dietary)}</p>
+        <p style="margin:0;font-family:${bodyStack};font-size:15px;line-height:1.65;color:${bodyText};">${escapeHtml(dietary)}</p>
       </td>
     </tr>` : ''}
     ${dressCodeUrl ? `
@@ -165,7 +156,7 @@ export function rsvpConfirmation({
     </tr>
     <tr>
       <td style="background:${cream};padding:0 40px 32px;">
-        <a href="${escHtml(calendarUrl)}" style="display:inline-block;padding:13px 28px;background:${amber};color:${cream};font-family:${sansStack};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;text-decoration:none;line-height:1;">Add to Calendar</a>
+        <a href="${escapeHtml(calendarUrl)}" style="display:inline-block;padding:13px 28px;background:${amber};color:${cream};font-family:${sansStack};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;text-decoration:none;line-height:1;">Add to Calendar</a>
       </td>
     </tr>` : ''}` : '';
 
@@ -185,18 +176,18 @@ export function rsvpConfirmation({
           <!-- HEADER BAND -->
           <tr>
             <td style="background:${surface};padding:32px 40px 28px;">
-              <p style="margin:0 0 10px;font-family:${headerStack};font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,249,240,0.55);">${escHtml(locationLabel)}</p>
+              <p style="margin:0 0 10px;font-family:${headerStack};font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,249,240,0.55);">${escapeHtml(locationLabel)}</p>
               <p style="margin:0 0 10px;font-family:${headerStack};font-size:30px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;color:${cream};line-height:1.05;word-break:break-word;overflow-wrap:break-word;"><span style="white-space:nowrap">Margaux &amp;</span> Sam</p>
-              <p style="margin:0;font-family:${headerStack};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,249,240,0.45);">${escHtml(dateLabel)}</p>
+              <p style="margin:0;font-family:${headerStack};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,249,240,0.45);">${escapeHtml(dateLabel)}</p>
             </td>
           </tr>
 
           <!-- OPENING -->
           <tr>
             <td style="background:${cream};padding:32px 40px 24px;">
-              <p style="margin:0 0 16px;font-family:${bodyStack};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escHtml(guestName)},</p>
+              <p style="margin:0 0 16px;font-family:${bodyStack};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escapeHtml(guestName)},</p>
               <p style="margin:0 0 14px;font-family:${bodyStack};font-size:16px;line-height:1.65;color:${bodyText};">${openingLine}</p>
-              <p style="margin:0;font-family:${bodyStack};font-size:16px;line-height:1.65;color:${bodyText};">For more details, visit <a href="${fullSiteUrl}" style="color:${bodyText};text-decoration:underline;">${escHtml(siteUrl)}</a>.</p>
+              <p style="margin:0;font-family:${bodyStack};font-size:16px;line-height:1.65;color:${bodyText};">For more details, visit <a href="${fullSiteUrl}" style="color:${bodyText};text-decoration:underline;">${escapeHtml(siteUrl)}</a>.</p>
             </td>
           </tr>
 
@@ -205,7 +196,7 @@ export function rsvpConfirmation({
           <!-- UPDATE LINK -->
           <tr>
             <td style="background:${cream};padding:0 40px 20px;">
-              <p style="margin:0;font-family:${bodyStack};font-size:15px;line-height:1.65;color:${bodyText};">Need to update your response? <a href="${escHtml(updateUrl)}" style="color:${amber};text-decoration:underline;">Update your RSVP</a>.</p>
+              <p style="margin:0;font-family:${bodyStack};font-size:15px;line-height:1.65;color:${bodyText};">Need to update your response? <a href="${escapeHtml(updateUrl)}" style="color:${amber};text-decoration:underline;">Update your RSVP</a>.</p>
             </td>
           </tr>
 
@@ -325,7 +316,7 @@ export function saveTheDateNYC({ guestName }: SaveTheDateParams): EmailTemplate 
           </tr>
           <tr>
             <td style="background:${cream};padding:32px 40px 40px;">
-              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escHtml(guestName)},</p>
+              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escapeHtml(guestName)},</p>
               <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">We're getting married in New York City! Please save the date:</p>
               <p style="margin:24px 0;font-family:${sans};font-size:22px;font-weight:700;text-align:center;letter-spacing:0.03em;text-transform:uppercase;color:${bodyText};">Sunday, October 11, 2026</p>
               <p style="margin:0 0 24px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">Formal invitation and details to follow.</p>
@@ -394,7 +385,7 @@ export function saveTheDateFrance({ guestName }: SaveTheDateParams): EmailTempla
           </tr>
           <tr>
             <td style="background:${cream};padding:32px 40px 40px;">
-              <p style="margin:0 0 16px;font-family:${bodyFont};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escHtml(guestName)},</p>
+              <p style="margin:0 0 16px;font-family:${bodyFont};font-size:16px;line-height:1.65;color:${bodyText};">Dear ${escapeHtml(guestName)},</p>
               <p style="margin:0 0 16px;font-family:${bodyFont};font-size:16px;line-height:1.65;color:${bodyText};">We're getting married in France! Please save the date:</p>
               <p style="margin:24px 0;font-family:${bodyFont};font-size:22px;font-weight:700;text-align:center;letter-spacing:0.03em;text-transform:uppercase;color:${bodyText};">Thursday\u2013Saturday, May 28\u201330, 2027</p>
               <p style="margin:0 0 24px;font-family:${bodyFont};font-size:16px;line-height:1.65;color:${bodyText};">Formal invitation and details to follow.</p>
@@ -435,117 +426,13 @@ export function saveTheDateFrance({ guestName }: SaveTheDateParams): EmailTempla
 
 // ─── General Reminder ────────────────────────────────────────────────────────
 
-/**
- * The small Markdown subset a hand-written reminder body may use.
- *
- * Blocks: blank lines separate paragraphs; lines starting with `* `, `- ` or
- * `• ` form a bulleted list; other line breaks are kept. Inline: `**bold**`
- * and `[text](url)` for http(s)/mailto URLs only. Everything else is escaped,
- * so a body can never inject markup. Leading/trailing whitespace on each line
- * and invisible "blank" characters pasted from notes apps (e.g. U+2800) are
- * dropped, so a paste can't open an odd gap or indent.
- */
-type BodyBlock = { kind: 'p'; lines: string[] } | { kind: 'ul'; items: string[] };
-
-const BULLET_RE = /^(?:[*•-])\s+/;
-/** U+200D stays between two emoji, where it joins them into one, such as a family. */
-const INVISIBLE_RE =
-  /[\u2800\u200B\u200C\u2060\uFEFF]|(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
-/** With limits, or a body full of "[" would be searched to its end from each one. */
-const LINK_RE = /\[([^\]]{1,300})\]\(((?:https?:\/\/|mailto:)[^\s)]{1,2000})\)/g;
-const BOLD_RE = /\*\*(.+?)\*\*/g;
-
-function parseBodyBlocks(body: string): BodyBlock[] {
-  const blocks: BodyBlock[] = [];
-  let current: BodyBlock | null = null;
-
-  for (const raw of body.replace(INVISIBLE_RE, '').replace(/\u0000/g, '').split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) {
-      current = null;
-      continue;
-    }
-    if (BULLET_RE.test(line)) {
-      if (current?.kind !== 'ul') blocks.push((current = { kind: 'ul', items: [] }));
-      current.items.push(line.replace(BULLET_RE, ''));
-    } else {
-      if (current?.kind !== 'p') blocks.push((current = { kind: 'p', lines: [] }));
-      current.lines.push(line);
-    }
-  }
-  return blocks;
-}
-
-/**
- * Apply inline formatting with links protected: each link is swapped for a
- * placeholder before `**bold**` runs, so a URL containing `**` is never
- * rewritten, while bold can still wrap around a link.
- */
-function formatInline(
-  text: string,
-  renderLink: (label: string, url: string) => string,
-  renderBold: (inner: string) => string,
-): string {
-  const links: string[] = [];
-  const held = text.replace(LINK_RE, (_m, label: string, url: string) => {
-    links.push(renderLink(label.replace(BOLD_RE, (_b, inner: string) => renderBold(inner)), url));
-    return `\u0000${links.length - 1}\u0000`;
-  });
-  return held
-    .replace(BOLD_RE, (_b, inner: string) => renderBold(inner))
-    .replace(/\u0000(\d+)\u0000/g, (_m, i: string) => links[Number(i)]);
-}
-
-function inlineHtml(text: string, linkColor: string): string {
-  return formatInline(
-    escHtml(text),
-    (label, url) => `<a href="${url}" style="color:${linkColor};text-decoration:underline;">${label}</a>`,
-    (inner) => `<strong>${inner}</strong>`,
-  );
-}
-
-function inlineText(text: string): string {
-  return formatInline(
-    text,
-    (label, url) => {
-      const bare = url.replace(/^(?:https?:\/\/|mailto:)/, '').replace(/\/$/, '');
-      return label === bare || label === url ? url : `${label} (${url})`;
-    },
-    (inner) => inner,
-  );
-}
-
-/** Render a reminder body to email-safe HTML blocks with inline styles. */
-export function renderReminderBodyHtml(body: string, textStyle: string, linkColor: string): string {
-  return parseBodyBlocks(body)
-    .map((block) =>
-      block.kind === 'p'
-        ? `<p style="margin:0 0 16px;${textStyle}">${block.lines.map((l) => inlineHtml(l, linkColor)).join('<br />')}</p>`
-        : `<ul style="margin:0 0 16px;padding-left:22px;${textStyle}">${block.items
-            .map((item) => `<li style="margin:0 0 6px;">${inlineHtml(item, linkColor)}</li>`)
-            .join('')}</ul>`,
-    )
-    .join('\n');
-}
-
-/** Render a reminder body to plain text: markers removed, links spelled out. */
-export function renderReminderBodyText(body: string): string {
-  return parseBodyBlocks(body)
-    .map((block) =>
-      block.kind === 'p'
-        ? block.lines.map(inlineText).join('\n')
-        : block.items.map((item) => `• ${inlineText(item)}`).join('\n'),
-    )
-    .join('\n\n');
-}
-
 /** "Bonjour" because "Cher" and "Chère" depend on gender, which we don't record. */
 const REMINDER_GREETING: Record<Lang, string> = { en: 'Dear', fr: 'Bonjour' };
 
 export interface ReminderGeneralParams {
   guestName: string;
   subject: string;
-  body: string; // Markdown subset — see renderReminderBodyHtml
+  body: string; // Markdown subset — see text-markdown.ts
   lang?: Lang;
 }
 
@@ -561,7 +448,7 @@ export function reminderGeneral({
   const surface  = '#17320b';
   const bodyText = '#17320b';
   const textStyle = `font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};`;
-  const htmlBody = renderReminderBodyHtml(body, textStyle, bodyText);
+  const htmlBody = textEmailHtml(body, textStyle, bodyText);
 
   const html = `<!DOCTYPE html>
 <html lang="${lang}">
@@ -582,7 +469,7 @@ export function reminderGeneral({
           </tr>
           <tr>
             <td style="background:${cream};padding:32px 40px 40px;">
-              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">${greeting} ${escHtml(guestName)},</p>
+              <p style="margin:0 0 16px;font-family:${sans};font-size:16px;line-height:1.65;color:${bodyText};">${greeting} ${escapeHtml(guestName)},</p>
               ${htmlBody}
             </td>
           </tr>
@@ -598,7 +485,7 @@ export function reminderGeneral({
 </body>
 </html>`;
 
-  const plainText = [`${greeting} ${guestName},`, '', renderReminderBodyText(body)].join('\n');
+  const plainText = [`${greeting} ${guestName},`, '', textPlain(body)].join('\n');
 
   return { subject, html, text: plainText };
 }

@@ -41,6 +41,7 @@ export const UNIT_SPECS = [
   'rsvp-body-unit',
   'rsvp-maintenance-unit',
   'rsvp-split-unit',
+  'site-text-unit',
   'snapshot-cache-unit',
   'test-suite-hygiene-unit',
 ].map((name) => `${name}.spec.ts`);

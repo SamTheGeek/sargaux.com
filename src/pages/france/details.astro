@@ -2,6 +2,8 @@
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/france-details.css';
 import { strings } from '../../content/strings';
+import { fill } from '../../content/text-values';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import { formatEuros } from '../../lib/room-cost';
 import { getNightlyRoomPrice } from '../../lib/store';
@@ -53,7 +55,7 @@ const nightlyPrice = await getNightlyRoomPrice().catch((error) => {
       </section>
 
       <section class="venue-info">
-        <p class="venue-desc">{t(details.intro)}</p>
+        <p class="venue-desc"><Text text={details.intro} /></p>
       </section>
 
       <section class="venue-info">
@@ -91,35 +93,35 @@ const nightlyPrice = await getNightlyRoomPrice().catch((error) => {
               <Image src={laplace} alt={t(details.highlights.place.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.highlights.place.title)}</h3>
-            <p>{t(details.highlights.place.desc)}</p>
+            <p><Text text={details.highlights.place.desc} /></p>
           </div>
           <div class="space-card">
             <div class="venue-image-frame venue-image-frame--card">
               <Image src={bistrotdesamis} alt={t(details.highlights.bistrot.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.highlights.bistrot.title)}</h3>
-            <p>{t(details.highlights.bistrot.desc)}</p>
+            <p><Text text={details.highlights.bistrot.desc} /></p>
           </div>
           <div class="space-card">
             <div class="venue-image-frame venue-image-frame--card">
               <Image src={felixpotin} alt={t(details.highlights.felix.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.highlights.felix.title)}</h3>
-            <p>{t(details.highlights.felix.desc)}</p>
+            <p><Text text={details.highlights.felix.desc} /></p>
           </div>
           <div class="space-card">
             <div class="venue-image-frame venue-image-frame--card">
               <Image src={lagare} alt={t(details.highlights.gare.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.highlights.gare.title)}</h3>
-            <p>{t(details.highlights.gare.desc)}</p>
+            <p><Text text={details.highlights.gare.desc} /></p>
           </div>
           <div class="space-card">
             <div class="venue-image-frame venue-image-frame--card">
               <Image src={mairie} alt={t(details.highlights.mairie.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.highlights.mairie.title)}</h3>
-            <p>{t(details.highlights.mairie.desc)}</p>
+            <p><Text text={details.highlights.mairie.desc} /></p>
           </div>
         </div>
       </section>
@@ -128,7 +130,7 @@ const nightlyPrice = await getNightlyRoomPrice().catch((error) => {
         <h2>{t(details.staying.heading)}</h2>
 
         <div class="recommendation-banner">
-          <p>{t(details.staying.callout)}</p>
+          <p><Text text={details.staying.callout} /></p>
         </div>
 
         {features.france.stayingOverview && (
@@ -145,10 +147,10 @@ const nightlyPrice = await getNightlyRoomPrice().catch((error) => {
         <div class="accommodation-info accommodation-info--booking">
           <h3>{t(details.booking.heading)}</h3>
           <p class="booking-lead">
-            {t(details.booking.capacity)} {nightlyPrice !== null && t(details.booking.pricing).replace('{price}', formatEuros(nightlyPrice * 2, lang))} <strong>{t(details.booking.reserve)}</strong>
+            {t(details.booking.capacity)} {nightlyPrice !== null && fill(t(details.booking.pricing), { 'room price': formatEuros(nightlyPrice * 2, lang) })} <strong>{t(details.booking.reserve)}</strong>
           </p>
-          <p class="booking-rooms">{t(details.booking.rooms)}</p>
-          <p class="booking-note">{t(details.booking.followup)}</p>
+          <p class="booking-rooms"><Text text={details.booking.rooms} /></p>
+          <p class="booking-note"><Text text={details.booking.followup} /></p>
         </div>
       </section>
 
@@ -160,21 +162,21 @@ const nightlyPrice = await getNightlyRoomPrice().catch((error) => {
               <Image src={villageroom} alt={t(details.roomTypes.village.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.roomTypes.village.title)}</h3>
-            <p>{t(details.roomTypes.village.desc)}</p>
+            <p><Text text={details.roomTypes.village.desc} /></p>
           </div>
           <div class="space-card">
             <div class="venue-image-frame venue-image-frame--card">
               <Image src={orientexpress} alt={t(details.roomTypes.orient.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.roomTypes.orient.title)}</h3>
-            <p>{t(details.roomTypes.orient.desc)}</p>
+            <p><Text text={details.roomTypes.orient.desc} /></p>
           </div>
           <div class="space-card">
             <div class="venue-image-frame venue-image-frame--card">
               <Image src={louisiane} alt={t(details.roomTypes.louisiana.title)} class="venue-image" width={560} />
             </div>
             <h3>{t(details.roomTypes.louisiana.title)}</h3>
-            <p>{t(details.roomTypes.louisiana.desc)}</p>
+            <p><Text text={details.roomTypes.louisiana.desc} /></p>
           </div>
         </div>
       </section>

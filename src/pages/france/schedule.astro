@@ -5,6 +5,7 @@ import { getGuestParty, getLatestRSVPForParty } from '../../lib/store';
 import { memberUnanswered } from '../../lib/rsvp-display';
 import { memberAttendedResponse } from '../../lib/rsvp-attendance';
 import { strings } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import type { LocalizedString } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
@@ -55,7 +56,6 @@ if (guestId) {
 }
 
 const dressCodeLine = (name: LocalizedString) => `${t(dc.label)}${t(dc.sep)}${t(name)}`;
-const paras = (text: LocalizedString) => t(text).split('\n\n').filter(Boolean);
 // See .time--digits in the styles below.
 const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--digits' : 'time');
 ---
@@ -96,7 +96,7 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
         <section class="weekend-weather">
           <h2>{t(sch.weather.heading)}</h2>
           <p class="weather-value"><strong>{t(sch.weather.value)}</strong></p>
-          <p class="weather-note">{t(sch.weather.note)}</p>
+          <p class="weather-note"><Text text={sch.weather.note} /></p>
         </section>
       )}
 
@@ -109,7 +109,7 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
             <span class={timeClass(sch.friday.checkin.time)}>{t(sch.friday.checkin.time)}</span>
             <div class="event">
               <h4>{t(sch.friday.checkin.title)}</h4>
-              <p>{t(sch.friday.checkin.desc)}</p>
+              <p><Text text={sch.friday.checkin.desc} /></p>
             </div>
           </div>
           <div class="timeline-item">
@@ -117,10 +117,10 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
             <div class="event">
               <h4>{t(sch.friday.dinner.title)}</h4>
               <p class="location">{t(sch.friday.dinner.location)}</p>
-              <p>{t(sch.friday.dinner.desc)}</p>
+              <p><Text text={sch.friday.dinner.desc} /></p>
               <div class="event-dresscode">
                 <a class="dresscode-link" href="/france/lookbook#friday">{dressCodeLine(dc.friday)}</a>
-                {paras(sch.friday.dressCode.desc).map((para) => <p class="dresscode-desc">{para}</p>)}
+                <Text text={sch.friday.dressCode.desc} blocks paragraphClass="dresscode-desc" />
               </div>
             </div>
           </div>
@@ -139,7 +139,7 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
             </span>
             <div class="event">
               <h4>{t(sch.saturday.breakfast.title)}</h4>
-              <p>{t(sch.saturday.breakfast.desc)}</p>
+              <p><Text text={sch.saturday.breakfast.desc} /></p>
             </div>
           </div>
           <div class="timeline-item optional">
@@ -169,13 +169,13 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
               <span class={timeClass(sch.saturday.reception.time)}>{t(sch.saturday.reception.time)}</span>
               <div class="event">
                 <h4>{t(sch.saturday.reception.title)}</h4>
-                <p>{t(sch.saturday.reception.desc)}</p>
+                <p><Text text={sch.saturday.reception.desc} /></p>
               </div>
             </div>
             <div class="event-dresscode event-dresscode--group">
               <a class="dresscode-link" href="/france/lookbook#saturday">{dressCodeLine(dc.saturday)}</a>
-              {paras(sch.saturday.dressCode.desc).map((para) => <p class="dresscode-desc">{para}</p>)}
-              <p class="hat-callout">{t(dc.hats)}</p>
+              <Text text={sch.saturday.dressCode.desc} blocks paragraphClass="dresscode-desc" />
+              <p class="hat-callout"><Text text={dc.hats} /></p>
             </div>
           </div>
         </div>
@@ -193,7 +193,7 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
             </span>
             <div class="event">
               <h4>{t(sch.sunday.breakfast.title)}</h4>
-              <p>{t(sch.sunday.breakfast.desc)}</p>
+              <p><Text text={sch.sunday.breakfast.desc} /></p>
             </div>
           </div>
           <div class="timeline-item">
@@ -205,7 +205,7 @@ const timeClass = (text: LocalizedString) => (/^\d/.test(t(text)) ? 'time time--
             <div class="event">
               <h4>{t(sch.sunday.brunch.title)}</h4>
               <p class="location">{t(sch.sunday.brunch.location)}</p>
-              <p>{t(sch.sunday.brunch.desc)}</p>
+              <p><Text text={sch.sunday.brunch.desc} /></p>
               <div class="event-dresscode">
                 <span class="dresscode-name">{dressCodeLine(dc.sunday)}</span>
               </div>
@@ -501,8 +501,8 @@ main {
     color: var(--color-accent-text);
   }
 
-  .dresscode-desc,
-  .event .dresscode-desc {
+  .event :global(.dresscode-desc),
+  .event-dresscode :global(.dresscode-desc) {
     margin: 0 0 0.5rem 0;
     font-size: 1rem;
     line-height: 1.55;
