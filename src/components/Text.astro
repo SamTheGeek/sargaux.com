@@ -1,0 +1,19 @@
+---
+/**
+ * A long text from `strings.ts`, with its Markdown. Goes inside an element of
+ * its own; `blocks` writes the `<p>`s itself. The generated HTML is out of
+ * reach of scoped styles, so style it from a CSS file.
+ */
+import { createTranslator } from '../lib/i18n';
+import type { RichString } from '../content/strings';
+import { textBlocks, textInline, type PageOptions } from '../lib/text-markdown';
+
+interface Props extends PageOptions {
+  text: RichString;
+  blocks?: boolean;
+}
+
+const { text, blocks = false, ...options } = Astro.props;
+const source = createTranslator(Astro.locals.lang ?? 'en').rich(text);
+---
+<Fragment set:html={blocks ? textBlocks(source, options) : textInline(source, options)} />

@@ -3,6 +3,7 @@ import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/france-lookbook.css';
 import '../../styles/lookbook.css';
 import { strings } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import type { LocalizedString } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
@@ -83,10 +84,8 @@ const days = [
             <p class="dresscode-day-code">{dressCodeLine(day.code)}</p>
           </div>
           <div class="dresscode-day-body">
-            {day.copy.desc.map((para) => (
-              <p>{t(para)}</p>
-            ))}
-            {day.hats && <p class="hat-callout">{t(dc.hats)}</p>}
+            <Text text={day.copy.desc} blocks />
+            {day.hats && <p class="hat-callout"><Text text={dc.hats} /></p>}
           </div>
         </div>
 

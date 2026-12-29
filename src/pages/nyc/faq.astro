@@ -6,6 +6,7 @@ import '../../styles/nyc-subpages.css';
 import { strings } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
+import Text from '../../components/Text.astro';
 import { getRegistryLink } from '../../lib/registry-routing';
 
 const guest = Astro.locals.guest;
@@ -28,13 +29,7 @@ const faqItems = [
   strings.nyc.faq.items.ceremony,
   strings.nyc.faq.items.program,
   strings.nyc.faq.items.children,
-  {
-    ...strings.nyc.faq.items.stay,
-    href: '/nyc/travel',
-    linkLabel: strings.nyc.faq.links.travel,
-    linkPrefix: strings.nyc.faq.links.travelPrefix,
-    linkSuffix: strings.nyc.faq.links.travelSuffix,
-  },
+  strings.nyc.faq.items.stay,
   {
     ...strings.nyc.faq.items.registry,
     href: registryHref,
@@ -94,14 +89,8 @@ const rsvpHref = await nycRsvpButtonHref(Astro.locals.guestId);
               <div class="faq-answer">
                 <div class="faq-answer-body">
                   <p>
-                    {t(item.answer)}{' '}
-                    {'href' in item && item.href && 'linkPrefix' in item && 'linkSuffix' in item ? (
-                      <>
-                        <span>{t(item.linkPrefix)} </span>
-                        <a href={item.href} class="faq-answer-link">{t(item.linkLabel)}</a>
-                        <span> {t(item.linkSuffix)}</span>
-                      </>
-                    ) : 'href' in item && item.href ? (
+                    <Text text={item.answer} linkClass="faq-answer-link" />{' '}
+                    {'href' in item && item.href ? (
                       <a
                         href={item.href}
                         class="faq-answer-link"

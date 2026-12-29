@@ -4,7 +4,7 @@ import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../lib/s
 import mBulletSrc from '../../assets/nyc/subway-bullet-m.svg?url';
 import sfBulletSrc from '../../assets/nyc/subway-bullet-sf.svg?url';
 import { features } from '../../config/features';
-import { NYC_EVENT_TIME, strings } from '../../content/strings';
+import { strings } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import LoadingDots from '../../components/LoadingDots.astro';
@@ -68,7 +68,7 @@ if (rsvpsPaused) {
       name: 'Dinner',
       type: 'Core',
       wedding: 'nyc',
-      time: NYC_EVENT_TIME.en,
+      time: strings.nyc.when.time.en,
       date: '2026-10-11',
       location: 'Bar Blondeau at the Wythe Hotel',
       showOnWebsite: true,
@@ -78,7 +78,7 @@ if (rsvpsPaused) {
       name: 'Dancing',
       type: 'Core',
       wedding: 'nyc',
-      time: NYC_EVENT_TIME.en,
+      time: strings.nyc.when.time.en,
       date: '2026-10-11',
       location: 'Location TBA',
       showOnWebsite: true,

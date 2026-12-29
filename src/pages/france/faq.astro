@@ -1,7 +1,7 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
-import { strings } from '../../content/strings';
-import type { LocalizedString } from '../../content/strings';
+import { strings, type PlainString, type RichString } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import { getRegistryLink } from '../../lib/registry-routing';
@@ -14,10 +14,10 @@ const { href: registryHref, external: registryIsExternal } = getRegistryLink(Ast
 // Only some entries carry a CTA. Without an explicit element type the array
 // infers a union and the CTA fields widen to `{}`.
 interface FaqItem {
-  q: LocalizedString;
-  a: LocalizedString;
+  q: PlainString;
+  a: RichString;
   ctaHref?: string;
-  ctaLabel?: LocalizedString;
+  ctaLabel?: PlainString;
 }
 
 const items: FaqItem[] = [
@@ -59,9 +59,7 @@ const items: FaqItem[] = [
               <span class="faq-indicator" aria-hidden="true"></span>
             </summary>
             <div class="faq-answer">
-              {t(item.a).split('\n\n').filter(Boolean).map((para) => (
-                <p>{para.split('**').map((chunk, i) => (i % 2 === 1 ? <strong>{chunk}</strong> : chunk))}</p>
-              ))}
+              <Text text={item.a} blocks />
               {item.ctaHref && item.ctaLabel && (
                 <a class="faq-cta" href={item.ctaHref}>{t(item.ctaLabel)}</a>
               )}
@@ -75,7 +73,7 @@ const items: FaqItem[] = [
             <span class="faq-indicator" aria-hidden="true"></span>
           </summary>
           <div class="faq-answer">
-            <p>{t(faq.hairMakeup.intro)}</p>
+            <p><Text text={faq.hairMakeup.intro} /></p>
             <ul class="faq-salons">
               {faq.hairMakeup.salons.map((salon) => (
                 <li>
@@ -92,9 +90,7 @@ const items: FaqItem[] = [
             <span class="faq-indicator" aria-hidden="true"></span>
           </summary>
           <div class="faq-answer">
-            {t(faq.items.registry.a).split('\n\n').filter(Boolean).map((para) => (
-              <p>{para}</p>
-            ))}
+            <Text text={faq.items.registry.a} blocks />
             <a
               class="faq-cta"
               href={registryHref}
@@ -225,14 +221,14 @@ const items: FaqItem[] = [
     padding: 0 0 1.5rem;
   }
 
-  .faq-answer p {
+  .faq-answer :global(p) {
     margin: 0 0 1rem;
     font-size: 1.25rem;
     line-height: 1.6;
     color: var(--color-text);
   }
 
-  .faq-answer p:last-child {
+  .faq-answer :global(p:last-child) {
     margin-bottom: 0;
   }
 

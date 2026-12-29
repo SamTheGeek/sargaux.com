@@ -1,6 +1,7 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import { strings } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import LoadingDots from '../../components/LoadingDots.astro';
@@ -151,7 +152,7 @@ const rsvpFirst = features.france.rsvpFirstInExplore;
           <p class="details-label">{t(strings.france.accommodation.heading)}</p>
           <div class="details-value">
             <span class="details-primary">{t(strings.france.accommodation.stayAtVillage)}</span>
-            <p class="details-stay-desc">{t(strings.france.accommodation.desc)}</p>
+            <p class="details-stay-desc"><Text text={strings.france.accommodation.desc} /></p>
             <a class="details-link details-link--cta" href="/france/details">{t(strings.france.accommodation.exploreBtn)} →</a>
           </div>
         </div>

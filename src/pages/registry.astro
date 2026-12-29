@@ -2,6 +2,7 @@
 import WireframeLayout from '../layouts/WireframeLayout.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { strings } from '../content/strings';
+import Text from '../components/Text.astro';
 import { createTranslator } from '../lib/i18n';
 import { getPrimaryEventRoute } from '../lib/event-routing';
 import { fetchJoyRegistry, joyItemUrl, JOY_REGISTRY_URL } from '../lib/joy';
@@ -15,7 +16,7 @@ const homeHref = getPrimaryEventRoute(eventInvitations as ('nyc' | 'france')[]);
 
 function formatPrice(price: number | null, currencyCode: string | null): string | null {
   if (price == null) return null;
-  return new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+  return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: currencyCode ?? 'USD',
     minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
@@ -43,7 +44,7 @@ const claimedGifts = gifts.filter((gift) => gift.stillNeeded === 0);
     </nav>
   </header>
 
-  <main class="registry-shell">
+  <main class="registry-shell" lang="en">
     <section class="registry-hero">
       <div class="registry-disc registry-disc--amber" aria-hidden="true"></div>
       <div class="registry-disc registry-disc--blue" aria-hidden="true"></div>
@@ -51,7 +52,7 @@ const claimedGifts = gifts.filter((gift) => gift.stillNeeded === 0);
       <div class="registry-hero-content page-content">
         <p class="registry-eyebrow">{t(strings.global.siteName)}</p>
         <h1>{t(strings.registry.heading)}</h1>
-        <p class="registry-intro">{t(strings.registry.intro)}</p>
+        <p class="registry-intro"><Text text={strings.registry.intro} /></p>
         <hr class="section-rule registry-rule" />
       </div>
     </section>
@@ -60,7 +61,7 @@ const claimedGifts = gifts.filter((gift) => gift.stillNeeded === 0);
       <section class="registry-section page-content">
         <div class="registry-fallback">
           <h2>{t(strings.registry.fallback.title)}</h2>
-          <p>{t(strings.registry.fallback.body)}</p>
+          <p><Text text={strings.registry.fallback.body} /></p>
           <a href={JOY_REGISTRY_URL} class="registry-joy-link" target="_blank" rel="noopener">
             {t(strings.registry.fallback.cta)}
           </a>

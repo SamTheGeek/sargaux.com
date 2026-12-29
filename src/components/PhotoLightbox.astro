@@ -25,17 +25,17 @@ interface Props {
 const t = createTranslator(Astro.props.lang);
 ---
 
-<div id="photo-lightbox" class="photo-lightbox" role="dialog" aria-modal="true" aria-label={t(strings.nyc.photos.band)} data-elastic-ignore>
+<div id="photo-lightbox" class="photo-lightbox" role="dialog" aria-modal="true" aria-label={t(strings.photos.band)} data-elastic-ignore>
   <div class="photo-lightbox-content">
     <img id="photo-lightbox-image" class="photo-lightbox-image" alt="" />
   </div>
-  <button class="photo-lightbox-btn photo-lightbox-close" type="button" aria-label={t(strings.nyc.photos.close)}>
+  <button class="photo-lightbox-btn photo-lightbox-close" type="button" aria-label={t(strings.photos.close)}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19" /></svg>
   </button>
-  <button class="photo-lightbox-btn photo-lightbox-prev" type="button" aria-label={t(strings.nyc.photos.previous)}>
+  <button class="photo-lightbox-btn photo-lightbox-prev" type="button" aria-label={t(strings.photos.previous)}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
   </button>
-  <button class="photo-lightbox-btn photo-lightbox-next" type="button" aria-label={t(strings.nyc.photos.next)}>
+  <button class="photo-lightbox-btn photo-lightbox-next" type="button" aria-label={t(strings.photos.next)}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
   </button>
   <!-- href/download are set per photo. A same-origin link, so <a download>
@@ -43,7 +43,7 @@ const t = createTranslator(Astro.props.lang);
   <!-- No Astro prefetch: ClientRouter prefetches every same-origin link on
        hover/focus, which fetched the multi-MB original just for pointing at
        (or tapping, which focuses) this button. -->
-  <a class="photo-lightbox-btn photo-lightbox-download" download data-astro-prefetch="false" data-state="idle" aria-label={t(strings.nyc.photos.download)} data-label-idle={t(strings.nyc.photos.download)} data-label-ready={t(strings.nyc.photos.saveReady)}>
+  <a class="photo-lightbox-btn photo-lightbox-download" download data-astro-prefetch="false" data-state="idle" aria-label={t(strings.photos.download)} data-label-idle={t(strings.photos.download)} data-label-ready={t(strings.photos.saveReady)}>
     <!-- Touch devices only: fills around the rim while the original downloads. -->
     <svg class="photo-lightbox-progress" viewBox="0 0 44 44" aria-hidden="true">
       <circle class="photo-lightbox-progress-track" cx="22" cy="22" r="20" />

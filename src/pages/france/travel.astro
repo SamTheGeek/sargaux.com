@@ -1,6 +1,7 @@
 ---
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import { strings } from '../../content/strings';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import '../../styles/france-travel.css';
@@ -38,24 +39,15 @@ const travel = strings.france.travel;
           <h3>{t(strings.france.travel.toFrance.air.heading)}</h3>
           <p>{t(strings.france.travel.toFrance.air.intro)}</p>
           <ul>
-            <li>{t(strings.france.travel.toFrance.air.cdg)}</li>
-            <li>{t(strings.france.travel.toFrance.air.orly)}</li>
+            <li><Text text={strings.france.travel.toFrance.air.cdg} /></li>
+            <li><Text text={strings.france.travel.toFrance.air.orly} /></li>
           </ul>
 
           <h3>{t(strings.france.travel.toFrance.eurostar.heading)}</h3>
-          <p>{t(strings.france.travel.toFrance.eurostar.text)}</p>
+          <p><Text text={strings.france.travel.toFrance.eurostar.text} /></p>
           <hr class="travel-subrule" />
           <p class="travel-footnote">
-            {t(strings.france.travel.toFrance.metroTickets.beforeLink)}
-            {' '}
-            <a
-              class="travel-inline-link"
-              href="https://www.iledefrance-mobilites.fr/en/application"
-              target="_blank"
-              rel="noopener noreferrer"
-            >{t(strings.france.travel.toFrance.metroTickets.linkText)}</a>
-            {' '}
-            {t(strings.france.travel.toFrance.metroTickets.afterLink)}
+            <Text text={strings.france.travel.toFrance.metroTickets} linkClass="travel-inline-link" />
           </p>
         </article>
 
@@ -67,11 +59,11 @@ const travel = strings.france.travel;
 
           <h3>{t(travel.toVenue.train.heading)}</h3>
           <ul>
-            <li>{t(travel.toVenue.train.step1)}</li>
-            <li>{t(travel.toVenue.train.step2)}</li>
-            <li>{t(travel.toVenue.train.step3)}</li>
+            <li><Text text={travel.toVenue.train.step1} /></li>
+            <li><Text text={travel.toVenue.train.step2} /></li>
+            <li><Text text={travel.toVenue.train.step3} /></li>
           </ul>
-          <p>{t(travel.toVenue.train.mobilitesNote)}</p>
+          <p><Text text={travel.toVenue.train.mobilitesNote} /></p>
           <a
             class="travel-btn"
             href="https://www.iledefrance-mobilites.fr/en"
@@ -80,23 +72,10 @@ const travel = strings.france.travel;
           >{t(travel.toVenue.train.mobilitesBtn)} ↗</a>
 
           <h3>{t(travel.toVenue.car.heading)}</h3>
-          <p>{t(travel.toVenue.car.text)}</p>
+          <p><Text text={travel.toVenue.car.text} /></p>
           <ul>
-            <li>
-              {t(travel.toVenue.car.directionsBeforeLink)}
-              {' '}
-              <a
-                class="travel-inline-link"
-                href="https://maps.app.goo.gl/sx7w6MoXXfBftkLe9"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t(travel.toVenue.car.directionsLinkText)}
-              </a>
-              {' '}
-              {t(travel.toVenue.car.directionsAfterLink)}
-            </li>
-            {t(travel.toVenue.car.tolls) && <li>{t(travel.toVenue.car.tolls)}</li>}
+            <li><Text text={travel.toVenue.car.directions} linkClass="travel-inline-link" /></li>
+            {t.rich(travel.toVenue.car.tolls) && <li><Text text={travel.toVenue.car.tolls} /></li>}
           </ul>
         </article>
 
@@ -105,8 +84,8 @@ const travel = strings.france.travel;
           <!-- ETIAS Travel Authorization (English only) -->
           <article class="travel-card">
             <h2>{t(travel.etias.heading)}</h2>
-            <p>{t(travel.etias.text)}</p>
-            <p>{t(travel.etias.passportNote)}</p>
+            <p><Text text={travel.etias.text} /></p>
+            <p><Text text={travel.etias.passportNote} /></p>
             <a
               class="travel-btn"
               href="https://travel-europe.europa.eu/etias_en"
@@ -118,7 +97,7 @@ const travel = strings.france.travel;
           <!-- International Driving Permit (English only) -->
           <article class="travel-card">
             <h2>{t(travel.idp.heading)}</h2>
-            <p>{t(travel.idp.text)}</p>
+            <p><Text text={travel.idp.text} /></p>
             <a
               class="travel-btn"
               href="https://www.aaa.com/vacation/idpf.html"
@@ -133,43 +112,43 @@ const travel = strings.france.travel;
             <div class="info-grid">
               <div class="info-item">
                 <h3>{t(travel.practical.timezone.heading)}</h3>
-                <p>{t(travel.practical.timezone.text)}</p>
+                <p><Text text={travel.practical.timezone.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.weather.heading)}</h3>
-                <p>{t(travel.practical.weather.text)}</p>
+                <p><Text text={travel.practical.weather.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.payment.heading)}</h3>
-                <p>{t(travel.practical.payment.text)}</p>
+                <p><Text text={travel.practical.payment.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.electricity.heading)}</h3>
-                <p>{t(travel.practical.electricity.text)}</p>
+                <p><Text text={travel.practical.electricity.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.mobile.heading)}</h3>
-                <p>{t(travel.practical.mobile.text)}</p>
+                <p><Text text={travel.practical.mobile.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.whatsapp.heading)}</h3>
-                <p>{t(travel.practical.whatsapp.text)}</p>
+                <p><Text text={travel.practical.whatsapp.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.water.heading)}</h3>
-                <p>{t(travel.practical.water.text)}</p>
+                <p><Text text={travel.practical.water.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.pharmacies.heading)}</h3>
-                <p>{t(travel.practical.pharmacies.text)}</p>
+                <p><Text text={travel.practical.pharmacies.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.tipping.heading)}</h3>
-                <p>{t(travel.practical.tipping.text)}</p>
+                <p><Text text={travel.practical.tipping.text} /></p>
               </div>
               <div class="info-item">
                 <h3>{t(travel.practical.uber.heading)}</h3>
-                <p>{t(travel.practical.uber.text)}</p>
+                <p><Text text={travel.practical.uber.text} /></p>
               </div>
             </div>
           </article>

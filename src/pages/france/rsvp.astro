@@ -5,6 +5,8 @@ import { formatEuros } from '../../lib/room-cost';
 import { memberUnanswered } from '../../lib/rsvp-display';
 import { features } from '../../config/features';
 import { strings } from '../../content/strings';
+import { fill } from '../../content/text-values';
+import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import { localizeEvent } from '../../lib/event-i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
@@ -355,7 +357,7 @@ const submittedAtFallback = submittedAtISO
           <section class="form-section">
             <h2>{t(strings.france.rsvp.form.dietary.heading)}</h2>
             <p class="section-note">{t(strings.france.rsvp.form.dietary.note)}</p>
-            <p class="section-note">{t(strings.france.rsvp.form.dietary.childrenNote)}</p>
+            <p class="section-note"><Text text={strings.france.rsvp.form.dietary.childrenNote} /></p>
             <textarea
               name="allergens"
               class="text-input"
@@ -369,7 +371,7 @@ const submittedAtFallback = submittedAtISO
             <div>
               <h2>{t(strings.france.rsvp.form.accommodation.heading)}</h2>
               <div class="recommendation-banner">
-                <p>{t(strings.france.rsvp.form.accommodation.intro)}</p>
+                <p><Text text={strings.france.rsvp.form.accommodation.intro} /></p>
               </div>
               <p class="section-note">{t(strings.france.rsvp.form.accommodation.question)}</p>
               <select name="accommodation" class="single-line-input" required>
@@ -379,7 +381,7 @@ const submittedAtFallback = submittedAtISO
                 <option value="no" selected={existingDetails.accommodation === 'no'}>{t(strings.france.rsvp.form.accommodation.no)}</option>
               </select>
               <p class="accommodation-error" hidden>{accommodationSelectionRequired}</p>
-              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)} {t(strings.france.rsvp.form.accommodation.roomPrice).replace('{price}', formatEuros(nightlyPrice * 2, lang))}</p>
+              <p class="section-note accommodation-followup">{t(strings.france.rsvp.form.accommodation.followup)} {fill(t(strings.france.rsvp.form.accommodation.roomPrice), { 'room price': formatEuros(nightlyPrice * 2, lang) })}</p>
               {/* Revealed only for "yes". Kept in the DOM and collapsed with a
                   grid-rows transition (not `hidden`) so it grows and shrinks
                   smoothly instead of making the page jump; `inert` keeps the
@@ -415,7 +417,7 @@ const submittedAtFallback = submittedAtISO
                         <strong></strong>
                       </p>
                       <p class="section-note">
-                        {t(strings.france.rsvp.form.accommodation.costNote).replace('{price}', formatEuros(nightlyPrice, lang))}
+                        {fill(t(strings.france.rsvp.form.accommodation.costNote), { 'person price': formatEuros(nightlyPrice, lang) })}
                       </p>
                     </div>
                   )}
@@ -426,7 +428,7 @@ const submittedAtFallback = submittedAtISO
 
           <section class="form-section">
             <h2>{t(strings.france.rsvp.form.message.heading)}</h2>
-            <p class="section-note">{t(strings.france.rsvp.form.message.note)}</p>
+            <p class="section-note"><Text text={strings.france.rsvp.form.message.note} /></p>
             <textarea
               name="message"
               class="text-input"
