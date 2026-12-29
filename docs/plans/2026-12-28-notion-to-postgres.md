@@ -475,7 +475,7 @@ commits in the morning. Merging and going live also wait for Sam.
 - [ ] Sunday: change tools, bulk edit, email approval. Second security review.
 - [ ] Sunday: Sam and Margaux each complete a real task from their own app, and it shows in History
       under the right name.
-- [ ] Update `CLAUDE.md`, `docs/cancelling-an-event.md` and `docs/test-guests.md`.
+- [x] Update `CLAUDE.md`, `docs/cancelling-an-event.md` and `docs/test-guests.md`.
 
 If the weekend runs short, bulk edit and email wait. Nothing is lost, because every table already has a
 basic screen.

@@ -1,6 +1,6 @@
 # Synthetic test guests
 
-Playwright, CI, and local authenticated testing use a **dedicated synthetic party** in the real Notion Guest List — never the couple's records or any real guest.
+Playwright, CI, and local authenticated testing use **dedicated synthetic guests** in the real guest list — never the couple's records or any real guest.
 
 ## Records
 
@@ -8,8 +8,14 @@ Playwright, CI, and local authenticated testing use a **dedicated synthetic part
 |-------------|-------------------|--------------|---------------|---------|
 | Alex Rivera | Primary test login (`TEST_GUEST_NAME`, `LOCAL_TESTING_USERNAME`) | With Jordan Chen | NYC + France | USA |
 | Jordan Chen | Party member      | With Alex Rivera | NYC + France | USA |
+| Riley Dubois | French-language login (`TEST_GUEST_FRANCE_NAME`) | Alone | NYC + France | FRANCE |
 
-Both pages use the robot icon (🤖) and should have the **Test Guest** checkbox enabled in Notion. That checkbox is the durable marker; the shared `isTestGuest()` helper in `src/lib/test-guests.ts` also recognizes the two canonical names as a fallback.
+What marks them as test guests:
+
+- **By name, on both backends**: `isTestGuest()` in `src/lib/test-guests.ts`. In Notion this is the only marker. Their pages have a robot icon (🤖), but there is no **Test Guest** checkbox, and the code that looks for one finds nothing.
+- **In Postgres, also by `guests.is_test`**. The import sets it from the names. `/admin` shows it but can't change it.
+
+The import brings them into Postgres too. CI uses the Notion ones, because the Playwright build runs on Notion. The `*-db.spec.ts` tests don't use them: they invent their own guests in a throwaway database.
 
 The same names exist in the hardcoded dev fallback list (`src/lib/auth.ts`) so login works when `FEATURE_GLOBAL_NOTION_BACKEND` is off.
 
@@ -31,11 +37,13 @@ Their names are public (this repo), so the login refuses them except where a str
 Synthetic guests must **never** be counted or emailed. `isTestGuest()` / `excludeTestGuests()` are applied in:
 
 - `POST /api/admin/send-stds` and `POST /api/admin/send-email`
+- Emails drafted through the MCP server, and its lists and counts
+- Counts in `/admin` and the budget's headcounts
 - `refreshAllICS()` reporting totals (calendars still refresh for test tokens)
 - Invitation/reporting scripts: `count-*-invitations.mjs`, `generate-invitation-csv.mjs`, `generate-rsvp-followup-*.mjs`, `find-missing-addresses.mjs`, `check-usps-imb-status.mjs`
 
 ## Rules
 
-1. **Never delete** the synthetic Notion guest pages — page IDs are baked into calendar subscription tokens; deletion invalidates URLs permanently.
-2. **Never** add real guest PII to the repo; extend the synthetic party or add new synthetic records with **Test Guest** checked.
-3. When adding a new synthetic guest, update `TEST_GUEST_DISPLAY_NAMES` in `src/lib/test-guests.ts` and `TEST_GUEST_NORMALIZED_NAMES` in `scripts/lib/test-guests.mjs`.
+1. **Never delete** the synthetic guests, in Notion or Postgres — their IDs are baked into calendar subscription tokens; deletion invalidates URLs permanently.
+2. **Never** add real guest PII to the repo; extend the synthetic party or add new synthetic records.
+3. When adding a new synthetic guest, update `TEST_GUEST_DISPLAY_NAMES` in `src/lib/test-guests.ts` and `TEST_GUEST_NORMALIZED_NAMES` in `scripts/lib/test-guests.mjs`, or they are counted and emailed as real. In Postgres, also run `update guests set is_test = true where id = '<their id>'`.
