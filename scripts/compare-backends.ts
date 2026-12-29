@@ -147,7 +147,7 @@ function namesFor(guest: GuestRecord, party: GuestRecord[]): string[] {
 
 const shown = (guest: GuestRecord) => ({
   name: guest.name, normalizedName: guest.normalizedName, invitations: [...guest.eventInvitations].sort(), country: guest.country ?? null,
-  isPlusOne: guest.isPlusOne, email: guest.email ?? null, firstName: guest.firstName ?? null, lastName: guest.lastName ?? null,
+  isPlusOne: guest.isPlusOne, isBaby: guest.isBaby ?? false, email: guest.email ?? null, firstName: guest.firstName ?? null, lastName: guest.lastName ?? null,
   envelopeNames: guest.envelopeNames ?? [], aka: guest.aka ?? [], invitationTitle: guest.invitationTitle ?? null, isTest: Boolean(guest.isTestGuest),
   nycInvite: guest.nycInviteStatus ?? null, franceSaveTheDate: guest.franceSaveTheDateStatus ?? null,
 });

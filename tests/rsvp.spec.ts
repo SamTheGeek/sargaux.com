@@ -1,4 +1,4 @@
-import { test, expect, type BrowserContext, type Page, type APIRequestContext } from '@playwright/test';
+import { test, expect, type BrowserContext, type Page, type APIRequestContext, type Locator } from '@playwright/test';
 import { TEST_GUEST_NAME } from './fixtures';
 
 const notionRequired =
@@ -229,6 +229,33 @@ test.describe('RSVP Dynamic Forms', () => {
     expect(capturedPayload.details.allergens).toBe('Peanut allergy');
     expect(capturedPayload.details.stayingFriday).toBe(false);
     expect(capturedPayload.details.stayingSaturday).toBe(true);
+  });
+
+  test('France form shows what each person coming would pay for a room, as they choose', async ({ page }) => {
+    await loginAndNavigateToRSVP(page, 'france');
+    const cost = page.locator('.room-cost');
+    const total = cost.locator('.room-cost-total strong');
+    const toggles = page.locator('.guest-toggle');
+    // Another suite may have saved an answer for this party, so set everything.
+    const set = async (label: Locator, on: boolean) => {
+      if ((await label.locator('input').isChecked()) !== on) await label.click();
+    };
+    const friday = page.locator('label:has(input[name="stayingFriday"])');
+    const saturday = page.locator('label:has(input[name="stayingSaturday"])');
+
+    await fillEventSelections(page);
+    await page.selectOption('select[name="accommodation"]', 'yes');
+    for (const label of [toggles.nth(0), toggles.nth(1), friday, saturday]) await set(label, true);
+    await expect(cost.locator('li span:last-child')).toHaveText(['€150', '€150']);
+    await expect(total).toHaveText('€300');
+
+    await set(friday, false);
+    await expect(total).toHaveText('€150');
+    await set(toggles.nth(1), false);
+    await expect(cost.locator('li')).toHaveCount(1);
+    await expect(total).toHaveText('€75');
+    await page.selectOption('select[name="accommodation"]', 'no');
+    await expect(cost).toBeHidden();
   });
 
   // ── Email confirmation field tests ──────────────────────────────────────────

@@ -25,6 +25,7 @@ export interface GuestRecord {
   // login fallback so one wrong name cell can't lock a guest out entirely.
   invitationTitle?: string;
   isTestGuest?: boolean; // Synthetic record — excluded from counts and outbound email
+  isBaby?: boolean; // Never pays for a bed
   isStaff?: boolean; // Working the wedding: can log in, but never counted or sent an invitation (Postgres only)
   // Per-event physical-mail status (Notion status props). Read so RSVP write-back
   // can advance them to 'Received' without an extra fetch. Undefined for mocks.

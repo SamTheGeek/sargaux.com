@@ -23,6 +23,7 @@ import {
   type GuestFacts,
   type PricingRule,
 } from '../src/lib/budget';
+import { formatEuros, roomCost } from '../src/lib/room-cost';
 import { roundHalfUp, roundProduct, toCents } from '../src/lib/budget/rounding';
 
 const FRIDAY = 'day-friday';
@@ -259,6 +260,13 @@ test.describe('guests staying on site', () => {
     expect([
       owed({ stayingFriday: true }), owed({ stayingFriday: true, stayingSaturday: true }), owed({ stayingFriday: true, isBaby: true }), owed({ stayingFriday: true }, false),
     ]).toEqual([75_00, 155_00, 0, 0]);
+  });
+
+  test('the RSVP form tells guests the same amounts', () => {
+    const price = DEFAULT_ASSUMPTIONS.nightlyRepayment;
+    expect([roomCost(1, price, false), roomCost(2, price, false), roomCost(2, price, true)]).toEqual([75, 150, 0]);
+    expect(formatEuros(150, 'en')).toBe('€150');
+    expect(formatEuros(150, 'fr')).toMatch(/^150\s€$/);
   });
 });
 

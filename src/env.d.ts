@@ -74,6 +74,7 @@ interface ImportMetaEnv {
   readonly FEATURE_FRANCE_ROOM_TYPES?: string;
   readonly FEATURE_FRANCE_SCHEDULE_WEATHER?: string;
   readonly FEATURE_FRANCE_RSVP_FIRST_IN_EXPLORE?: string;
+  readonly FEATURE_FRANCE_ROOM_COST?: string;
   readonly FEATURE_REGISTRY_ENABLED?: string;
   readonly FEATURE_GLOBAL_EMAIL_ENABLED?: string;
   readonly FEATURE_ADMIN_PLANNING?: string;

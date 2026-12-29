@@ -10,6 +10,7 @@
  * build time, and the `export` keeps it a module rather than a global script.
  */
 
+import { formatEuros, roomCost } from '../lib/room-cost';
 import { RSVP_MAINTENANCE_CODE } from '../lib/rsvp-maintenance';
 
 export function initRsvpForm(): void {
@@ -199,6 +200,39 @@ export function initRsvpForm(): void {
   );
   updateSubmitLabel();
   syncTogglesToDecline();
+
+  // What each person coming would pay for their nights. Absent when the feature is off.
+  const costBox = form.querySelector<HTMLElement>('.room-cost');
+  const updateRoomCost = () => {
+    const list = costBox?.querySelector('ul');
+    const totalEl = costBox?.querySelector('.room-cost-total strong');
+    if (!costBox || !list || !totalEl) return;
+    const nights = [fridayCheckbox, saturdayCheckbox].filter((checkbox) => checkbox?.checked).length;
+    const price = Number(costBox.dataset.nightlyPrice);
+    const lang = document.documentElement.lang || 'en';
+    const lines = Array.from(guestRows)
+      .filter((row) => row.querySelector<HTMLInputElement>('.guest-attending')?.checked)
+      .map((row) => {
+        const input = row.querySelector<HTMLInputElement>('.guest-name');
+        return { name: input?.value.trim() || input?.defaultValue || '', cost: roomCost(nights, price, row.dataset.baby !== undefined) };
+      });
+    list.replaceChildren(
+      ...lines.map(({ name, cost }) => {
+        const item = document.createElement('li');
+        item.className = 'room-cost-line';
+        item.append(...[name, formatEuros(cost, lang)].map((text) => Object.assign(document.createElement('span'), { textContent: text })));
+        return item;
+      })
+    );
+    const total = formatEuros(lines.reduce((sum, { cost }) => sum + cost, 0), lang);
+    // Only on a change, so screen readers don't repeat it on every keystroke.
+    if (totalEl.textContent !== total) totalEl.textContent = total;
+    costBox.hidden = !wantsRoom() || nights === 0 || lines.length === 0;
+  };
+  // On the form, so it runs after the handlers above have settled the toggles.
+  form.addEventListener('change', updateRoomCost);
+  form.addEventListener('input', updateRoomCost);
+  updateRoomCost();
 
   const restoreSubmitButton = () => {
     if (!submitButton) return;

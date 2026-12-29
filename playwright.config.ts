@@ -153,6 +153,7 @@ export default defineConfig({
       FEATURE_NYC_RSVP_ENABLED: process.env.FEATURE_NYC_RSVP_ENABLED ?? 'true',
       FEATURE_FRANCE_RSVP_ENABLED:
         process.env.FEATURE_FRANCE_RSVP_ENABLED ?? 'true',
+      FEATURE_FRANCE_ROOM_COST: process.env.FEATURE_FRANCE_ROOM_COST ?? 'true',
       FEATURE_REGISTRY_ENABLED: process.env.FEATURE_REGISTRY_ENABLED ?? 'true',
       FEATURE_NYC_PHOTO_GALLERY: process.env.FEATURE_NYC_PHOTO_GALLERY ?? 'true',
       // The RSVP lock follows the gallery flag by default, but the RSVP suites

@@ -261,6 +261,7 @@ function parseGuestPage(page: any): GuestRecord | null {
     eventInvitations,
     country,
     isPlusOne,
+    ...(props['Is Baby']?.checkbox === true && { isBaby: true }),
     relatedGuestIds,
     email,
     isTestGuest: testGuest,

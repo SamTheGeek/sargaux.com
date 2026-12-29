@@ -98,6 +98,7 @@ type FeatureFlags = {
     roomTypes: boolean;
     scheduleWeather: boolean;
     rsvpFirstInExplore: boolean;
+    roomCost: boolean;
   };
   registry: {
     enabled: boolean;
@@ -176,6 +177,8 @@ const features: FeatureFlags = {
     scheduleWeather: flag(import.meta.env.FEATURE_FRANCE_SCHEDULE_WEATHER, false),
     // France homepage Explore list: RSVP row at the top (true) or the bottom.
     rsvpFirstInExplore: flag(import.meta.env.FEATURE_FRANCE_RSVP_FIRST_IN_EXPLORE, true),
+    // RSVP form: what each guest's room would cost, updated as nights are chosen.
+    roomCost: flag(import.meta.env.FEATURE_FRANCE_ROOM_COST, false),
   },
   registry: {
     enabled: flag(import.meta.env.FEATURE_REGISTRY_ENABLED, false),
