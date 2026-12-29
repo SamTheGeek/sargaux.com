@@ -11,7 +11,7 @@ import type { Database } from '../src/db/client';
 import { getAdminSession, getSignedInPerson } from '../src/lib/admin/session';
 import { LOCAL_SITE } from '../src/lib/admin/site';
 import { hashToken } from '../src/lib/admin/tokens';
-import { findCandidates } from '../src/lib/admin/viewers';
+import { listCandidates } from '../src/lib/admin/viewers';
 import { ASSUMPTION_KEYS, DEFAULT_ASSUMPTIONS } from '../src/lib/budget/assumptions';
 import { closeMcpDb } from '../src/lib/mcp/db';
 import { approve, checkAuthorizeRequest } from '../src/lib/oauth/authorize';
@@ -247,9 +247,10 @@ test.describe('giving and ending access', () => {
   test('an admin picks a guest, who gets a link for a day and is not an admin', async ({ db }) => {
     const { sam, viewer, home, crew } = await setUp(db);
     const { browser } = await signedIn(db, sam.id);
-    expect(await findCandidates('fournel')).toMatchObject([{ name: 'Bastien Fournel', linked: false }, { name: 'Lou Fournel' }, { name: 'Odile Fournel' }]);
-    expect(await findCandidates('vale')).toMatchObject([{ linked: true }]);
-    for (const word of ['lens', 'robot', 'o']) expect(await findCandidates(word)).toEqual([]);
+    const listed = await listCandidates();
+    expect(listed.filter(({ name }) => name.endsWith('Fournel'))).toMatchObject([{ name: 'Bastien Fournel', linked: false }, { name: 'Lou Fournel' }, { name: 'Odile Fournel' }]);
+    expect(listed.filter(({ name }) => name.endsWith('Vale'))).toMatchObject([{ linked: true }]);
+    expect(listed.filter(({ text }) => /lens|robot/i.test(text))).toEqual([]);
 
     const own = (await db.select().from(s.admins).where(eq(s.admins.id, sam.id)))[0].guestId;
     for (const add of [crew.guests[0].id, crew.guests[1].id, viewer.guestId, own, crypto.randomUUID()]) {

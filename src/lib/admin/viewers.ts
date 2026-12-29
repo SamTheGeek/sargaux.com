@@ -16,8 +16,6 @@ import { logAccess } from './audit';
 import { createEnrollmentLink, type EnrollmentLink } from './enrollment';
 import type { Site } from './site';
 
-const MOST_FOUND = 20;
-
 /** Real guests only: nobody removed, working the wedding or invented for tests. */
 const eligible = () => and(isNull(guests.removedAt), eq(guests.isStaff, false), eq(guests.isTest, false));
 const isReal = (name: string) => name !== '' && !isTestGuest({ name, normalizedName: normalize(name) });
@@ -26,13 +24,14 @@ export interface Candidate {
   id: string;
   name: string;
   groups: string[];
+  /** What a search looks through: the name and any other names they go by. */
+  text: string;
   /** Already has access, as an admin or a viewer. */
   linked: boolean;
 }
 
-export async function findCandidates(search: string): Promise<Candidate[]> {
-  const words = normalize(search);
-  if (words.length < 2) return [];
+/** Everyone who could be given access. The page searches them itself, so names never end up in an address or a log. */
+export async function listCandidates(): Promise<Candidate[]> {
   const rows = await getDb()
     .select({ guest: guests, adminId: admins.id })
     .from(guests)
@@ -40,10 +39,8 @@ export async function findCandidates(search: string): Promise<Candidate[]> {
     .where(eligible())
     .orderBy(asc(guests.lastName), asc(guests.firstName), asc(guests.id));
   return rows
-    .map(({ guest, adminId }) => ({ id: guest.id, name: fullName(guest), aka: guest.aka, groups: guest.groups, linked: adminId !== null }))
-    .filter(({ name, aka }) => isReal(name) && [name, ...aka].some((text) => normalize(text).includes(words)))
-    .slice(0, MOST_FOUND)
-    .map(({ aka: _, ...candidate }) => candidate);
+    .map(({ guest, adminId }) => ({ id: guest.id, name: fullName(guest), groups: guest.groups, text: [fullName(guest), ...guest.aka].join(' '), linked: adminId !== null }))
+    .filter(({ name }) => isReal(name));
 }
 
 /** A one-time link for this guest, or null if they can't be chosen. Someone removed before gets their old row back, with nothing on it. */

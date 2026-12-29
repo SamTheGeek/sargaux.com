@@ -1,14 +1,17 @@
 ---
 /**
  * Where a one-time link leads. The token is after the `#`, so the server never
- * sees it here and this page is the same for everyone.
+ * sees it here. Without one, someone signed in adds a passkey for themselves.
  */
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSignedInPerson } from '../../lib/admin/session';
+
+const person = await getSignedInPerson(Astro);
 ---
 
 <AdminLayout title="Add a passkey" narrow>
   <h1>Add a passkey</h1>
-  <p id="enroll-intro">This link works once.</p>
+  <p id="enroll-intro" data-person={person?.adminId} data-name={person?.name}>This link works once.</p>
   <div id="enroll-form">
     <label class="admin-field">
       Name this passkey
@@ -19,15 +22,15 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
     </div>
   </div>
   <div class="admin-actions" id="enroll-done" hidden>
-    <a class="btn btn-primary" href="/admin">Sign in</a>
+    <a class="btn btn-primary" id="enroll-next" href="/admin">Sign in</a>
   </div>
   <p class="admin-status" id="enroll-status" role="status"></p>
 </AdminLayout>
 
 <script>
-  import { addPasskey, onPress } from '../../scripts/admin-access';
+  import { addPasskey, onPress, postWithPasskey, RequestError, type OneTimeLink } from '../../scripts/admin-access';
 
-  const token = location.hash.slice(1);
+  let token = location.hash.slice(1);
   // Out of the address bar and the browser's history.
   history.replaceState(null, '', location.pathname);
 
@@ -36,14 +39,32 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
   const intro = document.querySelector<HTMLElement>('#enroll-intro');
   const form = document.querySelector<HTMLElement>('#enroll-form');
   const done = document.querySelector<HTMLElement>('#enroll-done');
+  const next = document.querySelector<HTMLAnchorElement>('#enroll-next');
   const status = document.querySelector<HTMLElement>('#enroll-status');
-  if (button && label && intro && form && done && status) {
-    if (!token) {
+  if (button && label && intro && form && done && next && status) {
+    const { person, name } = intro.dataset;
+    const forMyself = !token && person !== undefined;
+    if (forMyself) {
+      intro.textContent = `This adds a passkey for ${name}.`;
+      next.href = '/admin/security';
+      next.textContent = 'Back to Security';
+    } else if (!token) {
       form.hidden = true;
       intro.textContent = 'This page needs a one-time link. Ask for a new one.';
     }
     onPress(button, status, async () => {
-      await addPasskey(token, label.value);
+      if (!token) {
+        // Kept, so trying again after closing the prompt doesn't need another.
+        const { link } = await postWithPasskey<OneTimeLink>('/api/admin/auth/link', { adminId: person });
+        token = new URL(link).hash.slice(1);
+      }
+      try {
+        await addPasskey(token, label.value);
+      } catch (error) {
+        // The server turned it down, so the next try needs a fresh one.
+        if (forMyself && error instanceof RequestError) token = '';
+        throw error;
+      }
       form.hidden = true;
       done.hidden = false;
       intro.textContent = 'Passkey added.';

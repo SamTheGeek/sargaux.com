@@ -61,11 +61,33 @@ export async function postWithPasskey<T = unknown>(path: string, body?: unknown)
   }
 }
 
+export interface OneTimeLink {
+  link: string;
+  minutes: number;
+}
+
+/**
+ * Copies text that is still on its way. Safari only allows copying during the press
+ * itself, so the clipboard is handed a promise at once instead of the text later.
+ * False if the browser refused; throws only if the text never came.
+ */
+export async function copyWhenReady(text: Promise<string>): Promise<boolean> {
+  const copy = async () => {
+    const blob = text.then((value) => new Blob([value], { type: 'text/plain' }));
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+    return true;
+  };
+  const copied = copy().catch(() => false);
+  await text;
+  return copied;
+}
+
 /** Runs a button's action once at a time and shows what went wrong beside it. */
 export function onPress(button: HTMLButtonElement, status: HTMLElement, action: () => Promise<void>): void {
   button.addEventListener('click', async () => {
     button.disabled = true;
     status.textContent = '';
+    status.classList.remove('admin-status--done');
     try {
       await action();
     } catch (error) {

@@ -375,14 +375,17 @@ for (const input of document.querySelectorAll<HTMLInputElement>('input[data-sear
   const items = [...document.querySelectorAll<HTMLElement>(`#${input.dataset.search} > [data-text]`)];
   const texts = items.map((item) => plain(item.dataset.text!));
   const count = document.querySelector<HTMLElement>(`#${input.dataset.search}-count`);
+  // These rows are suggestions, so one letter is too little to go on.
+  const searchFirst = 'searchFirst' in input.dataset;
   const update = () => {
     const terms = plain(input.value).split(/\s+/).filter(Boolean);
+    const waiting = searchFirst && terms.join('').length < 2;
     let shown = 0;
     items.forEach((item, i) => {
-      item.hidden = !terms.every((term) => texts[i].includes(term));
+      item.hidden = waiting || !terms.every((term) => texts[i].includes(term));
       if (!item.hidden) shown += 1;
     });
-    if (count) count.textContent = `${shown} shown`;
+    if (count) count.textContent = waiting ? '' : `${shown} shown`;
   };
   input.addEventListener('input', update);
   // The browser may have kept what was typed before a reload.
