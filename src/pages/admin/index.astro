@@ -8,11 +8,13 @@ import { day, money, plural, today } from '../../lib/admin/format';
 import { loadHistory } from '../../lib/admin/history';
 import { countReplies, loadPeople } from '../../lib/admin/people';
 import { listRows, rowTitle } from '../../lib/admin/rows';
-import { getAdminSession } from '../../lib/admin/session';
+import { getAdminSession, getSignedInPerson } from '../../lib/admin/session';
 import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
 import { CURRENCY, thankYouStatus, WEDDINGS } from '../../lib/budget';
 
 const admin = await getAdminSession(Astro);
+// The one page a viewer has. Asking them to sign in again would go round in circles.
+if (!admin && (await getSignedInPerson(Astro))) return Astro.redirect('/admin/security');
 
 async function overview() {
   const people = await loadPeople();

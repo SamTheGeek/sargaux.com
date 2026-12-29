@@ -42,6 +42,10 @@ since the move. `CLAUDE.md` has the project's rules, and they apply here.
 | | `/admin`, the budget or MCP is broken but guests are fine |
 | | A bad release: publish the previous **3.x** deploy |
 
+**Before publishing any version older than 3.1.0, remove every viewer** at `/admin/security`, under "Can
+look, not change". Older code doesn't know the difference between a viewer and an admin, so every
+parent would become a full admin.
+
 If answers are being damaged **right now**, do step 2 (pause RSVPs) first and decide afterwards.
 
 ## What you need
@@ -69,6 +73,7 @@ Names only. Never print a value or ask for one in chat.
 | `NEON_LIVE_DIRECT_URL` | `.env.local` | The copy script reads the live database |
 | `DATABASE_URL` | Netlify, a different value per deploy context: Production (live), Deploy Previews and branch deploys (the test project); `.env.local` (a database on the Mac) | The site on Postgres |
 | `DATABASE_URL_MCP` | Netlify, Production, Functions | Claude and ChatGPT's own limited login. `/mcp` and emailing guests stop by themselves once the site is back on Notion |
+| `DATABASE_URL_VIEWER` | Netlify, Production, Functions | The login behind the parents' apps. Removing it turns them off |
 | `RESEND_ADMIN_SECRET` | Netlify, GitHub secrets, `.env.local` | Clearing the cache, refreshing calendars |
 | `SESSION_HMAC_SECRET`, `CALENDAR_HMAC_SECRET` | Netlify, GitHub secrets | **Never change these.** It signs everyone out and breaks every calendar link |
 | `FEATURE_GLOBAL_POSTGRES_BACKEND` | Netlify, for **Builds and Functions**. Never `netlify.toml` | Which database the site uses |

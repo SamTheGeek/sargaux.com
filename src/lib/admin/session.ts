@@ -1,12 +1,16 @@
 /**
- * Admin sessions. The only thing that opens `/admin` is this cookie, and the
+ * Passkey sessions. The only thing that opens `/admin` is this cookie, and the
  * only thing that creates it is a passkey. The guest cookie, the gallery pass
  * and the endpoints' bearer secret are never looked at here.
+ *
+ * Viewers, such as our parents, have sessions too. `getAdminSession` and
+ * `requireAdmin` never return one, so anything new is closed to them unless it
+ * deliberately asks for `getSignedInPerson` or `requirePerson`.
  */
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { adminSessions, admins, passkeys } from '../../db/schema';
-import type { AdminSession } from '../store/contract';
+import type { AdminSession, PersonSession } from '../store/contract';
 import { fail, requireOwnPage, type AccessContext } from './http';
 import { siteFor, type Site } from './site';
 import { hashToken, isTokenShaped, newToken } from './tokens';
@@ -53,8 +57,16 @@ export async function endSession(context: AccessContext, site: Site): Promise<vo
   context.cookies.delete(adminCookieName(site), cookieOptions(site));
 }
 
-/** Who is signed in, or null. Without the cookie it never touches the database. */
+const isOwner = (session: PersonSession): session is AdminSession => session.role === 'owner';
+
+/** Sam or Margaux, or null. */
 export async function getAdminSession(context: AccessContext): Promise<AdminSession | null> {
+  const session = await getSignedInPerson(context);
+  return session && isOwner(session) ? session : null;
+}
+
+/** An admin or a viewer, or null. Only for what each person may do to their own access. Without the cookie it never touches the database. */
+export async function getSignedInPerson(context: AccessContext): Promise<PersonSession | null> {
   const site = siteFor(context.url);
   const token = site && context.cookies.get(adminCookieName(site))?.value;
   if (!site || !isTokenShaped(token)) return null;
@@ -66,6 +78,7 @@ export async function getAdminSession(context: AccessContext): Promise<AdminSess
       sessionId: adminSessions.id,
       adminId: admins.id,
       name: admins.name,
+      role: admins.role,
       guestId: admins.guestId,
       verifiedAt: adminSessions.verifiedAt,
       lastSeenAt: adminSessions.lastSeenAt,
@@ -114,7 +127,14 @@ export function signInFirst({ url }: Pick<AccessContext, 'url'>): Response {
  * 401 when not signed in. Anything but a GET must also come from our own pages.
  */
 export async function requireAdmin(context: AccessContext): Promise<AdminSession | Response> {
-  const session = await getAdminSession(context);
+  const session = await requirePerson(context);
+  if (session instanceof Response) return session;
+  return isOwner(session) ? session : fail(401, 'unauthorized');
+}
+
+/** `requireAdmin`, but viewers pass too. The caller must limit them to their own things. */
+export async function requirePerson(context: AccessContext): Promise<PersonSession | Response> {
+  const session = await getSignedInPerson(context);
   if (!session) return fail(401, 'unauthorized');
   if (!['GET', 'HEAD'].includes(context.request.method)) {
     const site = requireOwnPage(context);
@@ -125,12 +145,20 @@ export async function requireAdmin(context: AccessContext): Promise<AdminSession
 
 /** Like `requireAdmin`, plus the passkey itself within the last few minutes. The page asks and retries on this 403. */
 export async function requireRecentPasskey(context: AccessContext): Promise<AdminSession | Response> {
-  const session = await requireAdmin(context);
+  return ifRecent(await requireAdmin(context));
+}
+
+/** `requireRecentPasskey`, but viewers pass too. */
+export async function requirePersonWithPasskey(context: AccessContext): Promise<PersonSession | Response> {
+  return ifRecent(await requirePerson(context));
+}
+
+function ifRecent<S extends PersonSession>(session: S | Response): S | Response {
   if (session instanceof Response) return session;
   return Date.now() - session.verifiedAt.getTime() <= RECENT_PASSKEY_MS ? session : fail(403, 'passkey_required');
 }
 
 /** Records that the passkey was just used again in this session. */
-export async function markVerified(session: AdminSession): Promise<void> {
+export async function markVerified(session: PersonSession): Promise<void> {
   await getDb().update(adminSessions).set({ verifiedAt: new Date() }).where(eq(adminSessions.id, session.sessionId));
 }

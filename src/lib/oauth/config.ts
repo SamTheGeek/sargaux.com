@@ -14,9 +14,13 @@ export const APP_NAMES: Record<App, string> = { claude: 'Claude', chatgpt: 'Chat
 export const SCOPES = {
   'wedding:read': 'See guests, RSVPs, the budget, plans and notes',
   'wedding:write': 'Change them, under your name. Every change is recorded',
+  'guests:read': 'See guests, their contact details and RSVPs, and what rooms in France cost and who has paid',
 } as const;
 export type Scope = keyof typeof SCOPES;
-export const ALL_SCOPES = Object.keys(SCOPES) as Scope[];
+/** What an admin may give an app, and what apps are told to ask for. */
+export const ALL_SCOPES: Scope[] = ['wedding:read', 'wedding:write'];
+/** All a viewer can ever give, whatever the app asks for. Not advertised: an app can't know who is about to sign in. */
+export const VIEWER_SCOPES: Scope[] = ['guests:read'];
 
 export const CODE_SECONDS = 60;
 export const ACCESS_SECONDS = 30 * 60;

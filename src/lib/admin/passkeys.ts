@@ -14,7 +14,7 @@ import {
 import { and, eq, gt, isNull, lt, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { admins, passkeys, webauthnChallenges } from '../../db/schema';
-import type { AdminSession } from '../store/contract';
+import type { PersonSession } from '../store/contract';
 import type { Site } from './site';
 
 type Purpose = (typeof webauthnChallenges.$inferSelect)['purpose'];
@@ -91,7 +91,7 @@ export async function verifySignIn(site: Site, answer: unknown) {
  * Starts approval of one exact thing. `subject` must spell out everything being
  * approved, such as `email:{draftId}:{contentHash}`.
  */
-export async function confirmOptions(site: Site, session: AdminSession, subject: string): Promise<PublicKeyOptions> {
+export async function confirmOptions(site: Site, session: PersonSession, subject: string): Promise<PublicKeyOptions> {
   const own = await getDb()
     .select({ id: passkeys.id, transports: passkeys.transports })
     .from(passkeys)
@@ -111,7 +111,7 @@ export async function confirmOptions(site: Site, session: AdminSession, subject:
  */
 export async function verifyConfirm(
   site: Site,
-  session: AdminSession,
+  session: PersonSession,
   subject: string,
   answer: unknown
 ): Promise<boolean> {

@@ -3,7 +3,7 @@ import { asc, inArray, isNull } from 'drizzle-orm';
 import { getDb, type Tx } from '../../db/client';
 import { events, guests, rsvpAnswers } from '../../db/schema';
 import {
-  BudgetError, countGuests, countHeads, DEFAULT_ASSUMPTIONS, isInvited, isPending, parseAssumptions, PER_WEDDING_RULES,
+  BudgetError, countGuests, countHeads, DEFAULT_ASSUMPTIONS, isInvited, parseAssumptions, PER_WEDDING_RULES,
   type GuestFacts, type Headcounts,
 } from '../budget';
 import { loadFacts, type BudgetFacts } from '../budget/load';
@@ -12,8 +12,9 @@ import type { GuestRow } from '../store/changes';
 import type { Wedding } from '../store/contract';
 import { disabledWeddings, fullName, WEDDINGS } from '../store/snapshot';
 import { isTestGuest } from '../test-guests';
+import { replyStatus, type Reply } from './reply-status';
 
-export type ReplyStatus = 'not invited' | 'invitation withdrawn' | 'awaiting reply' | 'attending' | 'declined';
+export type ReplyStatus = Reply | 'invitation withdrawn';
 type AnswerRow = typeof rsvpAnswers.$inferSelect;
 
 export interface Person {
@@ -55,11 +56,8 @@ export async function loadPeople(tx: Tx): Promise<People> {
     const facts = factsById.get(row.id)!;
     const own = Object.fromEntries((answers.get(row.id) ?? []).map((answer) => [answer.wedding, answer])) as Person['answers'];
     const statusFor = (wedding: Wedding): ReplyStatus => {
-      if (!facts.invited[wedding]) return 'not invited';
-      if (disabledWeddings(row).includes(wedding)) return 'invitation withdrawn';
-      if (isPending(facts, wedding, eventFacts, PER_WEDDING_RULES.pending)) return 'awaiting reply';
-      const coming = own[wedding]?.attending === true || facts.eventIds.some((id) => eventFacts.get(id)?.wedding === wedding);
-      return coming ? 'attending' : 'declined';
+      if (facts.invited[wedding] && disabledWeddings(row).includes(wedding)) return 'invitation withdrawn';
+      return replyStatus(facts, wedding, eventFacts, own[wedding]?.attending === true);
     };
     return { row, facts, name: fullName(row), answers: own, status: { nyc: statusFor('nyc'), france: statusFor('france') } };
   });

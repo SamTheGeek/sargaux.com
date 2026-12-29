@@ -177,11 +177,18 @@ export interface StaleChange extends Error {
 }
 
 /** A signed-in admin, from `src/lib/admin/session.ts`. Never derived from the guest cookie. */
-export interface AdminSession {
+/** Anyone signed in with a passkey. Only an `owner` is an admin. */
+export interface PersonSession {
   sessionId: string;
   adminId: string;
   name: string;
   guestId: string | null;
   /** When the passkey itself was last used. */
   verifiedAt: Date;
+  role: 'owner' | 'viewer';
+}
+
+/** Sam or Margaux. Taking this type is how a function says a viewer may not call it. */
+export interface AdminSession extends PersonSession {
+  role: 'owner';
 }

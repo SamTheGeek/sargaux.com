@@ -173,7 +173,7 @@ test('a guest can only change email addresses in their own household', async ({ 
 test('only an admin can change our own email: not a guest login, and not an AI', async ({ db }) => {
   const events = await addEvents(db);
   const { guests: [ada] } = await addHousehold(db, [{ firstName: 'Ada', lastName: 'Quill', email: 'ada@example.com' }]);
-  await db.insert(admins).values({ name: 'Ada', guestId: ada.id, webauthnUserId: new Uint8Array(32) });
+  await db.insert(admins).values({ name: 'Ada', role: 'owner', guestId: ada.id, webauthnUserId: new Uint8Array(32) });
   const form = reply('france', [[ada, true]], [events.Brunch]);
 
   await expect(store.updateGuestEmail(ada.id, 'other@example.com')).rejects.toThrow(InvalidChangeError);

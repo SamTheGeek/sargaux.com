@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import type { APIRoute } from 'astro';
 import { eq } from 'drizzle-orm';
-import { emailDrafts, events, gifts, guests } from '../src/db/schema';
+import { admins, emailDrafts, events, gifts, guests } from '../src/db/schema';
 import { SCREENS } from '../src/lib/admin/tables';
 import { createSessionToken } from '../src/lib/auth';
 import { getICS } from '../src/lib/ics-store';
@@ -82,6 +82,30 @@ test.describe('pages', () => {
         expect(html, file).not.toMatch(/admin-menu|Quill|Private note/);
       }
     }
+  });
+
+  test('a viewer gets the Security page, with only their own things, and nothing else', async ({ db }) => {
+    const { ids } = await addWorld(db);
+    await people(db);
+    const guest = await addHousehold(db, [{ firstName: 'Ines', lastName: 'Vale' }]);
+    const [viewer] = await db.insert(admins).values({ name: 'Ines Vale', role: 'viewer', guestId: guest.guests[0].id, webauthnUserId: new Uint8Array(32) }).returning();
+    const { browser } = await signedIn(db, viewer.id);
+    for (const file of filesIn('src/pages/admin', '.astro')) {
+      if (file === 'enroll.astro' || file === 'security.astro') continue;
+      const path = `/admin/${file}`.replace(/(\/index)?\.astro$/, '').replace('[table]', 'guests').replace('[id]', ids.guests);
+      const response = await pages.open(`admin/${file}`, browser, path, { table: 'guests', id: ids.guests });
+      expect(response.status, file).toBe(302);
+      expect(response.headers.get('location'), file).toMatch(file === 'index.astro' ? /^\/admin\/security$/ : /^\/admin\?/);
+    }
+    // Even asking for the guest search by hand.
+    const html = await (await pages.open('admin/security.astro', browser, '/admin/security?find=Quill')).text();
+    expect(html).toContain('Hello, Ines Vale');
+    expect(html).toContain('/mcp');
+    expect(html).not.toMatch(/admin-menu|aria-label="Admin"|Sam|Margaux|Quill|data-add-viewer|data-remove-viewer/);
+
+    const owner = await (await pages.open('admin/security.astro', await adminBrowser(db), '/admin/security?find=quill')).text();
+    expect(owner).toContain(`data-add-viewer="${ids.guests}"`);
+    expect(owner).toContain(`data-remove-viewer="${viewer.id}"`);
   });
 
   test('no admin page is cached by the CDN', () => {

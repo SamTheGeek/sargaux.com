@@ -86,6 +86,8 @@ test('drafts leave out test guests, staff and the uninvited, and a test goes to 
   expect(made.leftOut.map((one: { id: string }) => one.id).sort()).toEqual(others.map((guest) => guest.id).sort());
   expect(app.mail).toEqual([]);
 
+  // A parent who can look has a passkey and an address too, and gets none of this.
+  await db.insert(s.admins).values({ name: 'Nia', role: 'viewer', guestId: others[2].id, webauthnUserId: new Uint8Array(32) });
   expect((await app.tool('send_test_email', { draftId: made.draftId })).sentTo).toEqual(['Margaux', 'Sam']);
   expect(app.mail.map((one) => one.to)).toEqual(['margaux@example.com', 'sam@example.com']);
   expect(app.mail[1]).toMatchObject({ subject: text.subject, text: expect.stringContaining('Dear Samuel Gross,') });

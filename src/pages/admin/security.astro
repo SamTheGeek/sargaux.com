@@ -1,22 +1,44 @@
 ---
+/**
+ * Who can get in, and with what. Sam and Margaux see everything here and choose
+ * who may look at guests and RSVPs. A viewer sees only their own passkeys,
+ * devices and apps, without the admin menu.
+ */
 import AdminSignIn from '../../components/admin/AdminSignIn.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { listAccess } from '../../lib/admin/access-list';
 import { deviceName } from '../../lib/admin/device-name';
-import { getAdminSession } from '../../lib/admin/session';
+import { getSignedInPerson } from '../../lib/admin/session';
+import { findCandidates } from '../../lib/admin/viewers';
 
-const admin = await getAdminSession(Astro);
-const access = admin && (await listAccess());
+const person = await getSignedInPerson(Astro);
+const isOwner = person?.role === 'owner';
+const access = person && (await listAccess(person));
+const viewers = isOwner ? (access?.people ?? []).filter((one) => one.role === 'viewer') : [];
+const find = isOwner ? (Astro.url.searchParams.get('find') ?? '').trim().slice(0, 100) : '';
+const found = find ? await findCandidates(find) : [];
 const day = (date: Date | null) =>
   date ? date.toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' }) : 'never';
 ---
 
-<AdminLayout title={admin ? 'Security' : 'Sign in'} narrow={!admin} section={admin ? '/admin/security' : undefined}>
+<AdminLayout title={person ? 'Security' : 'Sign in'} narrow={!person} section={isOwner ? '/admin/security' : undefined}>
   {
-    admin && access ? (
+    person && access ? (
       <>
         <h1>Security</h1>
         <p class="admin-status" id="security-status" role="status" />
+        {!isOwner && (
+          <>
+            <p>
+              Hello, {person.name}. You can connect Claude or ChatGPT to look at guests, RSVPs and rooms in France. It
+              can’t change anything.
+            </p>
+            <label class="admin-field">
+              Add this address as a custom connector in Claude or ChatGPT, then sign in with your passkey.
+              <input type="text" class="admin-link" readonly value={`${Astro.url.origin}/mcp`} />
+            </label>
+          </>
+        )}
 
         <h2>Passkeys</h2>
         <ul class="admin-list">
@@ -36,16 +58,68 @@ const day = (date: Date | null) =>
           ))}
         </ul>
         <div class="admin-actions">
-          {access.people.map((person) => (
-            <button type="button" class="btn btn-outline admin-small" data-link-for={person.id}>
-              {person.id === admin.adminId ? 'Link to add my passkey' : `Link for ${person.name}`}
-            </button>
-          ))}
+          {access.people
+            .filter((one) => one.id === person.adminId || one.role === 'owner')
+            .map((one) => (
+              <button type="button" class="btn btn-outline admin-small" data-link-for={one.id}>
+                {one.id === person.adminId ? 'Link to add my passkey' : `Link for ${one.name}`}
+              </button>
+            ))}
         </div>
         <label class="admin-field" id="security-link" hidden>
-          One-time link. It works once, for 15 minutes. Send it privately.
+          <span>One-time link. Send it privately.</span>
           <input type="text" class="admin-link" readonly />
         </label>
+
+        {isOwner && (
+          <>
+            <h2 id="viewers">Can look, not change</h2>
+            <p>
+              These guests can connect Claude or ChatGPT to see guests, contact details, RSVPs, and what rooms in France
+              cost and who has paid. They can’t change anything or see the budget.
+            </p>
+            <ul class="admin-list">
+              {viewers.map((one) => (
+                <li>
+                  <span>{one.name}</span>
+                  <span class="admin-actions">
+                    <button type="button" class="btn btn-outline admin-small" data-link-for={one.id}>
+                      New link
+                    </button>
+                    <button type="button" class="btn btn-outline admin-small" data-remove-viewer={one.id} data-name={one.name}>
+                      Remove
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <form method="get" action="/admin/security#viewers" class="admin-filters">
+              <label>
+                Find a guest to add
+                <input type="search" name="find" value={find} minlength="2" maxlength="100" required autocomplete="off" />
+              </label>
+              <button type="submit" class="btn btn-outline admin-small">Find</button>
+            </form>
+            {find && found.length === 0 && <p>No guest matches “{find}”.</p>}
+            <ul class="admin-list">
+              {found.map((guest) => (
+                <li>
+                  <span>
+                    {guest.name}
+                    <span class="admin-detail">{guest.groups.join(', ')}</span>
+                  </span>
+                  {guest.linked ? (
+                    <span class="admin-detail">Has access</span>
+                  ) : (
+                    <button type="button" class="btn btn-outline admin-small" data-add-viewer={guest.id} data-name={guest.name}>
+                      Give access
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
         <h2>Signed in</h2>
         <ul class="admin-list">
@@ -53,7 +127,7 @@ const day = (date: Date | null) =>
             <li>
               <span>
                 {session.owner}: {deviceName(session.userAgent)}
-                {session.id === admin.sessionId && ' (this device)'}
+                {session.id === person.sessionId && ' (this device)'}
                 <span class="admin-detail">
                   Since {day(session.createdAt)}, last seen {day(session.lastSeenAt)}
                 </span>
@@ -73,7 +147,7 @@ const day = (date: Date | null) =>
               <span>
                 {app.owner}: {app.name}
                 <span class="admin-detail">
-                  {app.scopes.includes('wedding:write') ? 'Can read and change' : 'Can read'}. Connected{' '}
+                  {app.scopes.includes('wedding:write') ? 'Can read and change' : app.scopes.includes('guests:read') ? 'Can read guests and RSVPs' : 'Can read'}. Connected{' '}
                   {day(app.createdAt)}, last used {day(app.lastUsedAt)}
                 </span>
               </span>
@@ -101,6 +175,22 @@ const day = (date: Date | null) =>
   const status = document.querySelector<HTMLElement>('#security-status');
   const linkBox = document.querySelector<HTMLElement>('#security-link');
   const linkField = linkBox?.querySelector<HTMLInputElement>('input');
+  const linkText = linkBox?.querySelector<HTMLElement>('span');
+
+  interface Link {
+    link: string;
+    minutes: number;
+  }
+  function showLink({ link, minutes }: Link) {
+    if (!linkBox || !linkField || !linkText) return;
+    const lasts = minutes > 60 ? `${minutes / 60} hours` : `${minutes} minutes`;
+    linkText.textContent = `One-time link. It works once, for ${lasts}. Send it privately.`;
+    linkField.value = link;
+    linkBox.hidden = false;
+    linkBox.scrollIntoView({ block: 'center' });
+    linkField.select();
+  }
+
   if (status) {
     document.querySelectorAll<HTMLButtonElement>('[data-revoke]').forEach((button) => {
       onPress(button, status, async () => {
@@ -115,13 +205,23 @@ const day = (date: Date | null) =>
     });
     document.querySelectorAll<HTMLButtonElement>('[data-link-for]').forEach((button) => {
       onPress(button, status, async () => {
-        const { link } = await postWithPasskey<{ link: string }>('/api/admin/auth/link', {
-          adminId: button.dataset.linkFor,
-        });
-        if (!linkBox || !linkField) return;
-        linkField.value = link;
-        linkBox.hidden = false;
-        linkField.select();
+        showLink(await postWithPasskey<Link>('/api/admin/auth/link', { adminId: button.dataset.linkFor }));
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-add-viewer]').forEach((button) => {
+      onPress(button, status, async () => {
+        const { addViewer: add, name } = button.dataset;
+        if (!confirm(`Let ${name} see every guest’s contact details and RSVPs?`)) return;
+        showLink(await postWithPasskey<Link>('/api/admin/auth/viewer', { add }));
+        button.replaceWith('Has access');
+      });
+    });
+    document.querySelectorAll<HTMLButtonElement>('[data-remove-viewer]').forEach((button) => {
+      onPress(button, status, async () => {
+        const { removeViewer: remove, name } = button.dataset;
+        if (!confirm(`Remove ${name}? Their passkeys, devices and connected apps stop working at once.`)) return;
+        await postWithPasskey('/api/admin/auth/viewer', { remove });
+        location.reload();
       });
     });
     const signOut = document.querySelector<HTMLButtonElement>('#admin-sign-out');

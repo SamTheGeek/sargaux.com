@@ -229,7 +229,7 @@ test.describe('revoking', () => {
     expect(await session(lost.browser)).toBeNull();
     expect((await trySignIn(new FakeBrowser(), lost.passkey)).status).toBe(401);
     expect(await session(browser)).not.toBeNull();
-    expect((await listAccess()).passkeys).toHaveLength(1);
+    expect((await listAccess({ adminId: sam.id, role: 'owner' })).passkeys).toHaveLength(1);
     expect((await db.select().from(auditLog)).map((row) => row.action)).toContain('access.passkey-revoked');
   });
 
