@@ -13,6 +13,7 @@ import * as schema from '../../db/schema';
 import { affectsBudget, budgetProblem, requireOneWedding } from './budget-check';
 import { InvalidChangeError } from './errors';
 import type { Actor } from './contract';
+import { refuseNewAddress } from './outside-links';
 import { clearSnapshot } from './snapshot-cache';
 
 export type Row = Record<string, unknown>;
@@ -145,6 +146,9 @@ export class ChangeBatch {
     if (name === 'guests' && 'email' in changed) await this.requireOpenEmail(String(current.id));
     if (name === 'events') this.requireHiddenEvent(current, Object.keys(changed));
     if (current.key === 'nightlyRepayment' && 'value' in changed) this.requireOwnRoomPrice();
+    if (name === 'site_text' && ['claude', 'chatgpt'].includes(this.actor.channel)) {
+      await refuseNewAddress(this.tx, String(current.key), { ...current, ...changed } as { en: string; fr: string });
+    }
     await this.noteBudget(name, Object.keys(changed));
 
     // Always later than the last edit, even within one millisecond, because

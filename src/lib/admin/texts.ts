@@ -77,6 +77,9 @@ export async function placeholdersFor(text: SiteText): Promise<PlaceholderInfo[]
 export const valuesIn = (lang: 'en' | 'fr', placeholders: PlaceholderInfo[]): Values =>
   Object.fromEntries(placeholders.map((one) => [one.name, one[lang]]));
 
+/** Words that say when something is. Calendars and the RSVP form don't read them. */
+export const isTimeOrDate = (key: string): boolean => /\.(time|timeEnd|sunsetTime|date|heroDate|deadlineDate)$/i.test(key);
+
 export const frenchToDo = (text: SiteText): boolean => !text.englishOnly && text.frenchStatus !== 'ready';
 
 export const FRENCH_TAG = { ready: '', check: 'French to check', needed: 'French needed' } as const;
