@@ -76,6 +76,9 @@ interface ImportMetaEnv {
   readonly FEATURE_FRANCE_RSVP_FIRST_IN_EXPLORE?: string;
   readonly FEATURE_REGISTRY_ENABLED?: string;
   readonly FEATURE_GLOBAL_EMAIL_ENABLED?: string;
+  readonly FEATURE_ADMIN_PLANNING?: string;
+  readonly FEATURE_ADMIN_FILES?: string;
+  readonly FEATURE_ADMIN_NEW_GROUPS?: string;
   readonly FEATURE_GLOBAL_RSVP_REQUIRE_ALL_EMAILS?: string;
   readonly FEATURE_GLOBAL_RSVP_DELETE_ENABLED?: string;
   readonly FEATURE_GLOBAL_RSVP_MAINTENANCE?: string;

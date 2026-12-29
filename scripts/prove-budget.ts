@@ -501,9 +501,8 @@ const SWITCHES: [string, Partial<CountingRules>][] = [
   ['Everyone is invited to the whole wedding', { invited: 'whole-wedding' }],
   ['Test guests left out', { testGuests: 'skip' }],
   ['New York per-guest lines repaired', { nycPerGuestLines: 'headcount' }],
-  ['Room repayments from pending guests', { projectedHousing: 'include-pending' }],
+  ['Room repayments from pending guests', { housing: 'expected' }],
   ['ALL CORRECTIONS (PER_WEDDING_RULES)', PER_WEDDING_RULES],
-  ['All corrections + pending room repayments', { ...PER_WEDDING_RULES, projectedHousing: 'include-pending' }],
 ];
 const names = new Map(TABLES.guests.rows.map((row) => [row.id, fullName(row)]));
 const listedFor = (guest: GuestFacts, wedding: Wedding) =>

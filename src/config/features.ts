@@ -49,6 +49,14 @@ type FeatureFlags = {
      */
     previewTestGuestLogin: boolean;
   };
+  admin: {
+    /** Show the Planning tab. */
+    planning: boolean;
+    /** Show the Files tab. */
+    files: boolean;
+    /** Allow new guest groups. The existing ones can always be chosen. */
+    newGroups: boolean;
+  };
   dev: {
     loginDelay: boolean; // Adds 2s artificial delay to login so the loading animation is visible
   };
@@ -122,6 +130,12 @@ const features: FeatureFlags = {
     // Set ONLY in netlify.toml's deploy-preview environment. Safe there because
     // it merely enables the secret-header check in src/lib/test-guest-login.ts.
     previewTestGuestLogin: flag(import.meta.env.FEATURE_GLOBAL_PREVIEW_TEST_GUEST_LOGIN, false),
+  },
+  // `src/lib/store/flags.ts` reads the same three for code outside Vite.
+  admin: {
+    planning: flag(import.meta.env.FEATURE_ADMIN_PLANNING, false),
+    files: flag(import.meta.env.FEATURE_ADMIN_FILES, false),
+    newGroups: flag(import.meta.env.FEATURE_ADMIN_NEW_GROUPS, false),
   },
   dev: {
     loginDelay: flag(import.meta.env.FEATURE_DEV_LOGIN_DELAY, false),

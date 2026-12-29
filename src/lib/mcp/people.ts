@@ -118,6 +118,8 @@ export function detail(person: Person, eventRows: People['events']) {
     mail: { nyc: row.mailStatusNyc, france: row.mailStatusFrance },
     thankYouSent: { nyc: row.thankYouSentNyc, france: row.thankYouSentFrance },
     giftFor: row.giftFor,
+    roomPaid: row.roomPaid,
+    roomPaidOn: row.roomPaidOn,
     car: row.car,
     invitationTitle: row.invitationTitle,
     alsoKnownAs: row.aka,

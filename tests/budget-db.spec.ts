@@ -121,6 +121,8 @@ test('reads the live rows and leaves out everything removed', async ({ db }) => 
     replies: { france: 'answered' },
     stayingFriday: true,
     stayingSaturday: false,
+    nightsUnknown: false,
+    roomPaidCents: 0,
     notionRsvpStatus: 'Attending',
     giftFor: ['france'],
     giftIds: [lamp.id],
@@ -142,7 +144,8 @@ test('reads the live rows and leaves out everything removed', async ({ db }) => 
     pending: { adults: 0, children: 1 },
     housed: { confirmed: 1 },
   });
-  expect(france.overview).toMatchObject({ projectedCents: 3998 - 7500, confirmedCents: 2999 - 7500 });
+  // The guest whose answer was reset is expected to take a room too.
+  expect(france.overview).toMatchObject({ projectedCents: 3998 - 2 * 7500, confirmedCents: 2999 - 7500 });
   expect(france.vendors.get(caterer.id)).toMatchObject({ paidCents: 30, unallocatedCents: 30 });
 });
 

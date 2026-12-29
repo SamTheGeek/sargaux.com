@@ -99,7 +99,10 @@ test.describe('pages', () => {
       for (const file of lists) {
         const page = await open(file, '/admin/x');
         expect(page.status, file).toBe(200);
-        expect(page.html, `${file} has the menu, with its place marked`).toMatch(/aria-current="page"/);
+        // A tab that is turned off still opens from a link, but isn't in the menu.
+        const off = /^(files|planning\/)/.test(file);
+        expect(page.html, `${file} has the menu`).toContain('aria-label="Admin"');
+        expect(page.html.includes('aria-current="page"'), `${file} has its place marked`).toBe(!off);
       }
     };
     await openLists();

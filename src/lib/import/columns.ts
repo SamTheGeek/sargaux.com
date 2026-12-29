@@ -25,10 +25,13 @@ export const DROPPED = {
   'Wedding Day Itinerary': 'the Itinerary page replaced it',
   'Wedding Estimate - Margaux & Sam': 'the budget replaced it',
   'Seating Chart': 'its tables are empty, and seating will be built later',
+  'Planning pages': 'they stay readable in Notion without a paid plan',
+  'Wedding Plan Overview': 'its rows are planning pages',
+  'Venue Comparisons': 'its rows are planning pages',
 };
 
 /** Tables left behind whole. Sam decided on 2026-12-29. */
-export const UNUSED_TABLES = ['Schedule & Tasks', 'Wedding Day Itinerary', 'Wedding Estimate - Margaux & Sam', 'Seating Chart'];
+export const UNUSED_TABLES = ['Schedule & Tasks', 'Wedding Day Itinerary', 'Wedding Estimate - Margaux & Sam', 'Seating Chart', 'Wedding Plan Overview', 'Venue Comparisons'];
 
 export const TABLES: Record<string, Record<string, Use>> = {
   'Guest List': columns(

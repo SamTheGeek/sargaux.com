@@ -184,3 +184,45 @@ test('no edit can leave a budget that no longer calculates', async ({ db }) => {
   await update('budgetAssumptions', 'turnout', { value: 0.5 }, admin);
   expect(await settle()).toBeNull();
 });
+
+test('a guest is only one of plus-one, child, baby and staff', async ({ db }) => {
+  const { guests: [ada] } = await addHousehold(db, [{ firstName: 'Ada', lastName: 'Quill', isChild: true }]);
+  await expect(recordStore.update('guests', ada.id, { isChild: true, isBaby: true }, admin)).rejects.toThrow(/only one of/);
+  await recordStore.update('guests', ada.id, { isBaby: true }, admin);
+  const [row] = await db.select().from(guests).where(eq(guests.id, ada.id));
+  expect([row.isPlusOne, row.isChild, row.isBaby, row.isStaff]).toEqual([false, false, true, false]);
+  // However a row is written, the database refuses two.
+  await expect(db.update(guests).set({ isStaff: true }).where(eq(guests.id, ada.id))).rejects.toThrow();
+});
+
+test('only groups already in use can be chosen while new ones are turned off', async ({ db }) => {
+  const { guests: [ada, bo] } = await addHousehold(db, [{ firstName: 'Ada', lastName: 'Quill', groups: ['Neighbors'] }, { firstName: 'Bo', lastName: 'Quill' }]);
+  await recordStore.update('guests', bo.id, { groups: ['Neighbors'] }, admin);
+  await expect(recordStore.update('guests', ada.id, { groups: ['Neighbors', 'Choir'] }, admin)).rejects.toThrow(/no group called "Choir"/);
+});
+
+test('nobody can be invited to a wedding that has taken place', async ({ db }) => {
+  await addEvents(db);
+  const values = { firstName: 'Ada', lastName: 'Quill' };
+  await expect(recordStore.create('guests', { ...values, invitedNyc: true }, admin)).rejects.toThrow(/New York wedding has taken place/);
+  const { id } = await recordStore.create('guests', { ...values, invitedFrance: true }, admin);
+  await expect(guestActions.preview({ action: 'guest.enable', guestIds: [id], weddings: ['nyc'] })).rejects.toThrow(/has taken place/);
+});
+
+test('several guests can be given different values at once, or none of them', async ({ db }) => {
+  const { guests: [ada, bo] } = await addHousehold(db, [{ firstName: 'Ada', lastName: 'Quill' }, { firstName: 'Bo', lastName: 'Quill' }]);
+  const paid = async () => (await db.select().from(guests).orderBy(guests.firstName)).map((row) => [row.roomPaid, row.roomPaidOn]);
+  const edits = [
+    { id: ada.id, values: { roomPaid: 150, roomPaidOn: '2027-02-01' }, expectedUpdatedAt: ada.updatedAt },
+    { id: bo.id, values: { roomPaid: 75, roomPaidOn: '2027-02-01' }, expectedUpdatedAt: new Date(0) },
+  ];
+  await expect(recordStore.updateEach('guests', edits, admin)).rejects.toThrow(/edited|changed/i);
+  expect(await paid()).toEqual([[null, null], [null, null]]);
+  const { batchId } = await recordStore.updateEach('guests', edits.map(({ id, values }) => ({ id, values })), admin);
+  expect(await paid()).toEqual([[150, '2027-02-01'], [75, '2027-02-01']]);
+  // "Not paid" clears the date with it.
+  await recordStore.update('guests', bo.id, { roomPaid: null }, admin);
+  expect((await paid())[1]).toEqual([null, null]);
+  await expect(guestActions.undo(batchId!, admin)).rejects.toThrow(/edited again/);
+  await expect(recordStore.updateEach('guests', [{ id: ada.id, values: { lastName: 'Quell' } }], admin)).rejects.toThrow(/one guest at a time/);
+});

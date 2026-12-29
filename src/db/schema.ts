@@ -103,6 +103,7 @@ export const guests = pgTable(
     apartment: text('apartment'),
     car: text('car'),
     dietary: text('dietary'),
+    /** At most one of plus-one, child, baby and staff: see `guests_one_kind`. */
     isPlusOne: boolean('is_plus_one').notNull().default(false),
     isChild: boolean('is_child').notNull().default(false),
     isBaby: boolean('is_baby').notNull().default(false),
@@ -119,6 +120,9 @@ export const guests = pgTable(
     mailStatusFrance: text('mail_status_france', { enum: MAIL_STATUSES }).notNull().default('N/A'),
     thankYouSentNyc: boolean('thank_you_sent_nyc').notNull().default(false),
     thankYouSentFrance: boolean('thank_you_sent_france').notNull().default(false),
+    /** Euros they paid us back for sleeping at the Village. Null = not paid. Here, not on the answer, so a new RSVP can't clear it. */
+    roomPaid: money('room_paid'),
+    roomPaidOn: date('room_paid_on', { mode: 'string' }),
     giftFor: wedding('gift_for')
       .array()
       .notNull()
@@ -131,7 +135,13 @@ export const guests = pgTable(
     notes: notes(),
     ...removable(),
   },
-  (t) => [index('guests_household_idx').on(t.householdId)]
+  (t) => [
+    index('guests_household_idx').on(t.householdId),
+    check(
+      'guests_one_kind',
+      sql`${t.isPlusOne}::int + ${t.isChild}::int + ${t.isBaby}::int + ${t.isStaff}::int <= 1`
+    ),
+  ]
 );
 
 /**

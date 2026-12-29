@@ -449,7 +449,7 @@ commits in the morning. Merging and going live also wait for Sam.
       invitations; RSVP pre-fill; calendar file.
 - [ ] Every budget line, vendor and category matches to the cent. Counts match for every table. Every
       recorded file path exists in Wedding Docs.
-- [ ] Restore a backup.
+- [x] Restore a backup.
 - [x] Rehearse the rollback with the 🤖 guests. Passed December 29; see the log in the rollback guide.
 - [x] Contact sync: turned off. Group emails go through the MCP server, see `2026-12-29-contact-sync.md`.
 

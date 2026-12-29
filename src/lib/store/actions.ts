@@ -31,6 +31,7 @@ import {
   type TableName,
 } from './changes';
 import type { Actor, ChangePreview, ChangeResult, GuestActionInput, GuestActions, RecordedAnswer, Wedding } from './contract';
+import { refuseOver } from './over';
 import { InvalidChangeError, StaleChangeError } from './errors';
 import { nycRsvpsClosed } from './flags';
 import { disabledWeddings, fullName, WEDDINGS } from './snapshot';
@@ -371,6 +372,7 @@ async function planInvitations(
   enable: boolean,
   lock: boolean
 ): Promise<Plan> {
+  if (enable) await refuseOver(tx, weddings);
   const rows = await requireGuests(tx, guestIds, lock);
   const warnings: string[] = [];
   const changes = rows.map((row) => ({

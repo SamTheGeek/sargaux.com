@@ -19,7 +19,7 @@ const rows = known ? await listRows(known) : [];
 const removed = known ? await listRows(known, { removed: true }) : [];
 
 // Enough to recognize a row; the rest is one tap away.
-const shown = (screen?.fields ?? []).filter((field) => !['name', 'title', 'notes', 'body', 'sortOrder', 'label'].includes(field.name) && field.kind !== 'owner').slice(0, 6);
+const shown = (screen?.fields ?? []).filter((field) => !['name', 'title', 'notes', 'body', 'sortOrder', 'label'].includes(field.name) && !['owner', 'flags'].includes(field.kind)).slice(0, 6);
 const names = new Map<string, string>();
 for (const field of shown) {
   if (field.refers) for (const option of await refOptions(field.refers)) names.set(option.value, option.label);

@@ -1,0 +1,142 @@
+---
+/** Who has paid us back for sleeping at the Village, by household. */
+import Figures from '../../../components/admin/Figures.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { viewBudget } from '../../../lib/admin/budget';
+import { day, money, plural, today } from '../../../lib/admin/format';
+import { loadPeople, type Person } from '../../../lib/admin/people';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath } from '../../../lib/admin/tables';
+import { guestRoom, nightPrices, type GuestRoom } from '../../../lib/budget';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const view = await viewBudget();
+const cash = (cents: number) => money(cents, 'EUR');
+const prices = view.problem === undefined ? nightPrices(view.input) : null;
+const facts = new Map(view.problem === undefined ? view.input.guests.map((guest) => [guest.id, guest]) : []);
+
+interface Member extends GuestRoom {
+  person: Person;
+}
+const members = (await loadPeople()).flatMap((person): Member[] => {
+  const guest = facts.get(person.id);
+  if (person.isTest || !guest || !prices) return [];
+  const room = guestRoom(guest, prices, person.replies.france.status === 'coming');
+  return room.owedCents || room.paidCents || room.unknown ? [{ person, ...room }] : [];
+});
+const households = [...Map.groupBy(members, ({ person }) => person.household.id)].map(([id, people]) => {
+  const total = (pick: (member: Member) => number) => people.reduce((sum, member) => sum + pick(member), 0);
+  return {
+    id,
+    people,
+    names: people.map(({ person }) => person.name).join(', '),
+    owed: total((member) => member.owedCents),
+    paid: total((member) => member.paidCents),
+    unpaid: people.filter((member) => member.owedCents > member.paidCents),
+    left: total((member) => Math.max(0, member.owedCents - member.paidCents)),
+    unknown: people.some((member) => member.unknown && !member.paidCents),
+  };
+});
+const toPay = households.filter((one) => one.left > 0);
+const unknown = households.filter((one) => one.left === 0 && one.unknown);
+const paid = households.filter((one) => one.paid > 0);
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+const nights = ({ row, replies: { france } }: Person) =>
+  [france.answer?.stayingFriday && 'Friday', france.answer?.stayingSaturday && 'Saturday'].filter(Boolean).join(' and ') || `${row.firstName} hasn’t said`;
+/** One button for the household, with each person's own amount. */
+const edits = (people: Member[], values: (member: Member) => Record<string, unknown>) =>
+  JSON.stringify(people.map((member) => ({ id: member.person.id, updatedAt: member.person.row.updatedAt.toISOString(), values: values(member) })));
+---
+
+<AdminLayout title="Paid for rooms" section="/admin/budget">
+  <p><a href="/admin/budget">France budget</a></p>
+  <h1>Paid for rooms</h1>
+  {view.problem !== undefined && <p class="admin-notice">Rooms can’t be worked out. {view.problem}</p>}
+  {
+    prices && (
+      <>
+        <Figures
+          figures={[
+            { label: 'Received', value: cash(sum(paid.map((one) => one.paid))) },
+            { label: 'Still to pay us', value: cash(sum(toPay.map((one) => one.left))), detail: 'Those who said which nights' },
+            { label: 'Nights not known', value: plural(unknown.length, 'household') },
+          ]}
+        />
+        <p class="admin-detail">
+          Friday is {cash(prices.friday)} a person and Saturday {cash(prices.saturday)}. Babies are free. For another amount, open the guest and change it there.
+        </p>
+
+        <h2>Still to pay ({toPay.length})</h2>
+        {toPay.length === 0 && <p>Nobody right now.</p>}
+        <ul class="admin-list">
+          {toPay.map((one) => (
+            <li>
+              <span>
+                <a href={editPath('households', one.id)}>{one.names}</a>
+                <span class="admin-detail">
+                  {cash(one.left)}{one.paid > 0 && ` left of ${cash(one.owed)}`}. {[...new Set(one.people.map(({ person }) => nights(person)))].join(', ')}
+                </span>
+              </span>
+              <button
+                type="button"
+                class="btn btn-outline admin-small"
+                data-record-op="update-each"
+                data-table="guests"
+                data-rows={edits(one.unpaid, (member) => ({ roomPaid: member.owedCents / 100, roomPaidOn: today() }))}
+              >
+                Mark paid<span class="admin-hidden">: {one.names}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <h2>Paid ({paid.length})</h2>
+        {paid.length === 0 && <p>Nobody yet.</p>}
+        <ul class="admin-list">
+          {paid.map((one) => {
+            const payers = one.people.filter((member) => member.paidCents > 0);
+            const dates = [...new Set(payers.flatMap(({ person }) => person.row.roomPaidOn ?? []))].map(day).join(', ');
+            return (
+              <li>
+                <span>
+                  <a href={editPath('households', one.id)}>{payers.map(({ person }) => person.name).join(', ')}</a>
+                  <span class="admin-detail">
+                    {[cash(one.paid), dates].filter(Boolean).join(', ')}
+                    {one.paid > one.owed && !one.unknown && `. ${cash(one.paid - one.owed)} more than their nights cost`}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  class="btn btn-outline admin-small"
+                  data-record-op="update-each"
+                  data-table="guests"
+                  data-rows={edits(payers, () => ({ roomPaid: null }))}
+                >
+                  Mark not paid<span class="admin-hidden">: {one.names}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <h2>Coming, but nights not known ({unknown.length})</h2>
+        <p class="admin-detail">
+          They asked for a room before the form asked which nights, or haven’t decided. The budget expects an average stay from them.
+        </p>
+        <ul class="admin-list">
+          {unknown.map((one) => (
+            <li>
+              <a href={editPath('households', one.id)}>{one.names}</a>
+              <a href={`/admin/rsvps/record?wedding=france&household=${one.id}`}>
+                Record their nights<span class="admin-hidden">: {one.names}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+</AdminLayout>

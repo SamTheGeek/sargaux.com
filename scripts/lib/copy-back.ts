@@ -229,6 +229,8 @@ export const SKIPPED_COLUMNS: Record<string, Record<string, string>> = {
   },
   guests: {
     isTest: 'Notion has no such column. The old site knows test guests by name (src/lib/test-guests.ts)',
+    roomPaid: 'Notion has no column for it. The backup keeps it',
+    roomPaidOn: 'Notion has no column for it. The backup keeps it',
     isStaff: 'Notion has no such column, and its budget would count them. The backup keeps it',
     notionRsvpStatus: 'The value Notion had at import. RSVP is worked out from the answers instead',
     notes: NOTES,

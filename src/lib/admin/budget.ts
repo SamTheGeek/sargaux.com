@@ -2,10 +2,12 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { giftGuests, guests } from '../../db/schema';
-import { BudgetError, calculateBudget, type Budget, type BudgetInput, type CategoryResult } from '../budget';
+import { BudgetError, calculateBudget, type Budget, type BudgetInput, type CategoryResult, type ThankYouStatus } from '../budget';
 import { loadBudget } from '../budget/load';
 import { fullName } from '../store/snapshot';
+import type { Wedding } from '../store/contract';
 import { money } from './format';
+import type { Person } from './people';
 
 /** Settings that can't be right stop the calculation. The screens say which, so it can be fixed. */
 export type BudgetView = { input: BudgetInput; budget: Budget; problem?: undefined } | { problem: string };
@@ -49,4 +51,20 @@ export async function giversByGift(): Promise<Map<string, { id: string; name: st
     givers.set(giftId, [...(givers.get(giftId) ?? []), { id: guest.id, name: fullName(guest) }]);
   }
   return givers;
+}
+
+export interface HouseholdThanks {
+  id: string;
+  /** Those still to thank. One card covers them all. */
+  toSend: Person[];
+}
+
+/** One thank-you per household: still to send while anyone in it is owed one. */
+export function thanksByHousehold(people: Person[], status: Map<string, Record<Wedding, ThankYouStatus>>, wedding: Wedding) {
+  const owed = people.filter((person) => person.counted && ['to-send', 'sent'].includes(status.get(person.id)?.[wedding] ?? ''));
+  const households = [...Map.groupBy(owed, (person) => person.household.id)].map(
+    ([id, members]): HouseholdThanks => ({ id, toSend: members.filter((person) => status.get(person.id)![wedding] === 'to-send') })
+  );
+  const toSend = households.filter((household) => household.toSend.length > 0);
+  return { toSend, sent: households.length - toSend.length };
 }

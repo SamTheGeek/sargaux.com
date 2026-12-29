@@ -18,6 +18,7 @@ export * from './errors';
 export * from './expenses';
 export * from './guests';
 export * from './headcounts';
+export * from './rooms';
 export * from './rules';
 export * from './types';
 
@@ -25,7 +26,7 @@ export interface ExpenseResult extends Record<View, LineAmount> {
   id: string;
   /** This line's part of the vendor's payments. */
   vendorShareCents: number;
-  /** Paid directly plus the vendor share. */
+  /** Paid directly plus the vendor share. Negative on room lines: what guests have paid us back. */
   paidCents: number;
   /** Projected minus paid. Always 0 on an excluded line. */
   balanceCents: number;
@@ -72,6 +73,8 @@ export interface WeddingBudget {
   vendors: Map<string, VendorResult>;
   categories: Map<string, CategoryResult>;
   overview: Totals;
+  /** Money from guests for their rooms. Already taken off every total above. */
+  rooms: Record<View, number> & { receivedCents: number };
 }
 
 export interface Budget extends Record<Wedding, WeddingBudget> {
@@ -86,6 +89,17 @@ function total(lines: ExpenseResult[]): Totals {
     paidCents: sum(lines.map((line) => line.paidCents)),
     balanceCents: sum(lines.map((line) => line.balanceCents)),
   };
+}
+
+/** Shares an amount out by weight, to the cent. */
+function splitCents(cents: number, weights: number[]): number[] {
+  const whole = sum(weights);
+  let left = cents;
+  return weights.map((weight, i) => {
+    const part = i === weights.length - 1 ? left : whole ? roundHalfUp((cents * weight) / whole) : 0;
+    left -= part;
+    return part;
+  });
 }
 
 function budgetLevel(projected: number, budget: number | null): BudgetLevel {
@@ -147,13 +161,20 @@ function calculateWedding(
     if (vendorIds.has(vendorId)) paid.set(vendorId, (paid.get(vendorId) ?? 0) + amountCents);
   }
 
+  const roomLines = expenses.filter((expense) => expense.pricingRule === 'Per housed guest' && !expense.excluded);
+  const receivedCents =
+    wedding === 'france'
+      ? sum(input.guests.filter((guest) => rules.testGuests === 'count' || !guest.isTest).map((guest) => guest.roomPaidCents ?? 0))
+      : 0;
+  const received = splitCents(receivedCents, roomLines.map((line) => Math.abs(amountOf(line.id))));
+
   const results = expenses.map((expense): ExpenseResult => {
     const amount = amounts.get(expense.id)!;
     const share =
       expense.vendorId && !expense.excluded
         ? vendorShareCents(amount.projected.cents, billed.get(expense.vendorId) ?? 0, paid.get(expense.vendorId) ?? 0)
         : 0;
-    const paidCents = (expense.paidDirectlyCents ?? 0) + share;
+    const paidCents = (expense.paidDirectlyCents ?? 0) + share - (received[roomLines.indexOf(expense)] ?? 0);
     return {
       id: expense.id,
       ...amount,
@@ -207,6 +228,12 @@ function calculateWedding(
     ),
     // Every line, including any without a category.
     overview: total(results),
+    rooms: {
+      ...(Object.fromEntries(
+        VIEWS.map((view) => [view, -sum(roomLines.map((line) => amounts.get(line.id)![view].cents))])
+      ) as Record<View, number>),
+      receivedCents,
+    },
   };
 }
 

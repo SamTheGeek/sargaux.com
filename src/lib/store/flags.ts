@@ -36,3 +36,8 @@ export const nycRsvpsClosed = (): boolean =>
 /** `features.global.emailEnabled`. While off, nothing may be sent to anyone. */
 export const emailEnabled = (): boolean =>
   read(() => import.meta.env.FEATURE_GLOBAL_EMAIL_ENABLED, 'FEATURE_GLOBAL_EMAIL_ENABLED') ?? false;
+
+/** `features.admin`: tabs and options Sam and Margaux don't use for now. */
+export const adminPlanning = (): boolean => read(() => import.meta.env.FEATURE_ADMIN_PLANNING, 'FEATURE_ADMIN_PLANNING') ?? false;
+export const adminFiles = (): boolean => read(() => import.meta.env.FEATURE_ADMIN_FILES, 'FEATURE_ADMIN_FILES') ?? false;
+export const newGroups = (): boolean => read(() => import.meta.env.FEATURE_ADMIN_NEW_GROUPS, 'FEATURE_ADMIN_NEW_GROUPS') ?? false;

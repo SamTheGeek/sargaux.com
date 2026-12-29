@@ -6,7 +6,7 @@
  * column missing here is missing on purpose: household membership, invitations
  * and answers change only through `guestActions` and `submitRSVP`.
  */
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, arrayContains, count, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../../db/client';
 import {
   events,
@@ -18,10 +18,13 @@ import {
   planningPages,
   PRICING_RULES,
 } from '../../db/schema';
+import { GUEST_KINDS, oneKind } from '../guest-kind';
 import { preserveFormerName } from '../guest-name';
 import { isUuid, lockRow, runBatch, TABLES, type ChangeBatch, type Row, type TableName } from './changes';
-import type { Actor, ChangeResult, EditableTable, RecordStore } from './contract';
+import type { Actor, ChangeResult, EditableTable, RecordStore, RowEdit, Wedding } from './contract';
 import { InvalidChangeError, StaleChangeError } from './errors';
+import { newGroups } from './flags';
+import { refuseOver } from './over';
 import { fullName, WEDDINGS } from './snapshot';
 
 interface Column {
@@ -69,6 +72,7 @@ const amount = (value: unknown) => {
   if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-4) return fail('can have at most two decimals');
   return value;
 };
+const paidBack = (value: unknown) => ((amount(value) as number) >= 0 ? value : fail("can't be negative"));
 const day = (value: unknown) => {
   const written = asText(value);
   const valid =
@@ -123,6 +127,7 @@ const COLUMNS: Record<EditableTable, Editable> = {
       dietary: text, isPlusOne: bool, isChild: bool, isBaby: bool, isStaff: bool,
       mailStatusNyc: { parse: oneOf(MAIL_STATUSES) }, mailStatusFrance: { parse: oneOf(MAIL_STATUSES) },
       thankYouSentNyc: bool, thankYouSentFrance: bool, giftFor: list(wedding), notes,
+      roomPaid: optional(paidBack), roomPaidOn: optional(day),
       // Where a new guest starts. Afterwards these belong to `guestActions`.
       householdId: { ...ref('households'), createOnly: true },
       invitedNyc: { ...bool, createOnly: true }, invitedFrance: { ...bool, createOnly: true },
@@ -241,6 +246,10 @@ function parseValues({ columns }: Editable, values: Record<string, unknown>, cre
     if (creating && column.required && !(name in parsed)) throw new InvalidChangeError(`"${name}" is needed.`);
   }
   if (!creating && Object.keys(parsed).length === 0) throw new InvalidChangeError('Nothing to change.');
+  const kinds = GUEST_KINDS.filter((kind) => parsed[kind] === true);
+  if (kinds.length > 1) throw new InvalidChangeError('Someone can be only one of: plus-one, child, baby, or working the wedding.');
+  // Choosing one replaces whatever they were before.
+  if (kinds.length === 1) Object.assign(parsed, oneKind(parsed));
   return parsed;
 }
 
@@ -263,6 +272,12 @@ async function checkRow(tx: Tx, spec: Editable, changed: Row, row: Row): Promise
     const refers = spec.columns[name]?.refers;
     if (refers && value !== null) await requireVisible(tx, refers, value as string, 'linked row');
   }
+  if (spec.table === 'guests' && changed.groups && !newGroups()) {
+    for (const group of changed.groups as string[]) {
+      const [known] = await tx.select({ id: guests.id }).from(guests).where(and(arrayContains(guests.groups, [group]), isNull(guests.removedAt))).limit(1);
+      if (!known) throw new InvalidChangeError(`There is no group called "${group}", and adding new groups is turned off.`);
+    }
+  }
   if (spec.table === 'file_links') {
     if (!row.path && !row.url) throw new InvalidChangeError('A file entry needs a path or a link.');
     if ('ownerTable' in changed || 'ownerId' in changed) {
@@ -281,10 +296,15 @@ async function checkRow(tx: Tx, spec: Editable, changed: Row, row: Row): Promise
   }
 }
 
+const requireFresh = (row: Row, expected?: Date): void => {
+  if (expected && (row.updatedAt as Date).getTime() !== expected.getTime()) throw new StaleChangeError();
+};
+
 /** Changes one locked row, with the same care for old names as the RSVP form. */
 async function updateRow(batch: ChangeBatch, spec: Editable, current: Row, values: Row): Promise<string[]> {
   const patch = { ...values };
   const warnings: string[] = [];
+  if (patch.roomPaid === null) patch.roomPaidOn = null;
   const next = { ...current, ...patch };
   await checkRow(batch.tx, spec, values, next);
   if (spec.table === 'guests') {
@@ -326,6 +346,7 @@ async function create(table: EditableTable, values: Record<string, unknown>, act
   let created = '';
   const result = await change(actor, `${spec.table}.create`, async (batch) => {
     await checkRow(batch.tx, spec, parsed, parsed);
+    if (spec.table === 'guests') await refuseOver(batch.tx, [parsed.invitedNyc && 'nyc', parsed.invitedFrance && 'france'].filter(Boolean) as Wedding[]);
     if (spec.table === 'guests' && !parsed.householdId) {
       parsed.householdId = (await batch.insert('households', {})).id;
     }
@@ -346,9 +367,7 @@ async function update(
   const parsed = parseValues(spec, values, false);
   return change(actor, `${spec.table}.update`, async (batch) => {
     const row = await requireVisible(batch.tx, spec.table, key, spec.noun);
-    if (expectedUpdatedAt && (row.updatedAt as Date).getTime() !== expectedUpdatedAt.getTime()) {
-      throw new StaleChangeError();
-    }
+    requireFresh(row, expectedUpdatedAt);
     return updateRow(batch, spec, row, parsed);
   });
 }
@@ -359,18 +378,25 @@ async function updateMany(
   values: Record<string, unknown>,
   actor: Actor
 ): Promise<ChangeResult> {
+  if (!Array.isArray(keys)) throw new InvalidChangeError('Choose at least one row.');
+  return updateEach(table, [...new Set(keys)].map((id) => ({ id, values })), actor);
+}
+
+async function updateEach(table: EditableTable, edits: RowEdit[], actor: Actor): Promise<ChangeResult> {
   const spec = editable(table);
-  const parsed = parseValues(spec, values, false);
-  if (spec.table === 'guests' && Object.keys(parsed).some((name) => NEVER_IN_BULK.has(name))) {
+  const parsed = edits.map((edit) => ({ ...edit, values: parseValues(spec, edit.values, false) }));
+  if (spec.table === 'guests' && parsed.some(({ values }) => Object.keys(values).some((name) => NEVER_IN_BULK.has(name)))) {
     throw new InvalidChangeError("Names can't be changed in bulk. Edit one guest at a time.");
   }
-  if (!Array.isArray(keys) || keys.length === 0) throw new InvalidChangeError('Choose at least one row.');
+  if (parsed.length === 0) throw new InvalidChangeError('Choose at least one row.');
+  if (new Set(parsed.map(({ id }) => id)).size !== parsed.length) throw new InvalidChangeError('The same row is listed twice.');
   return change(actor, `${spec.table}.update-many`, async (batch) => {
     const warnings: string[] = [];
     // In order, so two bulk edits can't wait on each other.
-    for (const key of [...new Set(keys)].sort()) {
+    for (const { id: key, values, expectedUpdatedAt } of parsed.sort((a, b) => (a.id < b.id ? -1 : 1))) {
       const row = await requireVisible(batch.tx, spec.table, key, spec.noun);
-      warnings.push(...(await updateRow(batch, spec, row, parsed)));
+      requireFresh(row, expectedUpdatedAt);
+      warnings.push(...(await updateRow(batch, spec, row, values)));
     }
     return warnings;
   });
@@ -422,6 +448,7 @@ export const recordStore: RecordStore = {
   create,
   update,
   updateMany,
+  updateEach,
   remove: (table, key, actor) => setRemoved(table, key, actor, true),
   restore: (table, key, actor) => setRemoved(table, key, actor, false),
 };

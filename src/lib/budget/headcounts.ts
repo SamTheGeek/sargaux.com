@@ -20,8 +20,8 @@ export interface DayHeadcount {
   projected: Heads;
   /** Invited × turnout. Adults and children are rounded separately, as in Notion. */
   estimated: Heads;
-  /** Guests sleeping on site that night. Zero on days without beds. */
-  housed: { confirmed: number; projected: number; estimated: number };
+  /** Guests sleeping on site that night, `onRecord` being those who said so. Zero on days without beds. */
+  housed: { onRecord: number; confirmed: number; projected: number; estimated: number };
 }
 
 export interface Headcounts {
@@ -96,10 +96,11 @@ export function countGuests(input: BudgetInput, rules: CountingRules): Headcount
         ).length
       : 0;
     // More people than beds may already have asked to stay: never project fewer than that.
-    const housedLater =
-      night && rules.projectedHousing === 'include-pending'
-        ? Math.max(housedNow, Math.min(cap, housedNow + roundProduct(weight(pending))))
-        : housedNow;
+    const housedWith = (others: GuestFacts[]) =>
+      night && rules.housing === 'expected' ? Math.max(housedNow, Math.min(cap, housedNow + roundProduct(weight(others)))) : housedNow;
+    const undecided = invited.filter(
+      (guest) => guest.nightsUnknown && guest.eventIds.some((id) => events.get(id)?.wedding === wedding)
+    );
 
     return {
       dayId: day.id,
@@ -113,8 +114,9 @@ export function countGuests(input: BudgetInput, rules: CountingRules): Headcount
         babies: estimate(invitedHeads.babies),
       },
       housed: {
-        confirmed: housedNow,
-        projected: housedLater,
+        onRecord: housedNow,
+        confirmed: housedWith(undecided),
+        projected: housedWith([...undecided, ...pending]),
         estimated: night ? Math.min(cap, roundProduct(weight(invited) * assumptions.turnout)) : 0,
       },
     };
