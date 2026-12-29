@@ -27,7 +27,8 @@ const INVISIBLE =
  * With limits, or a text full of "[" would be searched to its end from each one.
  */
 const LINK = /\[([^\]]{1,300})\]\(((?:https?:\/\/|mailto:|\/(?![/\\]))[^\s)]{0,2000})\)/g;
-const BOLD = /\*\*(.+?)\*\*/g;
+/** The last two stars of three, so `**one *two***` ends its italic first. */
+const BOLD = /\*\*(.+?)\*\*(?!\*)/g;
 const ITALIC = /(?<![*\p{L}\p{N}])\*([^*\s](?:[^*]*[^*\s])?)\*(?![*\p{L}\p{N}])/gu;
 
 function parse(source: string): Block[] {
@@ -49,18 +50,14 @@ function parse(source: string): Block[] {
 }
 
 function inline(raw: string, out: Writer): string {
-  const style = (text: string) =>
-    out
-      .text(text)
-      .replace(BOLD, (_, inner: string) => out.bold(inner))
-      .replace(ITALIC, (_, inner: string) => out.italic(inner));
-  // Links are set aside first, so an address keeps its stars and bold can still go around a link.
-  const links: string[] = [];
-  const held = raw.replace(LINK, (_, label: string, url: string) => {
-    links.push(out.link(style(label), url));
-    return `\u0000${links.length - 1}\u0000`;
-  });
-  return style(held).replace(/\u0000(\d+)\u0000/g, (_, i: string) => links[Number(i)]);
+  // Finished parts are set aside, so nothing later can match across them or their tags:
+  // links first, as an address keeps its stars and can sit inside bold, then bold.
+  const parts: string[] = [];
+  const hold = (part: string) => `\u0000${parts.push(part) - 1}\u0000`;
+  const italics = (text: string) => text.replace(ITALIC, (_, inner: string) => out.italic(inner));
+  const style = (text: string) => italics(out.text(text).replace(BOLD, (_, inner: string) => hold(out.bold(italics(inner)))));
+  const restore = (text: string): string => text.replace(/\u0000(\d+)\u0000/g, (_, i: string) => restore(parts[Number(i)]));
+  return restore(style(raw.replace(LINK, (_, label: string, url: string) => hold(out.link(style(label), url)))));
 }
 
 export const escapeHtml = (text: string): string =>

@@ -48,3 +48,16 @@ test('an email spells out links to our own pages', () => {
   expect(textEmailHtml('[Travel](/france/travel)', '', '#000')).toContain('href="https://sargaux.com/france/travel"');
   expect(textPlain('**See** the [Travel page](/france/travel)')).toBe('See the Travel page (https://sargaux.com/france/travel)');
 });
+
+test('bold and italic can sit inside each other, and their tags never cross', () => {
+  const cases = {
+    '**one *two***': '<strong>one <em>two</em></strong>',
+    '***one* two**': '<strong><em>one</em> two</strong>',
+    '***both***': '<strong><em>both</em></strong>',
+    '*one **two** three*': '<em>one <strong>two</strong> three</em>',
+    '*one **two* three**': '*one <strong>two* three</strong>',
+    '**[*a*](/nyc) b** **c**': '<strong><a href="/nyc"><em>a</em></a> b</strong> <strong>c</strong>',
+  };
+  for (const [source, html] of Object.entries(cases)) expect(textInline(source), source).toBe(html);
+  expect(textPlain('**one *two***')).toBe('one two');
+});
