@@ -41,7 +41,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install the Postgres 18 client
         run: ./scripts/ci/install-postgres-client.sh
@@ -53,7 +53,7 @@ jobs:
         run: ./scripts/backup-database.sh "$RUNNER_TEMP/backup.dump.cms"
 
       - name: Assume the backup role (OIDC)
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.BACKUP_ROLE_ARN }}
           aws-region: ${{ vars.BACKUP_AWS_REGION }}

@@ -93,6 +93,19 @@ export async function getAdminSession(context: AccessContext): Promise<AdminSess
 }
 
 /**
+ * For every admin page:
+ *
+ *   const admin = await getAdminSession(Astro);
+ *   if (!admin) return signInFirst(Astro);
+ *
+ * Goes to the sign-in, which comes back here afterwards.
+ */
+export function signInFirst({ url }: Pick<AccessContext, 'url'>): Response {
+  const location = `/admin?next=${encodeURIComponent(url.pathname + url.search)}`;
+  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'private, no-store' } });
+}
+
+/**
  * For every admin endpoint:
  *
  *   const admin = await requireAdmin(context);

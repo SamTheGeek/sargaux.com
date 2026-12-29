@@ -36,6 +36,20 @@
       "when": 1798499553838,
       "tag": "0004_lock_approved_email",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798513991922,
+      "tag": "0005_staff",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798515965750,
+      "tag": "0006_email_wedding",
+      "breakpoints": true
     }
   ]
 }

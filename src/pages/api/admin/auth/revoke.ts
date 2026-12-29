@@ -17,7 +17,7 @@ export const POST: APIRoute = guarded(async (context) => {
   const id = body?.id;
 
   let revoked = false;
-  if (body?.kind === 'passkey' && typeof id === 'string') {
+  if (body?.kind === 'passkey' && typeof id === 'string' && /^[\w-]+$/.test(id)) {
     const recent = await requireRecentPasskey(context);
     if (recent instanceof Response) return recent;
     revoked = await revokePasskey(id, admin.adminId);

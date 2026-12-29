@@ -24,7 +24,8 @@ if ! "$OPENSSL" x509 -in "$work/certificate.pem" -noout 2>/dev/null; then
   exit 1
 fi
 
-if ! pg_dump --format=custom --no-password --dbname="$BACKUP_DATABASE_URL" 2>"$work/errors" |
+export BACKUP_DATABASE_URL
+if ! node "$(dirname "$0")/lib/pg.mjs" BACKUP_DATABASE_URL pg_dump --format=custom --no-password 2>"$work/errors" |
   "$OPENSSL" cms -encrypt -binary -stream -aes-256-gcm -outform DER -out "$out" "$work/certificate.pem" 2>>"$work/errors"; then
   rm -f "$out"
   echo 'The backup failed. The reason is hidden because it can name the database host.' >&2

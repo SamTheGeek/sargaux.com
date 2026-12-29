@@ -32,9 +32,20 @@ export const getGuestEvents: GuestStore['getGuestEvents'] = (id) => backend().ge
 export const getAttendingEvents: GuestStore['getAttendingEvents'] = (id, justSubmitted) =>
   backend().getAttendingEvents(id, justSubmitted);
 export const clearEventCache: GuestStore['clearEventCache'] = () => backend().clearEventCache();
-/** `actor` is the signed-in guest unless given. Notion keeps no history, so it ignores it. */
-export const submitRSVP = (id: string, submission: RSVPSubmission, actor?: Actor): Promise<RSVPResponse> =>
-  postgresBackend() ? postgres.submitRSVP(id, submission, actor) : notion.submitRSVP(id, submission);
+/**
+ * `actor` is the signed-in guest unless given. Notion keeps no history, so it ignores it.
+ * `emails` are changed addresses in the household. Postgres saves them with the reply or not at all.
+ */
+export const submitRSVP = async (
+  id: string,
+  submission: RSVPSubmission,
+  actor?: Actor,
+  emails: ReadonlyMap<string, string | null> = new Map()
+): Promise<RSVPResponse> => {
+  if (postgresBackend()) return postgres.submitRSVP(id, submission, actor, emails);
+  await Promise.all([...emails].map(([guestId, email]) => notion.updateGuestEmail(guestId, email)));
+  return notion.submitRSVP(id, submission);
+};
 export const getLatestRSVP: GuestStore['getLatestRSVP'] = (id, event) => backend().getLatestRSVP(id, event);
 export const getLatestRSVPForParty: GuestStore['getLatestRSVPForParty'] = (ids, event) =>
   backend().getLatestRSVPForParty(ids, event);

@@ -1,0 +1,49 @@
+---
+import FileTarget from '../../components/admin/FileTarget.astro';
+import SearchBox from '../../components/admin/SearchBox.astro';
+import { getDb } from '../../db/client';
+import { estimateArchive } from '../../db/schema';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listRows, rowTitle, rowTitles, screenFor } from '../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../lib/admin/session';
+import { editPath, SCREENS } from '../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const files = await listRows('fileLinks');
+const owners = new Map<string, { title: string; href: string; kind: string }>();
+for (const [name, group] of Map.groupBy(files, (file) => file.ownerTable as string)) {
+  const screen = screenFor(name);
+  if (!screen) continue;
+  const titles = await rowTitles(screen, group.map((file) => file.ownerId as string));
+  for (const [id, title] of titles) owners.set(id, { title, href: editPath(screen, id), kind: SCREENS[screen].one });
+}
+// The one owner without an editor.
+for (const row of await getDb().select({ id: estimateArchive.id, name: estimateArchive.name }).from(estimateArchive)) {
+  owners.set(row.id, { title: row.name, href: '/admin/budget/estimate-2025', kind: 'December 2025 estimate' });
+}
+---
+
+<AdminLayout title="Files" section="/admin/files">
+  <h1>Files</h1>
+  <p>{SCREENS.fileLinks.intro} If you move or rename a file, change its path here too.</p>
+  <p><a href="/admin/data/fileLinks/new">Add a file entry</a></p>
+  <SearchBox list="file-list" label="Search by name, path or what it belongs to" count={files.length} />
+  <ul class="admin-list" id="file-list">
+    {
+      files.map((file) => {
+        const owner = owners.get(file.ownerId as string);
+        return (
+          <li data-text={`${file.name} ${file.path ?? ''} ${owner?.title ?? ''} ${file.notes}`}>
+            <span>
+              <a href={editPath('fileLinks', file.id as string)}>{rowTitle('fileLinks', file)}</a>
+              {owner && <span class="admin-detail">For the {owner.kind} <a href={owner.href}>{owner.title}</a></span>}
+            </span>
+            <FileTarget path={file.path as string | null} url={file.url as string | null} />
+          </li>
+        );
+      })
+    }
+  </ul>
+</AdminLayout>

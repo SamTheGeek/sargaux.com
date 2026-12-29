@@ -128,10 +128,11 @@ export function clearEventCache(): void {
 export async function submitRSVP(
   guestId: string,
   submission: RSVPSubmission,
-  actor: Actor = { channel: 'website', guestId }
+  actor: Actor = { channel: 'website', guestId },
+  emails?: ReadonlyMap<string, string | null>
 ): Promise<RSVPResponse> {
   if (!isUuid(guestId)) throw new InvalidChangeError('No such guest.');
-  const { value } = await runBatch(actor, 'rsvp.reply', (batch) => submit(batch, guestId, submission));
+  const { value } = await runBatch(actor, 'rsvp.reply', (batch) => submit(batch, guestId, submission, emails));
   return value;
 }
 

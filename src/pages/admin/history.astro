@@ -1,0 +1,20 @@
+---
+import HistoryList from '../../components/admin/HistoryList.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { loadHistory } from '../../lib/admin/history';
+import { getAdminSession, signInFirst } from '../../lib/admin/session';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const PAGE = 40;
+const before = Number(Astro.url.searchParams.get('before'));
+const items = await loadHistory({ before: Number.isSafeInteger(before) && before > 0 ? before : undefined, limit: PAGE });
+---
+
+<AdminLayout title="History" section="/admin/history">
+  <h1>History</h1>
+  <p>Every change, by either of you, your guests or an AI app. Undo works until something in that change is edited again. Undoing an undo brings the change back.</p>
+  <HistoryList items={items} />
+  {items.length === PAGE && <p><a href={`/admin/history?before=${items.at(-1)!.position}`}>Older changes</a></p>}
+</AdminLayout>

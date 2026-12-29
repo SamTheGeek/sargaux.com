@@ -32,3 +32,7 @@ export const nycRsvpsClosed = (): boolean =>
   read(() => import.meta.env.FEATURE_NYC_RSVP_LOCKED, 'FEATURE_NYC_RSVP_LOCKED') ??
   read(() => import.meta.env.FEATURE_NYC_PHOTO_GALLERY, 'FEATURE_NYC_PHOTO_GALLERY') ??
   false;
+
+/** `features.global.emailEnabled`. While off, nothing may be sent to anyone. */
+export const emailEnabled = (): boolean =>
+  read(() => import.meta.env.FEATURE_GLOBAL_EMAIL_ENABLED, 'FEATURE_GLOBAL_EMAIL_ENABLED') ?? false;

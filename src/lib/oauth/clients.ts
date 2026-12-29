@@ -51,6 +51,7 @@ const cache = new Map<string, { client: Client; until: number }>();
 
 /** The client for an ID, or null if it is unknown, revoked or not one of the two apps. */
 export async function resolveClient(id: string, fetchJson = fetchPublicJson): Promise<Client | null> {
+  if (!/^[\x21-\x7e]{1,2048}$/.test(id)) return null;
   const [stored] = await getDb().select().from(oauthClients).where(eq(oauthClients.id, id));
   if (stored?.revokedAt) return null;
   if (stored?.registration === 'dcr') {

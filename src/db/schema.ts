@@ -108,6 +108,8 @@ export const guests = pgTable(
     isBaby: boolean('is_baby').notNull().default(false),
     /** 🤖 synthetic guests. Left out of counts, exports and email. */
     isTest: boolean('is_test').notNull().default(false),
+    /** Working the wedding, such as a photographer. Can log in, but is never counted or sent an invitation. */
+    isStaff: boolean('is_staff').notNull().default(false),
     invitedNyc: boolean('invited_nyc').notNull().default(false),
     invitedFrance: boolean('invited_france').notNull().default(false),
     /** Set = invitation withdrawn. `invited…` stays true so enabling restores it. */
@@ -660,13 +662,15 @@ export const oauthTokens = pgTable(
 
 export const emailDrafts = pgTable('email_drafts', {
   id: id(),
+  /** Only people invited to this wedding, at the moment of sending, get it. */
+  wedding: wedding('wedding').notNull(),
   subject: text('subject').notNull(),
   body: text('body').notNull(),
   recipientGuestIds: uuid('recipient_guest_ids')
     .array()
     .notNull()
     .default(sql`'{}'::uuid[]`),
-  /** Hash of subject, body and recipients. A test or approval counts only for this exact hash. */
+  /** Hash of wedding, subject, body and recipients. A test or approval counts only for this exact hash. */
   contentHash: text('content_hash').notNull(),
   testedHash: text('tested_hash'),
   testedAt: at('tested_at'),

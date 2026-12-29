@@ -1,0 +1,65 @@
+---
+/** A plain list of any table, with the columns that say most about a row. */
+import SearchBox from '../../../../components/admin/SearchBox.astro';
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import { withArticle } from '../../../../lib/admin/format';
+import { say } from '../../../../lib/admin/history';
+import { keyColumn, listRows, refOptions, rowTitle, type Row } from '../../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../../lib/admin/session';
+import { editPath, isScreenTable, SCREENS } from '../../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const { table } = Astro.params;
+const known = isScreenTable(table) ? table : null;
+if (!known) Astro.response.status = 404;
+const screen = known && SCREENS[known];
+const rows = known ? await listRows(known) : [];
+const removed = known ? await listRows(known, { removed: true }) : [];
+
+// Enough to recognize a row; the rest is one tap away.
+const shown = (screen?.fields ?? []).filter((field) => !['name', 'title', 'notes', 'body', 'sortOrder', 'label'].includes(field.name) && field.kind !== 'owner').slice(0, 6);
+const names = new Map<string, string>();
+for (const field of shown) {
+  if (field.refers) for (const option of await refOptions(field.refers)) names.set(option.value, option.label);
+}
+const details = (row: Row) =>
+  shown
+    .filter((field) => row[field.name] !== null && row[field.name] !== '' && row[field.name] !== false && !(Array.isArray(row[field.name]) && (row[field.name] as unknown[]).length === 0))
+    .map((field) => (row[field.name] === true ? field.label : `${field.label}: ${names.get(String(row[field.name])) ?? say(row[field.name])}`))
+    .join('. ');
+---
+
+<AdminLayout title={screen?.title ?? 'Not found'} section="/admin/data">
+  <h1>{screen?.title ?? 'Not found'}</h1>
+  {!known && <p>There is no such table. <a href="/admin/data">See all tables</a></p>}
+  {
+    known && screen && (
+      <>
+        {screen.intro && <p>{screen.intro}</p>}
+        {screen.canCreate !== false && <p><a href={`/admin/data/${known}/new`}>Add {withArticle(screen.one)}</a></p>}
+        <SearchBox list="row-list" label="Search" count={rows.length} />
+        <ul class="admin-list" id="row-list">
+          {rows.map((row) => (
+            <li data-text={`${rowTitle(known, row)} ${details(row)} ${row.notes}`}>
+              <span>
+                <a href={editPath(known, row[keyColumn(known)] as string)}>{rowTitle(known, row)}</a>
+                <span class="admin-detail">{details(row)}</span>
+                {row.notes && <span class="admin-detail">Notes: {say(row.notes)}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {removed.length > 0 && (
+          <details>
+            <summary>Removed ({removed.length})</summary>
+            <ul class="admin-list">
+              {removed.map((row) => <li><a href={editPath(known, row.id as string)}>{rowTitle(known, row)}</a></li>)}
+            </ul>
+          </details>
+        )}
+      </>
+    )
+  }
+</AdminLayout>

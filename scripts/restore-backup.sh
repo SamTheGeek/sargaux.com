@@ -19,7 +19,9 @@ key=${2:?Usage: scripts/restore-backup.sh [--remote] <backup file> <private key 
 # shellcheck source=scripts/lib/openssl.sh
 source "$(dirname "$0")/lib/openssl.sh"
 
-query() { psql "$RESTORE_DATABASE_URL" --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 --command "$1"; }
+export RESTORE_DATABASE_URL
+on_database() { node "$(dirname "$0")/lib/pg.mjs" RESTORE_DATABASE_URL "$@"; }
+query() { on_database psql --no-psqlrc --tuples-only --no-align --set ON_ERROR_STOP=1 --command "$1"; }
 
 # Asks the server instead of reading the address, which can be written many ways.
 if [[ $remote == no && $(query "select coalesce(host(inet_server_addr()) in ('127.0.0.1', '::1'), true)") != t ]] &&
@@ -41,7 +43,7 @@ if ! "$OPENSSL" cms -decrypt -binary -inform DER -in "$backup" -inkey "$key" -ou
 fi
 
 # Owners and logins belong to the old server; scripts/sql/ makes the logins again.
-pg_restore --no-owner --no-privileges --exit-on-error --single-transaction --dbname="$RESTORE_DATABASE_URL" "$work/dump"
+on_database pg_restore --no-owner --no-privileges --exit-on-error --single-transaction --dbname='{database}' "$work/dump"
 
 echo 'Restored. Rows per table:'
 query "select format('  %-24s %s', tablename,

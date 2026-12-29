@@ -194,7 +194,7 @@ export async function completeEnrollment(
       transports: credential.transports ?? [],
       deviceType: info.credentialDeviceType,
       backedUp: info.credentialBackedUp,
-      label: label.trim().slice(0, 60) || 'Passkey',
+      label: label.toWellFormed().replaceAll('\0', '').trim().slice(0, 60) || 'Passkey',
     });
     await logAccess(tx, {
       action: 'access.passkey-added',

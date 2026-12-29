@@ -6,6 +6,7 @@
  *
  * Replaces Notion's formulas; `scripts/prove-budget.ts` shows the two agree.
  */
+import { BudgetError } from './errors';
 import { lineAmount, vendorShareCents, VIEWS, type LineAmount, type View } from './expenses';
 import { countGuests, type Headcounts } from './headcounts';
 import { roundHalfUp, sum } from './rounding';
@@ -13,6 +14,7 @@ import { PER_WEDDING_RULES, type CountingRules } from './rules';
 import { CURRENCY, type BudgetInput, type Currency, type Wedding } from './types';
 
 export * from './assumptions';
+export * from './errors';
 export * from './expenses';
 export * from './guests';
 export * from './headcounts';
@@ -121,7 +123,7 @@ function calculateWedding(
   for (const expense of expenses) {
     const other = input.vendors.find((vendor) => vendor.id === expense.vendorId && vendor.wedding !== wedding);
     if (other) {
-      throw new Error(
+      throw new BudgetError(
         `"${expense.name}" and its vendor "${other.name}" belong to different weddings, so euros and dollars would mix.`
       );
     }

@@ -183,6 +183,7 @@ function guestFacts(row: Row): GuestFacts {
     isChild: flag(row, 'Is Child'),
     isBaby: flag(row, 'Is Baby'),
     isTest: isTestGuest({ name: fullName(row) }),
+    isStaff: false,
     invited: { nyc: invitations.includes('NYC'), france: invitations.includes('France') },
     disabled: { nyc: false, france: false },
     notionDayIds: daysByGuest.get(row.id) ?? [],

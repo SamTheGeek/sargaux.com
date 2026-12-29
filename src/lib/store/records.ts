@@ -9,6 +9,7 @@
 import { and, count, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../../db/client';
 import {
+  events,
   expenses,
   FILE_LINK_OWNERS,
   guests,
@@ -120,7 +121,7 @@ const COLUMNS: Record<EditableTable, Editable> = {
     columns: {
       firstName: required, lastName: words, invitationTitle: words, aka: list(), envelopeNames: list(),
       groups: list(), email: optional(email), country: text, mailingAddress: text, apartment: text, car: text,
-      dietary: text, isPlusOne: bool, isChild: bool, isBaby: bool,
+      dietary: text, isPlusOne: bool, isChild: bool, isBaby: bool, isStaff: bool,
       mailStatusNyc: { parse: oneOf(MAIL_STATUSES) }, mailStatusFrance: { parse: oneOf(MAIL_STATUSES) },
       thankYouSentNyc: bool, thankYouSentFrance: bool, giftFor: list(wedding), notes,
       // Where a new guest starts. Afterwards these belong to `guestActions`.
@@ -420,6 +421,15 @@ async function setRemoved(table: EditableTable, key: string, actor: Actor, remov
           .from(linked)
           .where(and(eq(linked.vendorId, key), isNull(linked.removedAt)));
         if (total > 0) warnings.push(`This vendor still has ${total} ${what}.`);
+      }
+    }
+    if (removed && spec.table === 'days') {
+      for (const [linked, what] of [[expenses, 'expenses'], [events, 'events']] as const) {
+        const [{ total }] = await tx
+          .select({ total: count() })
+          .from(linked)
+          .where(and(eq(linked.dayId, key), isNull(linked.removedAt)));
+        if (total > 0) warnings.push(`This day still has ${total} ${what}, which will no longer count its guests.`);
       }
     }
     // Whatever this row belongs to must still be there.

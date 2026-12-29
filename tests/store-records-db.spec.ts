@@ -5,6 +5,9 @@ import { getTableColumns, is, Table } from 'drizzle-orm';
 import type { EditableTable } from '../src/lib/store/contract';
 import { StaleChangeError } from '../src/lib/store/errors';
 import * as store from '../src/lib/store/postgres';
+import { guestActions } from '../src/lib/store/actions';
+import { budgetProblem } from '../src/lib/store/budget-check';
+import { ASSUMPTION_KEYS, DEFAULT_ASSUMPTIONS } from '../src/lib/budget/assumptions';
 import { editableColumns, recordStore } from '../src/lib/store/records';
 import { expect, test } from './helpers-db';
 import { addEvents, addHousehold } from './helpers-store';
@@ -121,4 +124,63 @@ test('removing hides, restoring brings back, and neither leaves a broken link', 
   const top = await create('planningPages', { title: 'Top' }, admin);
   const inner = await create('planningPages', { title: 'Inner', parentId: top.id }, admin);
   await expect(update('planningPages', top.id, { parentId: inner.id }, admin)).rejects.toThrow(/inside itself/);
+});
+
+test('nothing can link dollars to euros, from either side or by undo', async ({ db }) => {
+  const add = async (table: EditableTable, values: Record<string, unknown>) => (await create(table, values, admin)).id;
+  const paris = await add('vendors', { wedding: 'france', name: 'Tents' });
+  const york = await add('vendors', { wedding: 'nyc', name: 'Band' });
+  const day = await add('days', { wedding: 'france', name: 'Friday' });
+  const tent = await add('expenses', { wedding: 'france', name: 'Tent', vendorId: paris, dayId: day });
+  const event = await add('events', { wedding: 'france', name: 'Dinner', dayId: day });
+  const mixed = /different weddings/;
+  await expect(create('expenses', { wedding: 'nyc', name: 'x', vendorId: paris }, admin)).rejects.toThrow(mixed);
+  await expect(create('expenses', { wedding: 'nyc', name: 'x', dayId: day }, admin)).rejects.toThrow(mixed);
+  await expect(update('expenses', tent, { vendorId: york }, admin)).rejects.toThrow(mixed);
+  await expect(updateMany('expenses', [tent], { wedding: 'nyc' }, admin)).rejects.toThrow(mixed);
+  await expect(update('vendors', paris, { wedding: 'nyc' }, admin)).rejects.toThrow(mixed);
+  await expect(updateMany('days', [day], { wedding: 'nyc' }, admin)).rejects.toThrow(mixed);
+  await expect(create('events', { wedding: 'nyc', name: 'x', dayId: day }, admin)).rejects.toThrow(mixed);
+
+  // Moving everything at once is fine once the links are gone.
+  await update('expenses', tent, { wedding: 'nyc', vendorId: null, dayId: null }, admin);
+  await update('events', event, { dayId: null }, admin);
+  const moved = await update('vendors', paris, { wedding: 'nyc' }, admin);
+  await update('expenses', tent, { vendorId: paris }, admin);
+  await expect(guestActions.undo(moved.batchId, admin)).rejects.toThrow(mixed);
+  await remove('expenses', tent, admin);
+  await guestActions.undo(moved.batchId, admin);
+  await expect(restore('expenses', tent, admin)).rejects.toThrow(mixed);
+
+  const deposit = await add('payments', { vendorId: paris, title: 'Deposit', amount: 10 });
+  await expect(update('payments', deposit, { vendorId: york }, admin)).rejects.toThrow(/change currency/);
+  await remove('payments', deposit, admin);
+  await expect(update('vendors', paris, { wedding: 'nyc' }, admin)).rejects.toThrow(/change currency/);
+});
+
+test('no edit can leave a budget that no longer calculates', async ({ db }) => {
+  const settle = () => db.transaction((tx) => budgetProblem(tx));
+  const rule = 'Staff tiers (Friday)';
+  await db.insert(schema.budgetAssumptions).values(ASSUMPTION_KEYS.map((key) => ({ key, value: DEFAULT_ASSUMPTIONS[key], label: key })));
+  const { id: vendorId } = await create('vendors', { wedding: 'france', name: 'Staff' }, admin);
+  const { id: dayId } = await create('days', { wedding: 'france', name: 'Friday' }, admin);
+  const values = { wedding: 'france', name: 'Waiters', pricingRule: rule, vendorId, dayId };
+  await expect(create('expenses', values, admin)).rejects.toThrow(/price_tiers has no rows/);
+  const tier = await create('priceTiers', { rule, minGuests: 0, amount: 100 }, admin);
+  const { id } = await create('expenses', values, admin);
+
+  await expect(remove('priceTiers', tier.id, admin)).rejects.toThrow(/price_tiers has no rows/);
+  await expect(updateMany('priceTiers', [tier.id], { rule: 'Staff tiers (Sunday)' }, admin)).rejects.toThrow(/price_tiers has no rows/);
+  await expect(guestActions.undo(tier.batchId, admin)).rejects.toThrow(/price_tiers has no rows/);
+  await expect(update('budgetAssumptions', 'turnout', { value: 75 }, admin)).rejects.toThrow(/"turnout" is 75/);
+  // Allowed, with a word about what it leaves behind.
+  expect((await remove('vendors', vendorId, admin)).warnings).toEqual(['This vendor still has 1 expenses.']);
+  expect((await remove('days', dayId, admin)).warnings.join()).toContain('This day still has 1 expenses');
+  expect(await settle()).toBeNull();
+
+  // Already broken: it must still be possible to fix it.
+  await db.update(schema.budgetAssumptions).set({ value: 9 }).where(eq(schema.budgetAssumptions.key, 'turnout'));
+  await update('expenses', id, { name: 'Waiting staff' }, admin);
+  await update('budgetAssumptions', 'turnout', { value: 0.5 }, admin);
+  expect(await settle()).toBeNull();
 });

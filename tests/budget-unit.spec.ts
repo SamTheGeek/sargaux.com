@@ -38,6 +38,7 @@ const guest = (facts: Partial<GuestFacts> = {}): GuestFacts => ({
   isChild: false,
   isBaby: false,
   isTest: false,
+  isStaff: false,
   invited: { nyc: false, france: true },
   disabled: { nyc: false, france: false },
   notionDayIds: FRANCE_DAYS,
@@ -314,6 +315,11 @@ test.describe('who counts', () => {
     const people = guests(1, { ...COMING, isTest: true });
     expect(day({ guests: people }, SATURDAY, NOTION_RULES).confirmed.adults).toBe(1);
     expect(day({ guests: people }, SATURDAY).confirmed.adults).toBe(0);
+  });
+
+  test('someone working the wedding is never counted, even after an RSVP', () => {
+    const people = guests(1, { ...COMING, isStaff: true });
+    expect(day({ guests: people }, SATURDAY)).toMatchObject({ invited: { adults: 0 }, confirmed: { adults: 0 }, projected: { adults: 0 } });
   });
 });
 

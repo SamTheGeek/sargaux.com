@@ -31,11 +31,11 @@ export const isInvited = (guest: GuestFacts, wedding: Wedding): boolean =>
  * Marked `Declined` by hand in Notion with no reply on record for either wedding,
  * such as a "no" by phone. A later reply or reset replaces it.
  */
-export const declinedByHand = (guest: GuestFacts): boolean =>
+export const declinedByHand = (guest: Pick<GuestFacts, 'notionRsvpStatus' | 'replies'>): boolean =>
   guest.notionRsvpStatus === 'Declined' && Object.keys(guest.replies).length === 0;
 
 export function isPending(
-  guest: GuestFacts,
+  guest: Pick<GuestFacts, 'notionRsvpStatus' | 'replies' | 'eventIds'>,
   wedding: Wedding,
   events: ReadonlyMap<string, EventFacts>,
   rule: CountingRules['pending']

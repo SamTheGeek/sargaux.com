@@ -1,0 +1,53 @@
+---
+import FileList from '../../../components/admin/FileList.astro';
+import HistoryList from '../../../components/admin/HistoryList.astro';
+import PageTree from '../../../components/admin/PageTree.astro';
+import RecordForm from '../../../components/admin/RecordForm.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { loadHistory } from '../../../lib/admin/history';
+import { renderMarkdown } from '../../../lib/admin/markdown';
+import { getRow, listRows, rowTitle } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const adding = Astro.params.id === 'new';
+const row = adding ? null : await getRow('planningPages', Astro.params.id);
+if (!row && !adding) Astro.response.status = 404;
+const id = row?.id as string;
+const pages = row ? await listRows('planningPages') : [];
+const history = row ? await loadHistory({ table: 'planningPages', id, limit: 10 }) : [];
+const title = adding ? 'Add a page' : row ? rowTitle('planningPages', row) : 'Page not found';
+const start = { parentId: Astro.url.searchParams.get('parentId') };
+---
+
+<AdminLayout title={title} section="/admin/planning">
+  <p><a href="/admin/planning">Planning pages</a></p>
+  <h1>{title}</h1>
+  {adding && <RecordForm table="planningPages" start={start} />}
+  {!row && !adding && <p>There is no page at this address.</p>}
+  {
+    row && (
+      <>
+        <div class="admin-prose" set:html={renderMarkdown(row.body as string)} />
+        {row.notes && (
+          <>
+            <h2>Notes</h2>
+            <div class="admin-prose" set:html={renderMarkdown(row.notes as string)} />
+          </>
+        )}
+        {pages.some((page) => page.parentId === id) && <h2>Pages inside</h2>}
+        <PageTree pages={pages} parent={id} />
+        <p><a href={`/admin/planning/new?parentId=${id}`}>Add a page inside this one</a></p>
+        <FileList table="planningPages" id={id} />
+        <details>
+          <summary>Edit this page</summary>
+          <RecordForm table="planningPages" row={row} />
+        </details>
+        <h2>History</h2>
+        <HistoryList items={history} />
+      </>
+    )
+  }
+</AdminLayout>

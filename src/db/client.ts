@@ -5,8 +5,10 @@
  * only at runtime. Importing this file never connects, so the site still builds
  * and runs on Notion with no database configured.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+import { databaseUrl } from './database-url';
 import * as schema from './schema';
 
 export type Database = NodePgDatabase<typeof schema>;
@@ -28,12 +30,22 @@ export function connect(url: string, max = 3): { db: Database; pool: pg.Pool } {
 }
 
 let shared: { db: Database; pool: pg.Pool } | undefined;
+const scope = new AsyncLocalStorage<Database>();
+
+/**
+ * Everything `work` does, however deep, uses `db` instead of the site's own login.
+ * Only the MCP server calls this: with its restricted login, or with a transaction
+ * on it, in which case the store's own transactions become savepoints inside it.
+ */
+export function runWithDb<T>(db: Executor, work: () => Promise<T>): Promise<T> {
+  return scope.run(db as Database, work);
+}
 
 export function getDb(): Database {
+  const scoped = scope.getStore();
+  if (scoped) return scoped;
   if (!shared) {
-    const url = process.env.DATABASE_URL;
-    if (!url) throw new Error('DATABASE_URL is not set. Add it to Netlify, or to .env.local for local work.');
-    shared = connect(url);
+    shared = connect(databaseUrl('DATABASE_URL'));
   }
   return shared.db;
 }

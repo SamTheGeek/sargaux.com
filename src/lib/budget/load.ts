@@ -25,7 +25,16 @@ import { parseAssumptions } from './assumptions';
 import { toCents } from './rounding';
 import type { BudgetInput, GuestFacts } from './types';
 
+export type BudgetFacts = Omit<BudgetInput, 'assumptions'> & { assumptionRows: { key: string; value: number }[] };
+
+/** Throws a `BudgetError` when an assumption is missing or impossible. */
 export async function loadBudget(db: Executor): Promise<BudgetInput> {
+  const { assumptionRows, ...facts } = await loadFacts(db);
+  return { ...facts, assumptions: parseAssumptions(assumptionRows) };
+}
+
+/** Everything but the assumptions checked, for lookups that must work without a budget. */
+export async function loadFacts(db: Executor): Promise<BudgetFacts> {
   return db.transaction(
     async (tx) => {
       // One after another: a transaction has a single connection.
@@ -36,6 +45,7 @@ export async function loadBudget(db: Executor): Promise<BudgetInput> {
           isChild: guests.isChild,
           isBaby: guests.isBaby,
           isTest: guests.isTest,
+          isStaff: guests.isStaff,
           invitedNyc: guests.invitedNyc,
           invitedFrance: guests.invitedFrance,
           disabledNycAt: guests.disabledNycAt,
@@ -77,6 +87,7 @@ export async function loadBudget(db: Executor): Promise<BudgetInput> {
             isChild: row.isChild,
             isBaby: row.isBaby,
             isTest: row.isTest,
+            isStaff: row.isStaff,
             invited: { nyc: row.invitedNyc, france: row.invitedFrance },
             disabled: { nyc: row.disabledNycAt !== null, france: row.disabledFranceAt !== null },
             eventIds: [],
@@ -176,7 +187,7 @@ export async function loadBudget(db: Executor): Promise<BudgetInput> {
           minGuests: row.minGuests,
           amountCents: toCents(row.amount),
         })),
-        assumptions: parseAssumptions(assumptionRows),
+        assumptionRows,
       };
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }

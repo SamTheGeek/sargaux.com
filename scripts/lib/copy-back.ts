@@ -9,9 +9,11 @@
  * How the two models meet:
  * - **Households** become complete `Related Guests` links: every member lists
  *   every other, so the site's closure over the links is exactly the household.
- * - **A response page is one submission as one household answered it.** After a
- *   split each side gets its own page. After a merge the two pages stay apart
- *   until the household replies together, so nobody's answer changes.
+ * - **A household has one response page per wedding.** The old site shows only the
+ *   newest page that names anyone in the household, so answers spread over two
+ *   would show someone who said yes as not coming, and the next save would
+ *   decline them. The page holds everyone's own answer, with the text of the
+ *   newest reply. After a split each side gets its own page.
  * - **Resets, withdrawn invitations and removed guests** drop off the response
  *   page, which is how Notion says "not replied". A page with nobody left on it
  *   goes to Notion's trash.
@@ -19,6 +21,7 @@
 import { gte } from 'drizzle-orm';
 import type { Database } from '../../src/db/client';
 import * as schema from '../../src/db/schema';
+import { savedAt } from '../../src/lib/store/snapshot';
 import type { NotionApi, NotionPage, NotionProperties } from './notion-api';
 import { read, same, write, type Kind, type Place, type Value } from './notion-values';
 
@@ -226,6 +229,7 @@ export const SKIPPED_COLUMNS: Record<string, Record<string, string>> = {
   },
   guests: {
     isTest: 'Notion has no such column. The old site knows test guests by name (src/lib/test-guests.ts)',
+    isStaff: 'Notion has no such column, and its budget would count them. The backup keeps it',
     notionRsvpStatus: 'The value Notion had at import. RSVP is worked out from the answers instead',
     notes: NOTES,
     createdAt: STAMP,
@@ -559,18 +563,23 @@ export async function planCopyBack({
 
   // ── Responses ──
   interface Group {
+    /** `householdId:submissionId`, naming the newest of the submissions. */
     key: string;
     submission: Submission;
+    submissions: Set<Submission>;
     members: Guest[];
   }
   const groups = new Map<string, Group>();
   for (const guest of scope) {
     for (const answer of standing(guest)) {
-      const key = `${guest.householdId}:${answer.submissionId}`;
+      const home = `${guest.householdId}:${answer.wedding}`;
       const submission = submissionById.get(answer.submissionId)!;
-      const group = groups.get(key) ?? { key, submission, members: [] };
+      const group = groups.get(home) ?? { key: '', submission, submissions: new Set(), members: [] };
       group.members.push(guest);
-      groups.set(key, group);
+      group.submissions.add(submission);
+      if (savedAt(submission) > savedAt(group.submission)) group.submission = submission;
+      group.key = `${guest.householdId}:${group.submission.id}`;
+      groups.set(home, group);
     }
   }
 
@@ -632,20 +641,28 @@ export async function planCopyBack({
     }
   }
 
-  for (const { key, submission, members } of groups.values()) {
+  for (const { key, submission, submissions, members } of groups.values()) {
     const { wedding } = submission;
     const label = RESPONSE_LABEL[wedding];
     const pageId = pageOfGroup.get(key);
     const attending = members.filter((guest) => answersOf.get(guest.id)!.some((answer) => answer.wedding === wedding && answer.attending));
 
-    // The names as typed, unless some of those people are no longer on this page.
+    // The names as typed, unless the page now covers other people than that reply did.
     const typed = submission.guestsAttending.split(',').map((name) => name.trim()).filter(Boolean);
-    const names = typed.length === attending.length ? submission.guestsAttending : attending.map(fullName).join(', ');
+    const names = submissions.size === 1 && typed.length === attending.length ? submission.guestsAttending : attending.map(fullName).join(', ');
 
     const eventSets = attending.map((guest) => chosenEvents(guest, wedding).sort());
     if (new Set(eventSets.map((set) => set.join())).size > 1) {
       plan.warnings.push(
-        `${members.map(fullName).join(', ')}: they chose different ${label} events in one reply. Notion keeps one list per reply, so all calendars will show all of them.`
+        `${members.map(fullName).join(', ')}: they chose different ${label} events. Notion keeps one list per household, so all calendars will show all of them.`
+      );
+    }
+    const silent = (membersOf.get(members[0].householdId) ?? []).filter(
+      (guest) => !guest.removedAt && !members.includes(guest) && isInvited(guest, wedding) && !isWithdrawn(guest, wedding)
+    );
+    if (silent.length) {
+      plan.warnings.push(
+        `${silent.map(fullName).join(', ')}: not replied for ${label}, but others in the household have. The old site's form will show them as not coming.`
       );
     }
     const events = [...new Set(eventSets.flat())].map((id) => link('events', id));

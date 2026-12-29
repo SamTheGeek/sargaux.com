@@ -8,7 +8,7 @@
 -- Run as the database owner, from the repo root. Safe to run again, and needed again
 -- after a migration that adds a table: tests/db-roles-db.spec.ts fails until the
 -- table is listed here.
---   ROLE_PASSWORD='…' psql "$OWNER_URL" -v role=sargaux_mcp -f scripts/sql/mcp-role.sql
+--   ROLE_PASSWORD='…' node --env-file=.env.local scripts/lib/pg.mjs NEON_LIVE_DIRECT_URL psql -v role=sargaux_mcp -f scripts/sql/mcp-role.sql
 -- Leave ROLE_PASSWORD out to keep the current password.
 -- Make it here, not in Neon's console: roles made there are administrators.
 \set ON_ERROR_STOP on
@@ -48,7 +48,7 @@ grant select (id, name, guest_id, disabled_at) on admins to :"role";
 -- Email: draft and test, never approve or send.
 grant select on email_sends to :"role";
 grant select, insert on email_drafts to :"role";
-grant update (subject, body, recipient_guest_ids, content_hash, tested_hash, tested_at, updated_at, removed_at)
+grant update (wedding, subject, body, recipient_guest_ids, content_hash, tested_hash, tested_at, updated_at, removed_at)
   on email_drafts to :"role";
 
 -- Drizzle's inserts name every column, so column grants can't cover inserting a draft.

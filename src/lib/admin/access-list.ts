@@ -1,6 +1,6 @@
 /** What the security screen shows and can revoke. Both admins see and can revoke everything. */
 import { and, desc, eq, exists, gt, isNull, or } from 'drizzle-orm';
-import { getDb } from '../../db/client';
+import { getDb, type Tx } from '../../db/client';
 import { adminEnrollments, adminSessions, admins, oauthClients, oauthGrants, oauthTokens, passkeys } from '../../db/schema';
 import { logAccess } from './audit';
 
@@ -78,16 +78,7 @@ export async function revokePasskey(id: string, byAdminId: string): Promise<bool
       .update(adminSessions)
       .set({ revokedAt: now })
       .where(and(eq(adminSessions.passkeyId, id), isNull(adminSessions.revokedAt)));
-    await tx
-      .update(adminEnrollments)
-      .set({ expiresAt: now })
-      .where(
-        and(
-          or(eq(adminEnrollments.adminId, row.adminId), eq(adminEnrollments.createdByAdminId, row.adminId)),
-          isNull(adminEnrollments.usedAt),
-          gt(adminEnrollments.expiresAt, now)
-        )
-      );
+    await expireLinks(tx, row.adminId);
     await tx
       .update(oauthGrants)
       .set({ revokedAt: now })
@@ -97,14 +88,31 @@ export async function revokePasskey(id: string, byAdminId: string): Promise<bool
   });
 }
 
+/** Unused sign-in links made by or for this person. Whoever held the session may have kept one. */
+async function expireLinks(tx: Tx, adminId: string): Promise<void> {
+  const now = new Date();
+  await tx
+    .update(adminEnrollments)
+    .set({ expiresAt: now })
+    .where(
+      and(
+        or(eq(adminEnrollments.adminId, adminId), eq(adminEnrollments.createdByAdminId, adminId)),
+        isNull(adminEnrollments.usedAt),
+        gt(adminEnrollments.expiresAt, now)
+      )
+    );
+}
+
+/** Also ends its owner's unused sign-in links. Connected apps are listed beside it, to end one by one. */
 export async function revokeSession(id: string, byAdminId: string): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const [row] = await tx
       .update(adminSessions)
       .set({ revokedAt: new Date() })
       .where(and(eq(adminSessions.id, id), isNull(adminSessions.revokedAt)))
-      .returning({ id: adminSessions.id });
+      .returning({ adminId: adminSessions.adminId });
     if (!row) return false;
+    await expireLinks(tx, row.adminId);
     await logAccess(tx, { action: 'access.session-revoked', adminId: byAdminId, table: 'admin_sessions', rowKey: id });
     return true;
   });

@@ -11,11 +11,13 @@
  * Notion/network access. Add new `*-unit.spec.ts` files to this list.
  */
 export const UNIT_SPECS = [
+  'admin-screens-unit',
   'auth-unit',
   'budget-unit',
   'db-schema-unit',
   'calendar-unit',
   'csrf-unit',
+  'database-url-unit',
   'copy-back-unit',
   'email-unit',
   'envelope-login-unit',
@@ -23,8 +25,10 @@ export const UNIT_SPECS = [
   'event-routing',
   'gallery-pass-unit',
   'guest-name-unit',
+  'import-unit',
   'locale-routing',
   'login-geo-unit',
+  'mcp-unit',
   'notion-rsvp',
   'nyc-photos-unit',
   'oauth-unit',
@@ -34,6 +38,7 @@ export const UNIT_SPECS = [
   'return-to-unit',
   'route-patterns-unit',
   'rsvp-attendance-unit',
+  'rsvp-body-unit',
   'rsvp-maintenance-unit',
   'rsvp-split-unit',
   'snapshot-cache-unit',

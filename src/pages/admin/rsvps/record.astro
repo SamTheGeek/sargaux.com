@@ -1,0 +1,116 @@
+---
+/** Records what someone told you, for any of the people in one household. */
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { today } from '../../../lib/admin/format';
+import { invitedWeddings, loadPeople, replyLabel } from '../../../lib/admin/people';
+import { householdLabels, listRows } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { isUuid } from '../../../lib/admin/tokens';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const wedding = Astro.url.searchParams.get('wedding') === 'nyc' ? 'nyc' : 'france';
+const household = Astro.url.searchParams.get('household');
+const people = isUuid(household) ? (await loadPeople(household)).filter((person) => invitedWeddings(person).includes(wedding)) : [];
+const labels = people.length === 0 ? await householdLabels() : new Map<string, string>();
+const events = (await listRows('events')).filter((event) => event.wedding === wedding && event.showOnWebsite);
+const HOW = [['phone', 'Phone'], ['text', 'Text'], ['in person', 'In person'], ['email', 'Email'], ['mail', 'Mail'], ['other', 'Another way']];
+---
+
+<AdminLayout title="Record a reply" section="/admin/rsvps">
+  <h1>Record a {WEDDING_LABEL[wedding]} reply</h1>
+  {
+    people.length === 0 ? (
+      <form method="get" class="admin-form">
+        {isUuid(household) && <p>Nobody in that household is invited to {WEDDING_LABEL[wedding]}.</p>}
+        <div class="admin-field">
+          <label for="wedding">Wedding</label>
+          <select id="wedding" name="wedding">
+            <option value="france" selected={wedding === 'france'}>France</option>
+            <option value="nyc" selected={wedding === 'nyc'}>New York</option>
+          </select>
+        </div>
+        <div class="admin-field">
+          <label for="household">Household</label>
+          <select id="household" name="household" required>
+            <option value="">Choose…</option>
+            {[...labels].map(([id, label]) => <option value={id}>{label}</option>)}
+          </select>
+        </div>
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">Next</button>
+        </div>
+      </form>
+    ) : (
+      <>
+        <p>For a reply given by phone, text or in person. No email is sent, and anyone you leave on “Not covered” is unchanged.</p>
+        <form class="admin-form" data-record-reply={wedding} data-next={editPath('households', household!)}>
+          {people.map((person) => {
+            const { status, eventIds } = person.replies[wedding];
+            const checked = (event: { id?: unknown; type?: unknown }) =>
+              status === 'coming' && eventIds.length > 0 ? eventIds.includes(event.id as string) : event.type === 'Core';
+            return (
+              <fieldset class="admin-field" data-answer={person.id}>
+                <legend>{person.name}</legend>
+                <p class="admin-detail">On record: {replyLabel(person, wedding)}</p>
+                <div class="admin-choices">
+                  {[['', 'Not covered'], ['yes', 'Coming'], ['no', 'Not coming']].map(([value, label]) => (
+                    <label class="admin-check">
+                      <input type="radio" name={`coming-${person.id}`} value={value} checked={value === ''} />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <div data-coming hidden>
+                  <div class="admin-choices" role="group" aria-label={`Events for ${person.name}`}>
+                    {events.map((event) => (
+                      <label class="admin-check">
+                        <input type="checkbox" data-event value={event.id as string} checked={checked(event)} />
+                        {event.name}
+                      </label>
+                    ))}
+                  </div>
+                  {wedding === 'france' && (
+                    <div class="admin-choices">
+                      {(['friday', 'saturday'] as const).map((night) => (
+                        <label>
+                          Staying {night === 'friday' ? 'Friday' : 'Saturday'} night
+                          <select data-night={night}>
+                            <option value="">Didn’t say</option>
+                            <option value="yes">Yes</option>
+                            <option value="no">No</option>
+                          </select>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </fieldset>
+            );
+          })}
+          <div class="admin-field">
+            <label for="receivedVia">How they told you</label>
+            <select id="receivedVia" name="receivedVia" required>
+              <option value="">Choose…</option>
+              {HOW.map(([value, label]) => <option value={value}>{label}</option>)}
+            </select>
+          </div>
+          <div class="admin-field">
+            <label for="receivedOn">When</label>
+            <input type="date" id="receivedOn" name="receivedOn" value={today()} max={today()} />
+          </div>
+          <div class="admin-field">
+            <label for="note">Note</label>
+            <textarea id="note" name="note" rows="3" aria-describedby="note-help" />
+            <p class="admin-detail" id="note-help">Only you two see this.</p>
+          </div>
+          <div class="admin-actions">
+            <button type="submit" class="btn btn-primary">Check and record</button>
+          </div>
+        </form>
+      </>
+    )
+  }
+</AdminLayout>

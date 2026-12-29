@@ -1,0 +1,67 @@
+---
+/** Adds or edits one row of any editable table, notes included. */
+import { withArticle } from '../../lib/admin/format';
+import { keyColumn, listRows, rowTitle, type Row } from '../../lib/admin/rows';
+import { editPath, SCREENS, type ScreenTable } from '../../lib/admin/tables';
+import FieldInput from './FieldInput.astro';
+
+interface Props {
+  table: ScreenTable;
+  /** Leave out to add a new one. */
+  row?: Row;
+  /** Starting values for a new one. */
+  start?: Row;
+}
+const { table, row, start = {} } = Astro.props;
+const screen = SCREENS[table];
+const fields = screen.fields.filter((field) => !row || !field.createOnly);
+const initial = { ...Object.fromEntries(fields.map((field) => [field.name, field.initial])), ...start };
+const others = fields.some((field) => field.suggest || (field.kind === 'tags' && !field.options)) ? await listRows(table) : [];
+const id = row && (row[keyColumn(table)] as string);
+const removed = Boolean(row?.removedAt);
+const updated = row && (row.updatedAt as Date).toISOString();
+---
+
+{
+  removed ? (
+    <p class="admin-notice">
+      This {screen.one} has been removed.{' '}
+      <button type="button" class="btn btn-outline admin-small" data-record-op="restore" data-table={table} data-id={id} data-updated={updated}>
+        Bring it back
+      </button>
+    </p>
+  ) : (
+    <>
+      <form
+        class="admin-form"
+        data-record={table}
+        data-id={id}
+        data-updated={updated}
+        data-next={row ? undefined : editPath(table, 'NEW')}
+        aria-label={row ? `Edit ${rowTitle(table, row)}` : `Add ${withArticle(screen.one)}`}
+      >
+        {fields.map((field) => (
+          <FieldInput field={field} row={row ?? initial} others={others} />
+        ))}
+        <div class="admin-actions">
+          <button type="submit" class="btn btn-primary">{row ? 'Save' : 'Add'}</button>
+        </div>
+      </form>
+      {row && screen.canRemove !== false && (
+        <div class="admin-actions admin-remove">
+          <button
+            type="button"
+            class="btn btn-outline admin-small admin-danger"
+            data-record-op="remove"
+            data-table={table}
+            data-id={id}
+            data-updated={updated}
+            data-next={screen.path}
+          >
+            Remove this {screen.one}
+          </button>
+        </div>
+      )}
+    </>
+  )
+}

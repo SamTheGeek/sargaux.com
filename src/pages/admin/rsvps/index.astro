@@ -1,0 +1,101 @@
+---
+import Figures from '../../../components/admin/Figures.astro';
+import SearchBox from '../../../components/admin/SearchBox.astro';
+import WeddingTabs from '../../../components/admin/WeddingTabs.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { plural } from '../../../lib/admin/format';
+import { countReplies, isWaiting, loadPeople, replyLabel } from '../../../lib/admin/people';
+import { listRows, rowTitle, type Row } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+import { nycRsvpsClosed } from '../../../lib/store/flags';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const wedding = Astro.url.searchParams.get('wedding') === 'nyc' ? 'nyc' : 'france';
+const people = await loadPeople();
+const counts = countReplies(people, wedding);
+const events: Row[] = (await listRows('events')).filter((event) => event.wedding === wedding);
+const eventName = new Map(events.map((event) => [event.id as string, event.name as string]));
+const waiting = Map.groupBy(people.filter((person) => isWaiting(person, wedding)), (person) => person.household.id);
+const replied = people.filter((person) => person.counted && ['coming', 'declined'].includes(person.replies[wedding].status));
+const comingTo = (id: string) => people.filter((person) => person.counted && person.replies[wedding].status === 'coming' && person.replies[wedding].eventIds.includes(id)).length;
+const record = (household: string) => `/admin/rsvps/record?wedding=${wedding}&household=${household}`;
+const young = [counts.children && plural(counts.children, 'child', 'children'), counts.babies && plural(counts.babies, 'baby', 'babies')].filter(Boolean).join(' and ');
+---
+
+<AdminLayout title={`${WEDDING_LABEL[wedding]} RSVPs`} section="/admin/rsvps">
+  <h1>{WEDDING_LABEL[wedding]} RSVPs</h1>
+  <WeddingTabs path="/admin/rsvps" wedding={wedding} />
+  <Figures
+    figures={[
+      { label: 'Coming', value: counts.coming, detail: young && `Including ${young}` },
+      { label: 'Not coming', value: counts.declined },
+      { label: 'No reply yet', value: counts.waiting, detail: plural(waiting.size, 'household') },
+    ]}
+  />
+  <p class="admin-detail">People working the wedding and test guests are left out.</p>
+  {wedding === 'nyc' && nycRsvpsClosed() && <p>New York RSVPs are closed on the website. You can still record a reply here.</p>}
+  <p><a href={`/admin/rsvps/record?wedding=${wedding}`}>Record a reply you were told</a></p>
+
+  <h2>By event</h2>
+  <ul class="admin-list">
+    {
+      events.map((event) => (
+        <li>
+          <span>
+            <a href={editPath('events', event.id as string)}>{rowTitle('events', event)}</a>
+            {!event.showOnWebsite && <span class="admin-tag">Not on the website</span>}
+          </span>
+          <span>{comingTo(event.id as string)}</span>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2 id="waiting">No reply yet</h2>
+  {waiting.size === 0 && <p>Everyone has replied.</p>}
+  <ul class="admin-list">
+    {
+      [...waiting].map(([household, members]) => (
+        <li>
+          <span>
+            {members.map((person, i) => (
+              <>
+                {i > 0 && ', '}
+                <a href={editPath('guests', person.id)}>{person.name}</a>
+              </>
+            ))}
+            {!members.some((person) => person.row.email) && <span class="admin-detail">No email address</span>}
+          </span>
+          <a href={record(household)}>
+            Record<span class="admin-hidden"> a reply for {members.map((person) => person.name).join(', ')}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+
+  <h2>Replied</h2>
+  <SearchBox list="replied-list" label="Search by name" count={replied.length} />
+  <ul class="admin-list" id="replied-list">
+    {
+      replied.map((person) => {
+        const { eventIds, answer } = person.replies[wedding];
+        const nights = [answer?.stayingFriday && 'Friday', answer?.stayingSaturday && 'Saturday'].filter(Boolean).join(' and ');
+        return (
+          <li data-text={`${person.name} ${person.household.label}`}>
+            <span>
+              <a href={editPath('guests', person.id)}>{person.name}</a>
+              {eventIds.length > 0 && <span class="admin-detail">{eventIds.map((id) => eventName.get(id)).join(', ')}</span>}
+              {nights && <span class="admin-detail">Staying {nights}</span>}
+              {person.row.dietary && <span class="admin-detail">Dietary: {person.row.dietary}</span>}
+            </span>
+            <span>{replyLabel(person, wedding)}</span>
+          </li>
+        );
+      })
+    }
+  </ul>
+</AdminLayout>

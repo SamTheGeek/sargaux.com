@@ -1,0 +1,52 @@
+---
+/**
+ * What every signed-in admin page has around it: the menu, the result of the last
+ * change with its Undo button, and the window that asks before a wide change.
+ */
+import { NAV, type Section } from '../../lib/admin/nav';
+import { postgresBackend } from '../../lib/store/flags';
+
+interface Props {
+  section: Section;
+}
+const { section } = Astro.props;
+---
+
+<a class="admin-skip" href="#main">Skip to content</a>
+<header class="admin-header">
+  <button type="button" class="btn btn-outline admin-small admin-menu-button" popovertarget="admin-menu">Menu</button>
+  <nav aria-label="Admin" id="admin-menu" popover>
+    <button type="button" class="btn btn-outline admin-small admin-menu-button" popovertarget="admin-menu" popovertargetaction="hide">Close</button>
+    <ul>
+      {
+        NAV.map(([label, href]) => (
+          <li>
+            <a href={href} aria-current={href === section ? 'page' : undefined}>
+              {label}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </nav>
+</header>
+{
+  !postgresBackend() && (
+    <p class="admin-notice">The guest site still reads from Notion. Changes made here do not show on it yet.</p>
+  )
+}
+<div class="admin-flash" role="status" id="admin-flash"></div>
+<div class="admin-flash admin-flash--error" role="alert" id="admin-error"></div>
+<dialog class="admin-dialog" id="admin-confirm" aria-labelledby="admin-confirm-summary">
+  <h2 id="admin-confirm-summary"></h2>
+  <ul class="admin-warnings"></ul>
+  <ul class="admin-changes"></ul>
+  <form method="dialog" class="admin-actions">
+    <button class="btn btn-outline" value="no">Cancel</button>
+    <button class="btn btn-primary" value="yes">Continue</button>
+  </form>
+</dialog>
+
+<script>
+  import '../../scripts/admin-screens';
+</script>

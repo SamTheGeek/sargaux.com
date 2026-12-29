@@ -1,0 +1,56 @@
+---
+import FileList from '../../../components/admin/FileList.astro';
+import HistoryList from '../../../components/admin/HistoryList.astro';
+import RecordForm from '../../../components/admin/RecordForm.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { loadHistory } from '../../../lib/admin/history';
+import { loadPeople } from '../../../lib/admin/people';
+import { getRow } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const adding = Astro.params.id === 'new';
+const row = adding ? null : await getRow('events', Astro.params.id);
+if (!row && !adding) Astro.response.status = 404;
+const id = row?.id as string;
+const wedding = row?.wedding as 'nyc' | 'france';
+const coming = row
+  ? (await loadPeople()).filter((person) => person.counted && person.replies[wedding].status === 'coming' && person.replies[wedding].eventIds.includes(id))
+  : [];
+const history = row ? await loadHistory({ table: 'events', id, limit: 10 }) : [];
+const title = adding ? 'Add an event' : row ? (row.name as string) : 'Event not found';
+---
+
+<AdminLayout title={title} section="/admin/events">
+  <h1>{title}</h1>
+  {adding && <RecordForm table="events" />}
+  {!row && !adding && <p>There is no event at this address. <a href="/admin/events">See all events</a></p>}
+  {
+    row && (
+      <>
+        <p>
+          {WEDDING_LABEL[wedding]}. {row.showOnWebsite && !row.removedAt ? 'On the website.' : 'Not on the website, so guests can’t see or choose it.'}
+        </p>
+        <RecordForm table="events" row={row} />
+        <h2>Coming ({coming.length})</h2>
+        <details>
+          <summary>Show names</summary>
+          <ul class="admin-list">
+            {coming.map((person) => (
+              <li>
+                <a href={editPath('guests', person.id)}>{person.name}</a>
+                {person.row.dietary && <span class="admin-detail">{person.row.dietary}</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+        <FileList table="events" id={id} />
+        <h2>History</h2>
+        <HistoryList items={history} />
+      </>
+    )
+  }
+</AdminLayout>

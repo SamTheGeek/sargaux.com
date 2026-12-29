@@ -11,13 +11,10 @@ const day = (date: Date | null) =>
   date ? date.toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' }) : 'never';
 ---
 
-<AdminLayout title={admin ? 'Security' : 'Sign in'} narrow={!admin}>
+<AdminLayout title={admin ? 'Security' : 'Sign in'} narrow={!admin} section={admin ? '/admin/security' : undefined}>
   {
     admin && access ? (
       <>
-        <p>
-          <a href="/admin">Admin</a>
-        </p>
         <h1>Security</h1>
         <p class="admin-status" id="security-status" role="status" />
 
@@ -111,6 +108,7 @@ const day = (date: Date | null) =>
         const warning =
           'Remove this passkey? It stops working at once, everywhere, and its owner’s connected apps and unused sign-in links stop too. If it is your last one, you will need a new link to get back in.';
         if (kind === 'passkey' && !confirm(warning)) return;
+        if (kind === 'session' && !confirm('Sign out this device? If you have lost it, remove its passkey instead, which also disconnects apps.')) return;
         await postWithPasskey('/api/admin/auth/revoke', { kind, id });
         location.reload();
       });

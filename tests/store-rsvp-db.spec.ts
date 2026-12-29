@@ -1,8 +1,8 @@
 /** What Postgres adds to replying: history, one transaction, resets, disabling. Parity with Notion is in store-parity-db. */
-import { asc, eq } from 'drizzle-orm';
-import { auditLog, guests, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../src/db/schema';
+import { asc, eq, sql } from 'drizzle-orm';
+import { admins, auditLog, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../src/db/schema';
 import { guestActions } from '../src/lib/store/actions';
-import { StaleChangeError } from '../src/lib/store/errors';
+import { InvalidChangeError, StaleChangeError } from '../src/lib/store/errors';
 import * as store from '../src/lib/store/postgres';
 import { expect, test } from './helpers-db';
 import { addEvents, addHousehold, reply } from './helpers-store';
@@ -49,6 +49,21 @@ test('a reply that fails part way leaves nothing behind', async ({ db }) => {
   await expect(store.submitRSVP(ada.id, reply('france', [[ada, true]], [events.Dinner]))).rejects.toThrow();
   expect(await db.select().from(rsvpSubmissions)).toHaveLength(0);
   expect(await db.select().from(auditLog)).toHaveLength(0);
+});
+
+test('changed emails are saved with the reply, and not at all when it is refused', async ({ db }) => {
+  const events = await addEvents(db);
+  const { guests: [ada, bo] } = await addHousehold(db, [
+    { firstName: 'Ada', lastName: 'Quill' }, { firstName: 'Bo', lastName: 'Quill', email: 'bo@example.com' },
+  ]);
+  const emails = new Map([[ada.id, 'ada@example.com'], [bo.id, null]]);
+  const saved = async () => (await db.select().from(guests).orderBy(asc(guests.firstName))).map((row) => row.email);
+
+  // The form was opened before Bo joined.
+  await expect(store.submitRSVP(ada.id, reply('france', [[ada, true]]), undefined, emails)).rejects.toThrow(StaleChangeError);
+  expect(await saved()).toEqual([null, 'bo@example.com']);
+  await store.submitRSVP(ada.id, reply('france', [[ada, true], [bo, true]], [events.Brunch]), undefined, emails);
+  expect(await saved()).toEqual(['ada@example.com', null]);
 });
 
 test('two people replying at the same moment: one whole answer wins, both are kept', async ({ db }) => {
@@ -152,6 +167,42 @@ test('a guest can only change email addresses in their own household', async ({ 
   await guestActions.apply({ action: 'household.split', householdId, guestIds: [bo.id] }, admin);
 
   await expect(store.updateGuestEmail(bo.id, 'ada@example.com', as)).rejects.toThrow(StaleChangeError);
+  expect((await store.getGuestByIdUncached(bo.id))?.email).toBe('bo@example.com');
+});
+
+test('only an admin can change our own email: not a guest login, and not an AI', async ({ db }) => {
+  const events = await addEvents(db);
+  const { guests: [ada] } = await addHousehold(db, [{ firstName: 'Ada', lastName: 'Quill', email: 'ada@example.com' }]);
+  await db.insert(admins).values({ name: 'Ada', guestId: ada.id, webauthnUserId: new Uint8Array(32) });
+  const form = reply('france', [[ada, true]], [events.Brunch]);
+
+  await expect(store.updateGuestEmail(ada.id, 'other@example.com')).rejects.toThrow(InvalidChangeError);
+  await expect(store.submitRSVP(ada.id, form, undefined, new Map([[ada.id, 'other@example.com']]))).rejects.toThrow(InvalidChangeError);
+  await store.submitRSVP(ada.id, form);
+  await store.updateGuestEmail(ada.id, 'new@example.com', { channel: 'admin' });
+  // Nor can an AI put the old address back by undoing that.
+  const [edit] = await db.select().from(auditLog).where(eq(auditLog.channel, 'admin'));
+  await expect(guestActions.undo(edit.batchId!, { channel: 'claude' })).rejects.toThrow(InvalidChangeError);
+  expect((await store.getGuestByIdUncached(ada.id))?.email).toBe('new@example.com');
+  await guestActions.undo(edit.batchId!, admin);
+  expect((await store.getGuestByIdUncached(ada.id))?.email).toBe('ada@example.com');
+});
+
+test('someone moved out while waiting for the household can no longer change its emails', async ({ db }) => {
+  const { guests: [ada, bo] } = await addHousehold(db, [
+    { firstName: 'Ada', lastName: 'Quill' }, { firstName: 'Bo', lastName: 'Quill', email: 'bo@example.com' },
+  ]);
+  const [{ householdId }] = await db.select().from(guests).where(eq(guests.id, ada.id));
+  const [elsewhere] = await db.insert(households).values({}).returning();
+  let waiting: Promise<unknown> | undefined;
+  await db.transaction(async (tx) => {
+    await tx.select().from(households).where(eq(households.id, householdId)).for('update');
+    waiting = store.updateGuestEmail(bo.id, 'ada@example.com', { channel: 'website', guestId: ada.id }).then(() => 'changed', (error) => error);
+    // Until the other request is stuck on the lock, it hasn't read the old household yet.
+    await expect.poll(async () => (await db.execute(sql`select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`)).rowCount).toBe(1);
+    await tx.update(guests).set({ householdId: elsewhere.id }).where(eq(guests.id, ada.id));
+  });
+  expect(await waiting).toBeInstanceOf(StaleChangeError);
   expect((await store.getGuestByIdUncached(bo.id))?.email).toBe('bo@example.com');
 });
 

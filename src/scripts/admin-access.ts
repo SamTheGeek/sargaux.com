@@ -4,10 +4,12 @@
  */
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 
-class RequestError extends Error {
+export class RequestError extends Error {
   constructor(
     readonly code: string,
-    message: string
+    message: string,
+    /** The whole answer, for errors that carry more than a message. */
+    readonly body: Record<string, unknown> = {}
   ) {
     super(message);
   }
@@ -21,7 +23,7 @@ export async function post<T = unknown>(path: string, body: unknown = {}): Promi
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new RequestError(result.error ?? 'failed', result.message ?? 'Something went wrong. Please try again.');
+    throw new RequestError(result.error ?? 'failed', result.message ?? 'Something went wrong. Please try again.', result);
   }
   return result as T;
 }

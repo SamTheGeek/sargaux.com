@@ -2,7 +2,7 @@
 -- It reads secrets too (as hashes): a backup must be complete. Use it for nothing else.
 --
 -- Run as the database owner, from the repo root. Safe to run again.
---   ROLE_PASSWORD='…' psql "$OWNER_URL" -v role=sargaux_backup -f scripts/sql/readonly-role.sql
+--   ROLE_PASSWORD='…' node --env-file=.env.local scripts/lib/pg.mjs NEON_LIVE_DIRECT_URL psql -v role=sargaux_backup -f scripts/sql/readonly-role.sql
 -- Leave ROLE_PASSWORD out to keep the current password.
 -- Make it here, not in Neon's console: roles made there are administrators.
 \set ON_ERROR_STOP on

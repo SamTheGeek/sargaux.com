@@ -1,0 +1,81 @@
+---
+import HistoryList from '../../../components/admin/HistoryList.astro';
+import PeopleActions from '../../../components/admin/PeopleActions.astro';
+import RecordForm from '../../../components/admin/RecordForm.astro';
+import SubmissionList from '../../../components/admin/SubmissionList.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { loadHistory } from '../../../lib/admin/history';
+import { loadPeople, loadSubmissions, replyLabel } from '../../../lib/admin/people';
+import { getRow, householdLabels, rowTitle, rowTitles } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+import { WEDDINGS } from '../../../lib/store/snapshot';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const adding = Astro.params.id === 'new';
+const row = adding ? null : await getRow('guests', Astro.params.id);
+if (!row && !adding) Astro.response.status = 404;
+
+const household = row ? await loadPeople(row.householdId as string) : [];
+// Not found when they have been removed.
+const person = household.find((one) => one.id === row?.id);
+const submissions = person ? await loadSubmissions([person]) : [];
+const eventNames = person ? await rowTitles('events', WEDDINGS.flatMap((wedding) => person.replies[wedding].eventIds)) : new Map();
+const history = row ? await loadHistory({ table: 'guests', id: row.id as string, limit: 10 }) : [];
+const labels = person ? await householdLabels() : new Map();
+const title = adding ? 'Add a guest' : row ? rowTitle('guests', row) : 'Guest not found';
+const start = { householdId: Astro.url.searchParams.get('householdId') };
+---
+
+<AdminLayout title={title} section="/admin/guests">
+  <h1>{title}</h1>
+  {adding && <RecordForm table="guests" start={start} />}
+  {!row && !adding && <p>There is no guest at this address. <a href="/admin/guests">See all guests</a></p>}
+  {row && !person && <RecordForm table="guests" row={row} />}
+  {
+    row && person && (
+      <>
+        <p>
+          Household: <a href={editPath('households', person.household.id)}>{labels.get(person.household.id)}</a>
+        </p>
+        {person.row.isStaff && <p>Working the wedding: can log in, but is never counted, chased or invited.</p>}
+        {person.isTest && <p>A test guest: never counted or emailed.</p>}
+
+        <h2>Replies</h2>
+        <ul class="admin-list">
+          {WEDDINGS.map((wedding) => {
+            const { status, eventIds, answer } = person.replies[wedding];
+            const nights = [answer?.stayingFriday && 'Friday', answer?.stayingSaturday && 'Saturday'].filter(Boolean).join(' and ');
+            return (
+              <li>
+                <span>
+                  <strong>{WEDDING_LABEL[wedding]}:</strong> {replyLabel(person, wedding)}
+                  {eventIds.length > 0 && <span class="admin-detail">{eventIds.map((id) => eventNames.get(id)).join(', ')}</span>}
+                  {nights && <span class="admin-detail">Staying {nights}</span>}
+                </span>
+                {!['not-invited', 'withdrawn'].includes(status) && (
+                  <a href={`/admin/rsvps/record?wedding=${wedding}&household=${person.household.id}`}>
+                    Record a reply<span class="admin-hidden"> for {WEDDING_LABEL[wedding]}</span>
+                  </a>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <PeopleActions people={[person]} />
+        <details>
+          <summary>Everything their household has sent ({submissions.length})</summary>
+          <SubmissionList submissions={submissions} />
+        </details>
+
+        <h2>Details</h2>
+        <RecordForm table="guests" row={row} />
+
+        <h2>History</h2>
+        <HistoryList items={history} />
+      </>
+    )
+  }
+</AdminLayout>

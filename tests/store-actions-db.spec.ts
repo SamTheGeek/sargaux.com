@@ -271,3 +271,17 @@ test('sign-in and passkey history can never be undone, even mixed into another b
   await expect(undo(batchId, admin)).rejects.toThrow(/Sign-in history/);
   expect((await db.select().from(guests))[0].car).toBe('Blue');
 });
+
+test('an answer is newer than the day someone told us only by the New York calendar', async ({ db }) => {
+  const events = await addEvents(db);
+  const { guests: [ada] } = await addHousehold(db, [{ firstName: 'Ada', lastName: 'Quill' }]);
+  await store.submitRSVP(ada.id, reply('france', [[ada, true]], [events.Ceremony]));
+  const warningsAt = async (answeredAt: string) => {
+    await db.update(rsvpAnswers).set({ answeredAt: new Date(answeredAt) });
+    const told = record('france', [{ guestId: ada.id, attending: false }], { receivedOn: '2026-12-10' });
+    return (await guestActions.preview(told)).warnings.filter((warning) => warning.includes('is newer'));
+  };
+  // 9 PM on the 10th in New York is already the 11th in UTC.
+  expect(await warningsAt('2026-12-11T02:00:00Z')).toEqual([]);
+  expect(await warningsAt('2026-12-11T05:30:00Z')).toHaveLength(1);
+});

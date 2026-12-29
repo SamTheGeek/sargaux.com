@@ -25,7 +25,8 @@
     "secret-scan": "bash scripts/secret-scan.sh",
     "verify": "npm run build && npm test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/db-migrate.ts"
+    "db:migrate": "tsx scripts/db-migrate.ts",
+    "db:import": "tsx scripts/import-notion-export.ts"
   },
   "dependencies": {
     "@astrojs/netlify": "^8.2.15",

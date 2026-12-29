@@ -27,7 +27,7 @@ export const GET: APIRoute = async ({ request }) => {
   try {
     await clearGuestCache();
     await fetchAllGuests();
-    return new Response(JSON.stringify({ warmed: true }), {
+    return new Response(JSON.stringify({ warmed: true, backend: features.global.postgresBackend ? 'postgres' : 'notion' }), {
       status: 200,
       headers: { 'Content-Type': 'application/json' },
     });

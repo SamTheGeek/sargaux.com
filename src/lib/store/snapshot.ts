@@ -91,6 +91,7 @@ export function toGuestRecord(row: GuestRow, householdIds: string[]): GuestRecor
     relatedGuestIds: householdIds.filter((id) => id !== row.id),
     email: row.email || undefined,
     isTestGuest: row.isTest || isTestGuest({ name, normalizedName }),
+    ...(row.isStaff && { isStaff: true }),
     nycInviteStatus: row.mailStatusNyc,
     franceSaveTheDateStatus: row.mailStatusFrance,
     firstName: text(row.firstName),

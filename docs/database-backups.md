@@ -60,7 +60,7 @@ the address straight to GitHub without showing it:
 
 ```bash
 export ROLE_PASSWORD="$(openssl rand -hex 24)"
-psql "$(node --env-file=.env.local -p process.env.NEON_LIVE_DIRECT_URL)" \
+node --env-file=.env.local scripts/lib/pg.mjs NEON_LIVE_DIRECT_URL psql \
   -v role=sargaux_backup -f scripts/sql/readonly-role.sql
 node --env-file=.env.local -e '
   const url = new URL(process.env.NEON_LIVE_DIRECT_URL);

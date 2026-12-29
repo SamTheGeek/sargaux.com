@@ -15,13 +15,19 @@ import { fullName, isInvitedNow, savedAt, WEDDINGS } from './snapshot';
 
 /** Holds this guest's household, so nobody can be moved in or out, and returns its ID. */
 export async function lockHousehold(tx: Tx, guestId: string): Promise<string> {
-  const [found] = await tx
-    .select({ householdId: guests.householdId })
-    .from(guests)
-    .where(and(eq(guests.id, guestId), notRemoved));
-  if (!found) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
-  await readHouseholds(tx, [found.householdId], true);
-  return found.householdId;
+  const current = async () => {
+    const [found] = await tx
+      .select({ householdId: guests.householdId })
+      .from(guests)
+      .where(and(eq(guests.id, guestId), notRemoved));
+    return found?.householdId;
+  };
+  const householdId = await current();
+  if (!householdId) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
+  await readHouseholds(tx, [householdId], true);
+  // They may have been moved or removed while this waited for the lock.
+  if ((await current()) !== householdId) throw new StaleChangeError(HOUSEHOLD_CHANGED_MESSAGE);
+  return householdId;
 }
 
 /** Everyone who replies with this guest for this wedding, locked with their household. */
@@ -59,7 +65,8 @@ export async function readAnswers(tx: Tx, guestIds: string[], wedding: Wedding) 
 export async function submit(
   batch: ChangeBatch,
   guestId: string,
-  submission: RSVPSubmission
+  submission: RSVPSubmission,
+  emails: ReadonlyMap<string, string | null> = new Map()
 ): Promise<RSVPResponse> {
   const { tx, actor } = batch;
   const wedding = submission.event;
@@ -152,6 +159,7 @@ export async function submit(
     }
 
     const patch: Partial<GuestRow> = { dietary: submission.dietary || null };
+    if (emails.has(member.id)) patch.email = emails.get(member.id);
     // Replying proves the mail arrived. Never moves backwards: Received is last.
     if (wedding === 'nyc' && member.invitedNyc) patch.mailStatusNyc = 'Received';
     if (wedding === 'france' && member.invitedFrance) patch.mailStatusFrance = 'Received';

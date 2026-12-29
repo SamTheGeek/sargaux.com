@@ -20,6 +20,8 @@ export interface GuestFacts {
   isChild: boolean;
   isBaby: boolean;
   isTest: boolean;
+  /** Working the wedding. Left out of every count, even after an RSVP. */
+  isStaff: boolean;
   /** Invited, whether or not the invitation was disabled later. */
   invited: Record<Wedding, boolean>;
   /** Invitation withdrawn. The guest leaves every count for that wedding. */

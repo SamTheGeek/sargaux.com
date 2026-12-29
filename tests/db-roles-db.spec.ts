@@ -1,43 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import pg from 'pg';
 import type { Database } from '../src/db/client';
 import * as s from '../src/db/schema';
-import { connect } from '../src/db/client';
 import { expect, test } from './helpers-db';
+import { asRole } from './helpers-role';
 
 const DENIED = '42501';
-
-/** Runs one of the role files for a throwaway login, connects as it, and removes it again. */
-async function asRole(owner: Database, file: string, use: (db: Database, role: string, url: string) => Promise<void>) {
-  const role = `sargaux_test_role_${randomBytes(6).toString('hex')}`;
-  const password = randomBytes(16).toString('hex');
-  const url = new URL(process.env.DATABASE_URL!);
-  const run = () =>
-    execFileSync('psql', [url.href, '--no-psqlrc', '-v', `role=${role}`, '-f', `scripts/sql/${file}`], {
-      env: { ...process.env, ROLE_PASSWORD: password },
-      stdio: 'pipe',
-    });
-  try {
-    run();
-    run(); // Safe to repeat.
-    const own = new URL(url);
-    own.username = role;
-    own.password = password;
-    const { db, pool } = connect(own.href, 1);
-    try {
-      await use(db, role, own.href);
-    } finally {
-      await pool.end();
-    }
-  } finally {
-    // Roles belong to the whole server, not to the test's database.
-    await owner.execute(sql.raw(`drop trigger if exists email_drafts_no_self_approval on email_drafts`));
-    await owner.execute(sql.raw(`drop owned by ${role}`));
-    await owner.execute(sql.raw(`drop role ${role}`));
-  }
-}
 
 async function refused(action: PromiseLike<unknown>) {
   const error: unknown = await Promise.resolve(action).then(() => null, (reason: unknown) => reason);
@@ -92,7 +62,7 @@ test('the MCP login can work with the data but never delete, rewrite history or 
     expect(await mcp.select({ id: s.admins.id, name: s.admins.name }).from(s.admins)).toEqual([{ id: admin.id, name: 'Robin' }]);
     await refused(mcp.select().from(s.admins));
 
-    const draft = { subject: 'Hello', body: 'Text', contentHash: 'h', channel: 'claude' as const, recipientGuestIds: [guest.id] };
+    const draft = { wedding: 'france' as const, subject: 'Hello', body: 'Text', contentHash: 'h', channel: 'claude' as const, recipientGuestIds: [guest.id] };
     await mcp.insert(s.emailDrafts).values(draft).returning();
     await mcp.update(s.emailDrafts).set({ testedHash: 'h', testedAt: new Date() });
     await refused(mcp.update(s.emailDrafts).set({ approvedHash: 'h' }));
@@ -101,6 +71,7 @@ test('the MCP login can work with the data but never delete, rewrite history or 
     await db.update(s.emailDrafts).set({ approvedHash: 'h', approvedAt: new Date() });
     await refused(mcp.update(s.emailDrafts).set({ body: 'Something else' }));
     await refused(mcp.update(s.emailDrafts).set({ recipientGuestIds: [] }));
+    await refused(mcp.update(s.emailDrafts).set({ wedding: 'nyc' }));
     await refused(mcp.insert(s.emailSends).values({ draftId: randomUUID(), guestId: guest.id, status: 'pending' }));
   });
 });

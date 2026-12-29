@@ -114,6 +114,7 @@ test('reads the live rows and leaves out everything removed', async ({ db }) => 
     isChild: false,
     isBaby: false,
     isTest: false,
+    isStaff: false,
     invited: { nyc: false, france: true },
     disabled: { nyc: false, france: false },
     eventIds: [dinner.id],

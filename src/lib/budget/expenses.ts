@@ -1,4 +1,5 @@
 /** What each expense line costs, under three views of the guest list. */
+import { BudgetError } from './errors';
 import { paidHeads, type DayHeadcount, type Heads } from './headcounts';
 import { roundHalfUp } from './rounding';
 import type { CountingRules } from './rules';
@@ -30,7 +31,7 @@ function guestsIn(view: View, day: DayHeadcount | undefined): { heads: Heads; ho
 export function tierCents(tiers: readonly PriceTier[], rule: PricingRule, guests: number): number {
   const own = tiers.filter((tier) => tier.rule === rule).sort((a, b) => a.minGuests - b.minGuests);
   const tier = own.findLast((one) => one.minGuests <= guests) ?? own[0];
-  if (!tier) throw new Error(`The budget can't be calculated: price_tiers has no rows for "${rule}".`);
+  if (!tier) throw new BudgetError(`The budget can't be calculated: price_tiers has no rows for "${rule}".`);
   return tier.amountCents;
 }
 

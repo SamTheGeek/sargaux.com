@@ -1,0 +1,40 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { renderMarkdown } from '../../lib/admin/markdown';
+import { listRows, rowTitle } from '../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../lib/admin/session';
+import { editPath, SCREENS, WEDDING_LABEL } from '../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const items = await listRows('itineraryItems');
+const groups = ([['france', WEDDING_LABEL.france], ['nyc', WEDDING_LABEL.nyc], [null, 'No wedding chosen']] as const)
+  .map(([wedding, title]) => ({ title, items: items.filter((item) => item.wedding === wedding) }))
+  .filter((group) => group.items.length > 0);
+---
+
+<AdminLayout title="Itinerary" section="/admin/itinerary">
+  <h1>Itinerary</h1>
+  <p>{SCREENS.itineraryItems.intro}</p>
+  <p><a href="/admin/data/itineraryItems/new">Add an item</a></p>
+  {
+    groups.map((group) => (
+      <>
+        <h2>{group.title}</h2>
+        <ol class="admin-list">
+          {group.items.map((item) => (
+            <li>
+              <div class="admin-grow">
+                <a href={editPath('itineraryItems', item.id as string)}>{rowTitle('itineraryItems', item)}</a>
+                <span class="admin-detail">{[item.startTime, item.duration, (item.locations as string[]).join(', ')].filter(Boolean).join(' · ')}</span>
+                {(item.people as string[]).length > 0 && <span class="admin-detail">With {(item.people as string[]).join(', ')}</span>}
+                {item.notes && <div class="admin-detail admin-prose" set:html={renderMarkdown(item.notes as string)} />}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </>
+    ))
+  }
+</AdminLayout>

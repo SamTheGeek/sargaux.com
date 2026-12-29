@@ -1,27 +1,106 @@
 ---
 import AdminSignIn from '../../components/admin/AdminSignIn.astro';
+import Figures from '../../components/admin/Figures.astro';
+import HistoryList from '../../components/admin/HistoryList.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import { viewBudget } from '../../lib/admin/budget';
+import { day, money, plural, today } from '../../lib/admin/format';
+import { loadHistory } from '../../lib/admin/history';
+import { countReplies, loadPeople } from '../../lib/admin/people';
+import { listRows, rowTitle } from '../../lib/admin/rows';
 import { getAdminSession } from '../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
+import { CURRENCY, thankYouStatus } from '../../lib/budget';
 
 const admin = await getAdminSession(Astro);
-// Placeholder until the admin screens are built.
-const upcoming = ['Guests', 'RSVPs', 'Events', 'Budget', 'Tasks', 'Gifts', 'Planning pages', 'History'];
+
+async function overview() {
+  const people = await loadPeople();
+  const view = await viewBudget();
+  const thanks = view.problem === undefined ? thankYouStatus(view.input, new Date()) : null;
+  const expenses = await listRows('expenses');
+  const due = expenses.flatMap((row) => {
+    const wedding = row.wedding as 'nyc' | 'france';
+    const left = view.problem === undefined ? (view.budget[wedding].expenses.get(row.id as string)?.balanceCents ?? 0) : 0;
+    return row.dueDate && left > 0 ? [{ row, wedding, left, date: row.dueDate as string }] : [];
+  });
+  return {
+    replies: (['france', 'nyc'] as const).map((wedding) => ({ wedding, ...countReplies(people, wedding) })),
+    view,
+    toThank: people.filter((person) => person.counted && Object.values(thanks?.get(person.id) ?? {}).includes('to-send')).length,
+    due: due.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6),
+    tasks: (await listRows('tasks')).filter((task) => task.status !== 'Done'),
+    history: await loadHistory({ limit: 5 }),
+  };
+}
+const data = admin && (await overview());
+const now = today();
 ---
 
-<AdminLayout title={admin ? 'Admin' : 'Sign in'} narrow={!admin}>
+<AdminLayout title={admin ? 'Overview' : 'Sign in'} narrow={!admin} section={admin ? '/admin' : undefined}>
   {
-    admin ? (
+    admin && data ? (
       <>
         <h1>Hello, {admin.name}</h1>
+        {data.replies.map(({ wedding, coming, declined, waiting }) => (
+          <>
+            <h2><a href={`/admin/rsvps?wedding=${wedding}`}>{WEDDING_LABEL[wedding]}</a></h2>
+            <Figures
+              figures={[
+                { label: 'Coming', value: coming },
+                { label: 'Not coming', value: declined },
+                { label: 'No reply yet', value: waiting },
+                ...(data.view.problem === undefined
+                  ? [
+                      { label: 'Projected cost', value: money(data.view.budget[wedding].overview.projectedCents, CURRENCY[wedding]) },
+                      { label: 'Paid', value: money(data.view.budget[wedding].overview.paidCents, CURRENCY[wedding]) },
+                    ]
+                  : []),
+              ]}
+            />
+          </>
+        ))}
+        {data.view.problem !== undefined && <p class="admin-notice">{data.view.problem}</p>}
+
+        <h2>Next tasks</h2>
+        {data.tasks.length === 0 && <p>Nothing to do.</p>}
         <ul class="admin-list">
-          <li><a href="/admin/security">Security</a></li>
-          {upcoming.map((name) => (
+          {data.tasks.slice(0, 6).map((task) => (
             <li>
-              {name}
-              <span class="admin-detail">Coming soon</span>
+              <span>
+                <a href={editPath('tasks', task.id as string)}>{rowTitle('tasks', task)}</a>
+                {task.date && ((task.endDate ?? task.date) as string) < now && <span class="admin-tag">Late</span>}
+              </span>
+              <span class="admin-detail">{task.date && day(task.date as string)}</span>
             </li>
           ))}
         </ul>
+        <p><a href="/admin/tasks">All open tasks ({data.tasks.length})</a></p>
+
+        {data.due.length > 0 && (
+          <>
+            <h2>Next payments due</h2>
+            <ul class="admin-list">
+              {data.due.map(({ row, wedding, left, date }) => (
+                <li>
+                  <span>
+                    <a href={editPath('expenses', row.id as string)}>{rowTitle('expenses', row)}</a>
+                    {date < now && <span class="admin-tag">Late</span>}
+                    <span class="admin-detail">{WEDDING_LABEL[wedding]}, {day(date)}</span>
+                  </span>
+                  <span>{money(left, CURRENCY[wedding])}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <h2>Thank-yous</h2>
+        <p><a href="/admin/gifts">{plural(data.toThank, 'person', 'people')} to thank</a></p>
+
+        <h2>Latest changes</h2>
+        <HistoryList items={data.history} />
+        <p><a href="/admin/history">All history</a></p>
       </>
     ) : (
       <AdminSignIn />

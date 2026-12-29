@@ -50,7 +50,7 @@ export const POST: APIRoute = async ({ request }) => {
   // those guests as pending and this filter would re-mail them.
   await clearGuestCache();
   const allGuests = excludeTestGuests(await fetchAllGuests());
-  const invited = allGuests.filter((g) => g.eventInvitations.includes(event));
+  const invited = allGuests.filter((g) => g.eventInvitations.includes(event) && !g.isStaff);
   const withEmail = invited.filter((g) => g.email);
   const noEmail = invited.length - withEmail.length;
 

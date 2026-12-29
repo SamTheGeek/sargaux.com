@@ -84,8 +84,11 @@ test.describe('RSVP Dynamic Forms', () => {
     const toggleCount = await toggles.count();
     expect(toggleCount).toBeGreaterThan(0);
 
-    // The primary guest's toggle starts checked (first-visit default).
-    const firstToggle = page.locator('[data-guest-row]').first().locator('.guest-attending');
+    // Checked on a first visit, but another test may have saved a decline for this guest.
+    const firstRow = page.locator('[data-guest-row]').first();
+    const firstToggle = firstRow.locator('.guest-attending');
+    await page.locator('select.event-attending').first().selectOption('yes');
+    if (!(await firstToggle.isChecked())) await firstRow.locator('.guest-toggle').click();
     await expect(firstToggle).toBeChecked();
 
     // Declining every event flips every toggle off before submit.

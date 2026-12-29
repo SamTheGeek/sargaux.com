@@ -18,13 +18,13 @@ import {
   submitRSVP,
   getLatestRSVPForParty,
   deleteRSVP,
-  updateGuestEmail,
   getGuestEvents,
   getGuestParty,
   getGuestById,
   getGuestByIdUncached,
   getRsvpParty,
   HOUSEHOLD_CHANGED_MESSAGE,
+  InvalidChangeError,
   StaleChangeError,
 } from '../../lib/store';
 import { isEnabled, features } from '../../config/features';
@@ -36,7 +36,7 @@ import { normalize } from '../../lib/normalize';
 import { verifyAdminBearer } from '../../lib/admin-auth';
 import { rsvpMaintenanceResponse } from '../../lib/rsvp-maintenance';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../lib/rate-limit';
-import type { RSVPSubmission } from '../../types';
+import { readRsvpBody } from '../../lib/rsvp-body';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 /** Hard cap on JSON-serialized `details` blob to prevent oversized Notion writes. */
@@ -125,12 +125,9 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   const bindError = await bindSessionToNotion(auth, guestId);
   if (bindError) return bindError;
 
-  let body: RSVPSubmission;
-  try {
-    body = await request.json();
-  } catch {
-    return jsonError(400, 'Invalid JSON');
-  }
+  const read = await readRsvpBody(request);
+  if ('error' in read) return jsonError(400, read.error);
+  const { body } = read;
 
   if (!body.event || !['nyc', 'france'].includes(body.event)) {
     return jsonError(400, 'Invalid event (must be "nyc" or "france")');
@@ -140,14 +137,6 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
   // must not be able to change an NYC answer after the event either.
   if (body.event === 'nyc' && features.nyc.rsvpLocked) {
     return jsonError(403, 'NYC RSVPs are closed');
-  }
-
-  if (!Array.isArray(body.guestsAttending)) {
-    return jsonError(400, 'guestsAttending must be an array');
-  }
-
-  if (!Array.isArray(body.eventsAttending)) {
-    return jsonError(400, 'eventsAttending must be an array');
   }
 
   if (body.details !== undefined && body.details !== null) {
@@ -374,15 +363,15 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
 
   let submitted: Awaited<ReturnType<typeof submitRSVP>>;
   try {
-    await Promise.all(
+    const emails = new Map(
       partyContacts
         .filter((guest) => submittedGuestEmails.has(guest.id) && guest.email !== guest.currentEmail)
-        .map((guest) => updateGuestEmail(guest.id, guest.email ?? null, { channel: 'website', guestId }))
+        .map((guest) => [guest.id, guest.email ?? null])
     );
-
-    submitted = await submitRSVP(guestId, body);
+    submitted = await submitRSVP(guestId, body, undefined, emails);
   } catch (error) {
     if (error instanceof StaleChangeError) return jsonError(409, error.message);
+    if (error instanceof InvalidChangeError) return jsonError(400, error.message);
     console.error('RSVP submission error:', error);
     return jsonError(500, 'Failed to submit RSVP');
   }

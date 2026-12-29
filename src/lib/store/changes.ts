@@ -10,6 +10,8 @@ import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { getDb, type Executor, type Tx } from '../../db/client';
 import * as schema from '../../db/schema';
+import { affectsBudget, budgetProblem, requireOneWedding } from './budget-check';
+import { InvalidChangeError } from './errors';
 import type { Actor } from './contract';
 import { clearSnapshot } from './snapshot-cache';
 
@@ -122,6 +124,8 @@ const CALENDAR_EVENT_COLUMNS = [
 export class ChangeBatch {
   readonly batchId = randomUUID();
   private readonly entries = new Map<string, Entry>();
+  /** Set once a change could affect the budget: what was already wrong with it before. */
+  private budgetBefore?: { problem: string | null };
 
   constructor(
     readonly tx: Tx,
@@ -139,6 +143,9 @@ export class ChangeBatch {
       Object.entries(patch).filter(([column, value]) => !sameValue(current[column], value))
     );
     if (Object.keys(changed).length === 0) return current;
+    if (name === 'guests' && 'email' in changed) await this.requireOpenEmail(String(current.id));
+    if (name === 'events') this.requireHiddenEvent(current, Object.keys(changed));
+    await this.noteBudget(name, Object.keys(changed));
 
     // Always later than the last edit, even within one millisecond, because
     // `expectedUpdatedAt` compares it.
@@ -156,7 +163,49 @@ export class ChangeBatch {
     return after as Row;
   }
 
+  /**
+   * Our own addresses change only in `/admin`, by any route, undo included. Tests of
+   * guest emails go there, an AI may be following a guest's instructions, and anyone
+   * can log in to the guest site by typing our names.
+   */
+  private async requireOpenEmail(guestId: string): Promise<void> {
+    if (['admin', 'script'].includes(this.actor.channel)) return;
+    const { admins } = schema;
+    const [admin] = await this.tx.select({ id: admins.id }).from(admins).where(eq(admins.guestId, guestId));
+    if (admin) throw new InvalidChangeError('This email address can only be changed by Sam or Margaux.');
+  }
+
+  /**
+   * An AI never decides what guests read. An event's words reach RSVP pages, calendars
+   * and automatic emails, so over MCP one that guests can see changes only in its notes,
+   * and none can be shown or cancelled. By any route: one row, many, or undo.
+   */
+  private requireHiddenEvent(event: Row, columns: string[]): void {
+    if (!['claude', 'chatgpt'].includes(this.actor.channel)) return;
+    const shown = event.showOnWebsite === true;
+    const seen = shown && (!event.removedAt || columns.includes('removedAt'));
+    if (!columns.includes('showOnWebsite') && !(seen && columns.some((column) => column !== 'notes'))) return;
+    throw new InvalidChangeError(
+      `Guests can see this event, or would, so only Sam or Margaux can do that: /admin/events${event.id ? `/${String(event.id)}` : ''}`
+    );
+  }
+
+  private async noteBudget(name: TableName, columns: string[]): Promise<void> {
+    if (!this.budgetBefore && affectsBudget(name, columns)) this.budgetBefore = { problem: await budgetProblem(this.tx) };
+  }
+
+  /** Refuses a change that breaks the budget. One that was already broken may be fixed a step at a time. */
+  private async requireBudget(): Promise<void> {
+    if (!this.budgetBefore) return;
+    await requireOneWedding(this.tx, [...this.entries.values()]);
+    if (this.budgetBefore.problem !== null) return;
+    const problem = await budgetProblem(this.tx);
+    if (problem) throw new InvalidChangeError(problem);
+  }
+
   async insert(name: TableName, values: Row): Promise<Row> {
+    if (name === 'events' && values.showOnWebsite === true) this.requireHiddenEvent(values, ['showOnWebsite']);
+    await this.noteBudget(name, Object.keys(values));
     const [row] = (await this.tx.insert(dynamic(name)).values(values).returning()) as Row[];
     const { createdAt: _created, updatedAt: _updated, ...after } = row;
     this.record(name, rowKey(name, row), null, after);
@@ -180,6 +229,7 @@ export class ChangeBatch {
 
   async flush(): Promise<void> {
     if (this.entries.size === 0) return;
+    await this.requireBudget();
     await this.tx.insert(schema.auditLog).values(
       [...this.entries.values()].map((entry) => ({
         ...entry,

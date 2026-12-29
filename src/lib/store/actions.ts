@@ -7,6 +7,7 @@
  * apply doesn't do. Answers belong to each guest, so splitting and merging only
  * move people between households and never touch an answer.
  */
+import { isStorableText } from '../text';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { getDb, type Tx } from '../../db/client';
 import { auditLog, guests, RECEIVED_VIA, rsvpAnswers } from '../../db/schema';
@@ -58,6 +59,13 @@ function uniqueIds(ids: unknown, what: string): string[] {
   return [...new Set(ids.map((id) => id.toLowerCase()))].sort();
 }
 
+function plainText(value: unknown, what: string, max: number): string {
+  if (typeof value !== 'string' || value.length > max || !isStorableText(value)) {
+    throw new InvalidChangeError(`The ${what} must be plain text of at most ${max} characters.`);
+  }
+  return value.trim();
+}
+
 function normalizeAnswer(answer: RecordedAnswer, wedding: Wedding): RecordedAnswer {
   const { attending, eventIds, stayingFriday, stayingSaturday } = answer;
   if (typeof attending !== 'boolean') throw new InvalidChangeError('Say for each person whether they are attending.');
@@ -80,6 +88,9 @@ function normalizeAnswer(answer: RecordedAnswer, wedding: Wedding): RecordedAnsw
     stayingSaturday: wedding === 'france' ? stayingSaturday : undefined,
   };
 }
+
+/** The site's days are New York's, as for the event cutoff. */
+const dayInNewYork = (date: Date): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(date);
 
 function receivedDate(value: unknown): string {
   const time = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : Number.NaN;
@@ -108,7 +119,7 @@ function normalizeInput(input: GuestActionInput): GuestActionInput {
         answers: input.answers.map((answer) => normalizeAnswer(answer, input.wedding)).sort((a, b) => (a.guestId < b.guestId ? -1 : 1)),
         receivedVia: input.receivedVia,
         receivedOn: input.receivedOn ? receivedDate(input.receivedOn) : undefined,
-        note: typeof input.note === 'string' ? input.note.trim() : undefined,
+        note: input.note === undefined ? undefined : plainText(input.note, 'note', 10_000),
       };
     }
     case 'rsvp.reset':
@@ -119,7 +130,7 @@ function normalizeInput(input: GuestActionInput): GuestActionInput {
         action: input.action,
         householdId: uniqueIds([input.householdId], 'household')[0],
         guestIds: uniqueIds(input.guestIds, 'guest'),
-        label: typeof input.label === 'string' ? input.label.trim() : '',
+        label: plainText(input.label ?? '', 'household name', 200),
       };
     case 'household.merge': {
       const [into] = uniqueIds([input.intoHouseholdId], 'household');
@@ -188,10 +199,22 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
       };
     });
 
-    const replaced = rows.filter((row) => typeof answers.get(row.id)?.attending === 'boolean');
+    const answered = rows.filter((row) => typeof answers.get(row.id)?.attending === 'boolean');
+    // Some answers came from Notion without a reply: events they were coming to, or a "no" by phone.
+    const everReplied = new Set(
+      (await tx.select({ id: rsvpAnswers.guestId }).from(rsvpAnswers).where(inArray(rsvpAnswers.guestId, rows.map((row) => row.id)))).map((row) => row.id)
+    );
+    const saidNo = (row: GuestRow) => row.notionRsvpStatus === 'Declined' && !everReplied.has(row.id);
+    const chosenBy = (row: GuestRow) => choices.filter((choice) => choice.guestId === row.id && choice.attending).map((choice) => choice.eventId);
+    const attendingBefore = (row: GuestRow): boolean | null => {
+      const known = answers.get(row.id)?.attending;
+      if (typeof known === 'boolean') return known;
+      return chosenBy(row).length > 0 ? true : saidNo(row) ? false : null;
+    };
+    const replaced = rows.filter((row) => attendingBefore(row) !== null);
     const warnings = replaced.length > 0 ? [`Replaces the answer already on record for ${names(replaced)}.`] : [];
     const { receivedOn } = input;
-    const newer = replaced.filter((row) => receivedOn && toJson(answers.get(row.id)!.answeredAt)! > `${receivedOn}T23:59:59.999Z`);
+    const newer = answered.filter((row) => receivedOn && dayInNewYork(answers.get(row.id)!.answeredAt as Date) > receivedOn);
     if (newer.length > 0) warnings.push(`The answer on record is newer than ${receivedOn}: ${names(newer)}.`);
 
     const describe = (attending: boolean | null, ids: string[], friday: unknown, saturday: unknown) => ({
@@ -204,12 +227,11 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
       warnings,
       rows: recorded.map(({ guest, attending, eventIds, stayingFriday, stayingSaturday }) => {
         const before = answers.get(guest.id);
-        const chosen = choices.filter((row) => row.guestId === guest.id && row.attending).map((row) => row.eventId);
         return {
           table: 'rsvp_answers',
           key: `${guest.id}:${wedding}`,
           label: fullName(guest),
-          before: before ? describe(before.attending as boolean | null, chosen, before.stayingFriday, before.stayingSaturday) : null,
+          before: before || attendingBefore(guest) !== null ? describe(attendingBefore(guest), chosenBy(guest), before?.stayingFriday, before?.stayingSaturday) : null,
           after: describe(attending, eventIds, stayingFriday, stayingSaturday),
         };
       }),

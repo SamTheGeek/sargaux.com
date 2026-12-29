@@ -67,10 +67,12 @@ Names only. Never print a value or ask for one in chat.
 | `NOTION_API_KEY` | Netlify, GitHub secrets, `.env.local` | The site and the copy script |
 | `NOTION_GUEST_LIST_DB`, `NOTION_EVENT_CATALOG_DB`, `NOTION_RSVP_RESPONSES_DB` | Same three | Which Notion databases |
 | `NEON_LIVE_DIRECT_URL` | `.env.local` | The copy script reads the live database |
-| `DATABASE_URL` | Netlify (live); `.env.local` (a database on the Mac) | The site on Postgres |
+| `DATABASE_URL` | Netlify, **Production only** (live); `.env.local` (a database on the Mac) | The site on Postgres |
+| `DATABASE_URL_PREVIEW` | Netlify, Deploy Previews and branch deploys (the test project) | Previews. They refuse to use `DATABASE_URL` |
+| `DATABASE_URL_MCP` | Netlify, Production, Functions | Claude and ChatGPT's own limited login. `/mcp` and emailing guests stop by themselves once the site is back on Notion |
 | `RESEND_ADMIN_SECRET` | Netlify, GitHub secrets, `.env.local` | Clearing the cache, refreshing calendars |
 | `SESSION_HMAC_SECRET`, `CALENDAR_HMAC_SECRET` | Netlify, GitHub secrets | **Never change these.** It signs everyone out and breaks every calendar link |
-| `FEATURE_GLOBAL_POSTGRES_BACKEND` | `netlify.toml` or Netlify | Which database the site uses |
+| `FEATURE_GLOBAL_POSTGRES_BACKEND` | Netlify, for **Builds and Functions**. Never `netlify.toml` | Which database the site uses |
 | `FEATURE_GLOBAL_NOTION_BACKEND` | `netlify.toml` | Must stay `"true"` |
 | `FEATURE_GLOBAL_RSVP_MAINTENANCE` | Netlify | Pauses RSVPs |
 | Backup private key | Sam's 1Password | Opening a backup |
@@ -139,9 +141,12 @@ or in Notion. The pause only stops guests.
 set up, Sam runs this in their own Terminal:
 
 ```bash
-pg_dump --format=custom --file="$HOME/sargaux-before-rollback.dump" \
-  "$(node --env-file=.env.local -p process.env.NEON_LIVE_DIRECT_URL)"
+(umask 077; node --env-file=.env.local scripts/lib/pg.mjs NEON_LIVE_DIRECT_URL \
+  pg_dump --format=custom --file="$HOME/sargaux-before-rollback.dump")
 ```
+
+That file is **not encrypted** and holds every guest's address. Sam moves it into 1Password, or deletes
+it once the rollback is finished: `rm ~/sargaux-before-rollback.dump`.
 
 Also save what Notion holds now:
 
@@ -196,16 +201,15 @@ stops for any reason, run the same command again: it carries on without making d
 
 ### 5. ✋ Switch the site to Notion 🧪
 
-Find where the flag is set. It must be in only one place:
+The flag lives in Netlify's settings, for Builds and Functions. It must not be in `netlify.toml`, which
+functions never see: the nightly calendar refresh would then read the wrong database and overwrite
+everyone's calendar with old answers.
 
 ```bash
-grep -n FEATURE_GLOBAL_POSTGRES_BACKEND netlify.toml
-netlify env:list --context production | grep POSTGRES_BACKEND
+netlify env:set FEATURE_GLOBAL_POSTGRES_BACKEND false --context production
 ```
 
-- **In `netlify.toml`:** change it to `"false"` in a pull request. Sam approves and merges it.
-- **In Netlify:** `netlify env:set FEATURE_GLOBAL_POSTGRES_BACKEND false --context production`, then
-  trigger a deploy as in step 2.
+Then trigger a deploy as in step 2.
 
 Leave the RSVP pause on.
 
@@ -282,13 +286,11 @@ reply that was reset goes to Notion's trash, where it can be restored for 30 day
 
 ```bash
 mkdir -p scripts/output/csv
-LIVE="$(node --env-file=.env.local -p process.env.NEON_LIVE_DIRECT_URL)"
 for table in budget_categories vendors expenses payments price_tiers budget_assumptions estimate_archive \
   tasks itinerary_items planning_pages file_links gifts gift_guests seating_tables seats \
   households guests events days; do
-  psql "$LIVE" --csv --command "select * from $table" > "scripts/output/csv/$table.csv"
+  node --env-file=.env.local scripts/lib/pg.mjs NEON_LIVE_DIRECT_URL psql --csv --command "select * from $table" > "scripts/output/csv/$table.csv"
 done
-unset LIVE
 ```
 
 The last four are there for their `notes` column. Importing a CSV makes new Notion pages with no links
@@ -301,11 +303,22 @@ Treat it as a new cutover, not a switch: while the site was on Notion, Postgres 
 
 1. Find and fix whatever caused the rollback.
 2. Pause RSVPs (step 2) and take a backup (step 3).
-3. **Stop: the importer has to learn about `notion-id-map.json` first.** 🧪 It recognises rows by their
-   Notion page ID. Guests and events added after the move have a different ID in each place, so
-   importing without the map would create them twice.
-4. Run `./scripts/export-notion.mjs`, then the importer as a dry run, then for real. It keeps whichever
-   answer is newer.
+3. Find the latest `scripts/output/notion-id-map.json`, the one the copy script wrote during the rollback.
+   It says which Notion page belongs to which guest, event, day and reply in Postgres. **Without it,
+   anyone added after the move would be imported twice.** The importer refuses to run if it is missing or
+   doesn't fit the database. Don't use `--not-in-notion` here: it is only for rows that were never copied
+   to Notion.
+4. Run `./scripts/export-notion.mjs` for a new export. Then do a dry run, read the report, and run it
+   again with `--write`. Use the same corrections file as the last import:
+
+   ```bash
+   npm run db:import -- <export folder> --to live --id-map scripts/output/notion-id-map.json
+   npm run db:import -- <export folder> --to live --id-map scripts/output/notion-id-map.json --write
+   ```
+
+   The newer answer wins. Where a guest, event or day was changed in both places, the new site's version
+   is kept and the report lists the difference, so check that list. Keep the ID map, and pass it to every
+   later import too.
 5. Follow the cutover steps in `docs/plans/2026-12-28-notion-to-postgres.md`.
 6. Write the new cutover time in this file.
 

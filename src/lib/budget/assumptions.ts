@@ -1,3 +1,4 @@
+import { BudgetError } from './errors';
 import type { Assumptions, PriceTier } from './types';
 
 /** The values written into Notion's formulas. The importer seeds the database with them. */
@@ -29,14 +30,14 @@ export function parseAssumptions(rows: { key: string; value: number }[]): Assump
   const found = new Map(rows.map((row) => [row.key, row.value]));
   const missing = ASSUMPTION_KEYS.filter((key) => !found.has(key));
   if (missing.length > 0) {
-    throw new Error(
+    throw new BudgetError(
       `The budget can't be calculated: budget_assumptions has no ${missing.map((key) => `"${key}"`).join(', ')}.`
     );
   }
   const value = (key: keyof Assumptions, max: number) => {
     const number = found.get(key) as number;
     if (!Number.isFinite(number) || number < 0 || number > max) {
-      throw new Error(`The budget can't be calculated: "${key}" is ${number}, but must be from 0 to ${max}.`);
+      throw new BudgetError(`The budget can't be calculated: "${key}" is ${number}, but must be from 0 to ${max}.`);
     }
     return number;
   };

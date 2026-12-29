@@ -1,0 +1,212 @@
+---
+/** One wedding at a time: euros and dollars are never added together. */
+import Figures from '../../../components/admin/Figures.astro';
+import WeddingTabs from '../../../components/admin/WeddingTabs.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { levelText, viewBudget } from '../../../lib/admin/budget';
+import { day, money, plural } from '../../../lib/admin/format';
+import { listRows, rowTitle, type Row } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+import { CURRENCY, paidHeads, type Heads } from '../../../lib/budget';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const wedding = Astro.url.searchParams.get('wedding') === 'nyc' ? 'nyc' : 'france';
+const view = await viewBudget();
+const own = view.problem === undefined ? view.budget[wedding] : null;
+const cash = (cents: number) => money(cents, CURRENCY[wedding]);
+
+const expenses = (await listRows('expenses')).filter((row) => row.wedding === wedding && own?.expenses.has(row.id as string));
+const vendors = (await listRows('vendors')).filter((row) => own?.vendors.has(row.id as string));
+const payments = Map.groupBy(await listRows('payments'), (row) => row.vendorId as string);
+const categories = await listRows('budgetCategories');
+const known = new Set(categories.map((category) => category.id));
+const groups: { id: string | null; name: string; lines: Row[] }[] = [
+  ...categories.map((category) => ({ id: category.id as string, name: category.name as string, lines: expenses.filter((line) => line.categoryId === category.id) })),
+  { id: null, name: 'No category', lines: expenses.filter((line) => !known.has(line.categoryId as string)) },
+].filter((group) => group.lines.length > 0 || (group.id && own?.categories.get(group.id)?.budgetCents));
+const days = view.problem === undefined ? view.input.days.filter((one) => one.wedding === wedding && one.date) : [];
+const heads = (count: Heads) => [paidHeads(count), count.babies && plural(count.babies, 'baby', 'babies')].filter((part, i) => i === 0 || part).join(' + ');
+const unallocated = own ? [...own.vendors.values()].filter((vendor) => Math.abs(vendor.unallocatedCents) > 100) : [];
+const add = (table: string) => `/admin/data/${table}/new?wedding=${wedding}`;
+---
+
+<AdminLayout title={`${WEDDING_LABEL[wedding]} budget`} section="/admin/budget">
+  <h1>{WEDDING_LABEL[wedding]} budget</h1>
+  <WeddingTabs path="/admin/budget" wedding={wedding} />
+  {view.problem !== undefined && <p class="admin-notice">{view.problem} Fix it under <a href="/admin/data/budgetAssumptions">Assumptions</a>, <a href="/admin/data/priceTiers">Price tiers</a> or <a href="/admin/data/expenses">Expenses</a>.</p>}
+  {
+    own && view.problem === undefined && (
+      <>
+        <Figures
+          figures={[
+            { label: 'Projected', value: cash(own.overview.projectedCents), detail: 'Everyone who said yes or hasn’t answered' },
+            { label: 'Confirmed', value: cash(own.overview.confirmedCents), detail: 'Only those who said yes' },
+            { label: 'Estimate', value: cash(own.overview.estimateCents), detail: `If ${Math.round(view.input.assumptions.turnout * 100)}% of those invited come` },
+            { label: 'Paid', value: cash(own.overview.paidCents) },
+            { label: 'Left to pay', value: cash(own.overview.balanceCents), detail: 'Projected minus paid' },
+          ]}
+        />
+        <p class="admin-detail">All amounts are in {wedding === 'france' ? 'euros' : 'dollars'}. No projection goes below a contract minimum.</p>
+        <p class="admin-links">
+          <a href={add('expenses')}>Add an expense</a>
+          <a href="/admin/data/payments/new">Add a payment</a>
+          <a href={add('vendors')}>Add a vendor</a>
+        </p>
+
+        <h2>Categories</h2>
+        <div class="admin-scroll" tabindex="0" role="region" aria-label="Categories">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                {wedding === 'france' && <th scope="col" class="admin-number">Budget</th>}
+                <th scope="col" class="admin-number">Projected</th>
+                <th scope="col" class="admin-number">Confirmed</th>
+                <th scope="col" class="admin-number">Estimate</th>
+                <th scope="col" class="admin-number">Paid</th>
+                {wedding === 'france' && <th scope="col">Against budget</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((group) => {
+                const result = group.id ? own.categories.get(group.id) : undefined;
+                return (
+                  result && (
+                    <tr>
+                      <th scope="row"><a href={editPath('budgetCategories', group.id!)}>{group.name}</a></th>
+                      {wedding === 'france' && <td class="admin-number">{result.budgetCents === null ? '' : cash(result.budgetCents)}</td>}
+                      <td class="admin-number">{cash(result.projectedCents)}</td>
+                      <td class="admin-number">{cash(result.confirmedCents)}</td>
+                      <td class="admin-number">{cash(result.estimateCents)}</td>
+                      <td class="admin-number">{cash(result.paidCents)}</td>
+                      {wedding === 'france' && <td>{result.level === 'over' ? <strong>{levelText(result)}</strong> : levelText(result)}</td>}
+                    </tr>
+                  )
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <h2>Expenses</h2>
+        {groups.filter((group) => group.lines.length > 0).map((group) => (
+          <>
+            <h3>{group.name}</h3>
+            <div class="admin-scroll" tabindex="0" role="region" aria-label={`${group.name} expenses`}>
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Expense</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="admin-number">Projected</th>
+                    <th scope="col" class="admin-number">Confirmed</th>
+                    <th scope="col" class="admin-number">Estimate</th>
+                    <th scope="col" class="admin-number">Paid</th>
+                    <th scope="col" class="admin-number">Left</th>
+                    <th scope="col">Due</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.lines.map((line) => {
+                    const result = own.expenses.get(line.id as string)!;
+                    return (
+                      <tr>
+                        <th scope="row">
+                          <a href={editPath('expenses', line.id as string)}>{rowTitle('expenses', line)}</a>
+                          {line.excluded && <span class="admin-tag">Left out</span>}
+                        </th>
+                        <td>{line.status}</td>
+                        <td class="admin-number">{cash(result.projected.cents)}</td>
+                        <td class="admin-number">{cash(result.confirmed.cents)}</td>
+                        <td class="admin-number">{cash(result.estimate.cents)}</td>
+                        <td class="admin-number">{cash(result.paidCents)}</td>
+                        <td class="admin-number">{cash(result.balanceCents)}</td>
+                        <td>{line.dueDate && day(line.dueDate as string)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ))}
+
+        <h2>Vendors and payments</h2>
+        {vendors.length === 0 && <p>No vendors yet.</p>}
+        <ul class="admin-list">
+          {vendors.map((vendor) => {
+            const result = own.vendors.get(vendor.id as string)!;
+            return (
+              <li>
+                <div class="admin-grow">
+                  <a href={editPath('vendors', vendor.id as string)}>{rowTitle('vendors', vendor)}</a>
+                  <span class="admin-detail">
+                    {cash(result.billedCents)} billed, {cash(result.paidCents)} paid ({Math.round(result.percentPaid * 100)}%), {cash(result.balanceCents)} left
+                  </span>
+                  {(payments.get(vendor.id as string) ?? []).map((payment) => (
+                    <span class="admin-detail">
+                      <a href={editPath('payments', payment.id as string)}>{rowTitle('payments', payment)}</a>: {cash(Math.round((payment.amount as number) * 100))}
+                      {payment.paidOn && `, ${day(payment.paidOn as string)}`}
+                    </span>
+                  ))}
+                </div>
+                <a href={`/admin/data/payments/new?vendorId=${vendor.id}`}>
+                  Add payment<span class="admin-hidden"> to {vendor.name}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+        {unallocated.length > 0 && (
+          <p class="admin-notice">
+            Some payments are missing from the totals above, because the vendor has no expense to put them against:{' '}
+            {unallocated.map((vendor) => `${vendors.find((row) => row.id === vendor.id)?.name} (${cash(vendor.unallocatedCents)})`).join(', ')}.
+          </p>
+        )}
+
+        <h2>Guests the budget counts on</h2>
+        <div class="admin-scroll" tabindex="0" role="region" aria-label="Guests per day">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th scope="col">Day</th>
+                <th scope="col" class="admin-number">Said yes</th>
+                <th scope="col" class="admin-number">No reply</th>
+                <th scope="col" class="admin-number">Projected</th>
+                <th scope="col" class="admin-number">Estimate</th>
+                {wedding === 'france' && <th scope="col">Staying that night</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {days.map((one) => {
+                const count = view.budget.headcounts.days.get(one.id)!;
+                return (
+                  <tr>
+                    <th scope="row"><a href={editPath('days', one.id)}>{one.name}</a></th>
+                    <td class="admin-number">{heads(count.confirmed)}</td>
+                    <td class="admin-number">{heads(count.pending)}</td>
+                    <td class="admin-number">{heads(count.projected)}</td>
+                    <td class="admin-number">{heads(count.estimated)}</td>
+                    {wedding === 'france' && <td>{one.bedCap === null ? '' : `${count.housed.confirmed} said yes, ${count.housed.estimated} estimated, ${one.bedCap} beds`}</td>}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p class="admin-detail">Babies are never charged for.</p>
+      </>
+    )
+  }
+  <h2>Settings</h2>
+  <p class="admin-links">
+    <a href="/admin/data/budgetAssumptions">Assumptions</a>
+    <a href="/admin/data/priceTiers">Price tiers</a>
+    <a href="/admin/data/budgetCategories">Categories</a>
+    <a href="/admin/data/days">Days and beds</a>
+    <a href="/admin/budget/estimate-2025">December 2025 estimate</a>
+  </p>
+</AdminLayout>

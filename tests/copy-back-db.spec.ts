@@ -122,6 +122,17 @@ function oldSite(guest: Guest) {
   return { attending, events: attending ? found.eventsAttending : [], dietary: found.dietary, details: found.details, status: found.status };
 }
 
+/** What the old site's form shows for a household: it uses only the newest page that names any of them. */
+function oldForm(...members: Guest[]) {
+  const pages = members.map((guest) => idMap.guests[guest.id] ?? guest.id);
+  const found = notion
+    .siteView(DATABASES.responses)
+    .map((page) => parseRSVPPage(page, pages[0], 'france')!)
+    .filter((rsvp) => rsvp.guestIds.some((id) => pages.includes(id)))
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0];
+  return pages.map((id) => memberAttendedResponse(found, { id, normalizedName: '' }));
+}
+
 async function reset(db: Database, guest: Guest, submittedAt: Date) {
   const [submission] = await db
     .insert(s.rsvpSubmissions)
@@ -178,6 +189,21 @@ test('a reset becomes "not replied" for that guest only', async ({ db }) => {
   expect(oldSite(ben)).toBeNull();
 });
 
+test('one person answering again by phone leaves the rest of the household as they were', async ({ db }) => {
+  const dinner = await franceEvent(db, 'Dinner');
+  const [ana, ben, cleo] = await household(db, ['Ana', 'Ben', 'Cleo'].map((firstName) => ({ firstName })));
+  inNotion(ana, ben, cleo);
+  await reply(db, [ana, ben], [ana, ben], [dinner], { dietary: 'No nuts' });
+  await copy(db);
+  const phoned = new Date('2026-12-12T00:00:00Z');
+  await reply(db, [ana], [ana], [dinner], { submittedAt: phoned, channel: 'admin', dietary: 'No nuts' });
+
+  const planned = await copy(db);
+  expect(oldForm(ana, ben)).toEqual([true, true]);
+  expect(notion.siteView(DATABASES.responses)).toHaveLength(1);
+  expect(planned.warnings.join()).toMatch(/Cleo Marlowe: not replied for France/);
+});
+
 test('split, answer differently, merge: links equal the household and every answer survives', async ({ db }) => {
   const [friday, sunday] = [await franceEvent(db, 'Friday'), await franceEvent(db, 'Sunday')];
   const [ana, ben, cleo, dan] = await household(db, ['Ana', 'Ben', 'Cleo', 'Dan'].map((firstName) => ({ firstName })));
@@ -199,17 +225,16 @@ test('split, answer differently, merge: links equal the household and every answ
   await reply(db, [cleo, dan], [cleo], [sunday], { submittedAt: new Date('2026-12-12T00:00:00Z') });
   await db.update(s.rsvpEventChoices).set({ attending: false }).where(and(eq(s.rsvpEventChoices.guestId, cleo.id), eq(s.rsvpEventChoices.eventId, friday)));
   await copy(db);
-  const expected = () => {
-    expect(oldSite(ana)?.events?.toSorted()).toEqual([friday, sunday].sort());
-    expect(oldSite(cleo)).toMatchObject({ attending: true, events: [sunday], status: 'Partial' });
-    expect(oldSite(dan)?.attending).toBe(false);
-  };
-  expected();
+  expect(oldSite(ana)?.events?.toSorted()).toEqual([friday, sunday].sort());
+  expect(oldSite(cleo)).toMatchObject({ attending: true, events: [sunday], status: 'Partial' });
+  expect(oldSite(dan)?.attending).toBe(false);
 
   await db.update(s.guests).set({ householdId: oldHousehold }).where(eq(s.guests.householdId, newHome.id));
-  await copy(db);
+  const merged = await copy(db);
   expect(linked(dan)).toEqual(ids(ana, ben, cleo));
-  expected();
+  expect(oldForm(ana, ben, cleo, dan)).toEqual([true, true, true, false]);
+  // Notion has one list of events per household, so Sam is told.
+  expect(merged.warnings.join()).toContain('chose different France events');
 });
 
 test('the audit log alone is enough to find a change, and the household someone left', async ({ db }) => {

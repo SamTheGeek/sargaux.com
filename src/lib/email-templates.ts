@@ -446,8 +446,11 @@ export function saveTheDateFrance({ guestName }: SaveTheDateParams): EmailTempla
 type BodyBlock = { kind: 'p'; lines: string[] } | { kind: 'ul'; items: string[] };
 
 const BULLET_RE = /^(?:[*•-])\s+/;
-const INVISIBLE_RE = /[\u2800\u200B-\u200D\u2060\uFEFF]/g;
-const LINK_RE = /\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g;
+/** U+200D stays between two emoji, where it joins them into one, such as a family. */
+const INVISIBLE_RE =
+  /[\u2800\u200B\u200C\u2060\uFEFF]|(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D|\u200D(?!\p{Extended_Pictographic})/gu;
+/** With limits, or a body full of "[" would be searched to its end from each one. */
+const LINK_RE = /\[([^\]]{1,300})\]\(((?:https?:\/\/|mailto:)[^\s)]{1,2000})\)/g;
 const BOLD_RE = /\*\*(.+?)\*\*/g;
 
 function parseBodyBlocks(body: string): BodyBlock[] {

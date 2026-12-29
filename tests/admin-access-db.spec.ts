@@ -250,7 +250,20 @@ test.describe('revoking', () => {
 
     const usable = (await db.select().from(adminEnrollments)).filter((row) => !row.usedAt && row.expiresAt > new Date());
     expect(usable.map((row) => row.tokenHash)).toEqual(['his-own']);
+    expect((await browser.post(revoke, { kind: 'passkey', id: 'a\0b' })).status).toBe(400);
     expect((await db.select().from(oauthGrants)).filter((row) => !row.revokedAt).map((row) => row.adminId)).toEqual([sam.id]);
+  });
+
+  test('ending a session also ends the unused links its owner made', async ({ db }) => {
+    const { sam, margaux } = await people(db);
+    await signedIn(db, margaux.id);
+    const { browser } = await signedIn(db, sam.id);
+    await db.insert(adminEnrollments).values({ tokenHash: 'kept', adminId: sam.id, createdByAdminId: margaux.id, expiresAt: new Date(Date.now() + 60_000) });
+    const [{ id }] = await db.select().from(adminSessions).where(eq(adminSessions.adminId, margaux.id));
+
+    expect((await browser.post(revoke, { kind: 'session', id })).status).toBe(200);
+    const [link] = await db.select().from(adminEnrollments).where(eq(adminEnrollments.tokenHash, 'kept'));
+    expect(link.expiresAt.getTime()).toBeLessThanOrEqual(Date.now());
   });
 
   test('a revoked session stops working and the passkey keeps working', async ({ db }) => {

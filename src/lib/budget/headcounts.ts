@@ -58,7 +58,7 @@ export function nightOf(day: DayFacts): 'friday' | 'saturday' | null {
 
 export function countGuests(input: BudgetInput, rules: CountingRules): Headcounts {
   const events = new Map(input.events.map((event) => [event.id, event]));
-  const guests = rules.testGuests === 'skip' ? input.guests.filter((guest) => !guest.isTest) : input.guests;
+  const guests = input.guests.filter((guest) => !guest.isStaff && (rules.testGuests === 'count' || !guest.isTest));
 
   const attendees = new Map<string, GuestFacts[]>(input.events.map((event) => [event.id, []]));
   for (const guest of guests) {

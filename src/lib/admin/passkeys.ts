@@ -69,7 +69,7 @@ function challengeIn(answer: unknown): string | null {
   try {
     const encoded = (answer as AuthenticationResponseJSON).response.clientDataJSON;
     const { challenge } = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    return typeof challenge === 'string' ? challenge : null;
+    return typeof challenge === 'string' && /^[\w-]+$/.test(challenge) ? challenge : null;
   } catch {
     return null;
   }

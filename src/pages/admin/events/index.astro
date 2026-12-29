@@ -1,0 +1,56 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { day } from '../../../lib/admin/format';
+import { loadPeople } from '../../../lib/admin/people';
+import { listRows, rowTitle } from '../../../lib/admin/rows';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const events = await listRows('events');
+const removed = await listRows('events', { removed: true });
+const people = (await loadPeople()).filter((person) => person.counted);
+const coming = (id: string, wedding: 'nyc' | 'france') =>
+  people.filter((person) => person.replies[wedding].status === 'coming' && person.replies[wedding].eventIds.includes(id)).length;
+---
+
+<AdminLayout title="Events" section="/admin/events">
+  <h1>Events</h1>
+  <p>Everyone invited to a wedding is invited to all of its events. To cancel one, stop showing it on the website.</p>
+  <p><a href="/admin/events/new">Add an event</a></p>
+  {
+    (['france', 'nyc'] as const).map((wedding) => (
+      <>
+        <h2>{WEDDING_LABEL[wedding]}</h2>
+        <ul class="admin-list">
+          {events.filter((event) => event.wedding === wedding).map((event) => (
+            <li>
+              <span>
+                <a href={editPath('events', event.id as string)}>{rowTitle('events', event)}</a>
+                {event.type === 'Optional' && <span class="admin-tag">Optional</span>}
+                {!event.showOnWebsite && <span class="admin-tag">Not on the website</span>}
+                <span class="admin-detail">{[event.date && day(event.date as string), event.time, event.location].filter(Boolean).join(', ')}</span>
+              </span>
+              <span>
+                {coming(event.id as string, wedding)} coming
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))
+  }
+  {
+    removed.length > 0 && (
+      <details>
+        <summary>Removed events ({removed.length})</summary>
+        <ul class="admin-list">
+          {removed.map((event) => <li><a href={editPath('events', event.id as string)}>{rowTitle('events', event)}</a></li>)}
+        </ul>
+      </details>
+    )
+  }
+  <p><a href="/admin/data/days">Days</a></p>
+</AdminLayout>

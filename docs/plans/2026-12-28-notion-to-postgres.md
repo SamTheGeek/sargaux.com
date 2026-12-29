@@ -313,12 +313,20 @@ database login that **has no permission to delete or empty any table, or to edit
 or a tricked AI cannot get past that. Passkeys, admin access and full exports are not offered either.
 
 **Changes with a wide effect need two steps.** The first call returns a preview and a code. Only that
-code applies it, and only if nothing has changed since. This covers bulk edits, resets, splits, merges,
-disabling, event times, and names or login aliases. Bulk edits show every row and cannot touch names.
+code applies it, and only if nothing has changed since. This covers bulk edits, undo, resets, splits,
+merges, disabling, recording an RSVP over an answer already on record, and a guest's name, login aliases,
+email, and whether they are staff, a child or a baby. Bulk edits show every row and cannot touch names or
+emails.
+
+**An AI cannot write what guests read.** An event's words reach the RSVP pages, calendars and the automatic
+confirmation email. Over MCP, an event guests can see only has its notes changed, and no event can be shown
+or cancelled. Hidden events can be drafted freely. Sam or Margaux do the rest in `/admin/events`. The rule
+sits where every change is written, so bulk edits and undo follow it too. Days are never shown to guests.
 
 **Emailing guests:**
 
-1. The AI drafts the message and picks the guests. Test guests and disabled guests are always left out.
+1. The AI drafts the message for one wedding and picks the guests. Test guests, and anyone without a
+   current invitation to that wedding, are always left out, and each person is checked again just before sending.
 2. The server sends a test of the exact email to Sam and Margaux.
 3. The AI gives you a link showing the text and recipient count. **You approve it with your passkey**,
    and only then does it send. Changing one word means a new test. The database refuses edits to an
@@ -409,7 +417,9 @@ commits in the morning. Merging and going live also wait for Sam.
 - [x] Notion on monthly billing; integration connected; inventory done.
 - [x] Sam: Neon account created.
 - [x] Sam: two Neon projects (`sargaux.com` and `sargaux.com-test`), Postgres 18, AWS `us-east-2`.
-- [ ] Sam: `DATABASE_URL` in Netlify; both direct strings in `.env.local`. GitHub needs only a
+- [ ] Sam: in Netlify, `DATABASE_URL` for **Production only** and `DATABASE_URL_PREVIEW` (the test
+      project) for previews, both for Functions. Previews refuse to use the live one. `DATABASE_URL_MCP` is a third login, made
+      with `scripts/sql/mcp-role.sql`. Also both direct strings in `.env.local`. GitHub needs only a
       read-only backup login, added with the backup job.
 - [x] Sam: install Postgres 18 on this Mac with Homebrew. Same major version as Neon.
 - [x] Agree the schema and function signatures: `src/db/schema.ts` and `src/lib/store/contract.ts`.
@@ -446,7 +456,9 @@ commits in the morning. Merging and going live also wait for Sam.
 
 1. **12:00 New York time, go/no-go.** Any failing check means no cutover. Waiting costs $26.13.
 2. Fresh Notion copy and Neon backup, final import, final comparison.
-3. Release 3.0.0 with the flag on.
+3. Release 3.0.0 with `FEATURE_GLOBAL_POSTGRES_BACKEND` on **in Netlify's settings, for Builds and
+   Functions**, never in `netlify.toml`. Then open an existing calendar link and check its events are
+   still there: it proves Netlify tells our code that this is production.
 4. Import again to catch RSVPs sent to the old version during the deploy, without overwriting newer
    answers.
 5. Test login, RSVP, confirmation email and calendar as a 🤖 guest. Run `scripts/verify-rollout.mjs`
@@ -467,9 +479,18 @@ commits in the morning. Merging and going live also wait for Sam.
 If the weekend runs short, bulk edit and email wait. Nothing is lost, because every table already has a
 basic screen.
 
+### After the move
+
+- [ ] Delete used and expired `pending_changes` rows on a schedule, with the site's own login. The AI
+      apps' login can't delete anything.
+
 ### After June 7, 2027
 
 - [ ] Remove `notion.ts`, `@notionhq/client`, the flag, the secrets and the copy-back script.
+
+**Known risk: keeping the database awake.** Someone who read the code could send a sign-in request every
+few minutes and use up Neon's free hours in about 17 days, which would stop RSVPs. Rate limits can't
+catch traffic that slow. Check the usage in Neon each week, and turn on paid usage if the hours climb.
 
 **If the cutover slips,** the same steps apply later. France RSVPs close April 1 and around 90 guests
 have not replied to anything, so if it has not happened by March 1, stay on Notion until after June 7.

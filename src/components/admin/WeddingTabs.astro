@@ -1,0 +1,21 @@
+---
+/** France or New York, never both at once. */
+import { WEDDING_LABEL } from '../../lib/admin/tables';
+import type { Wedding } from '../../lib/store/contract';
+
+interface Props {
+  path: string;
+  wedding: Wedding;
+}
+const { path, wedding } = Astro.props;
+---
+
+<nav class="admin-tabs" aria-label="Wedding">
+  {
+    (['france', 'nyc'] as const).map((one) => (
+      <a href={`${path}?wedding=${one}`} aria-current={one === wedding ? 'page' : undefined}>
+        {WEDDING_LABEL[one]}
+      </a>
+    ))
+  }
+</nav>
