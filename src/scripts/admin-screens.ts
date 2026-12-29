@@ -5,6 +5,7 @@
  */
 import type { Changed, Question } from '../lib/admin/changes';
 import type { GuestActionInput, RecordedAnswer, Wedding } from '../lib/store/contract';
+import { normalize } from '../lib/normalize';
 import { post, RequestError } from './admin-access';
 
 const flash = document.querySelector<HTMLElement>('#admin-flash')!;
@@ -369,20 +370,22 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-c
   );
 }
 
-/** Searches the list on the page. Done here so names never end up in an address or a log. */
-const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+/** Searches the list on the page. Done here so names never end up in an address or a log. Names match as they do at login. */
 for (const input of document.querySelectorAll<HTMLInputElement>('input[data-search]')) {
   const items = [...document.querySelectorAll<HTMLElement>(`#${input.dataset.search} > [data-text]`)];
-  const texts = items.map((item) => plain(item.dataset.text!));
+  const texts = items.map((item) => normalize(item.dataset.text!));
   const count = document.querySelector<HTMLElement>(`#${input.dataset.search}-count`);
+  // These rows are suggestions, so one letter is too little to go on.
+  const searchFirst = 'searchFirst' in input.dataset;
   const update = () => {
-    const terms = plain(input.value).split(/\s+/).filter(Boolean);
+    const terms = normalize(input.value).split(/\s+/).filter(Boolean);
+    const waiting = searchFirst && terms.join('').length < 2;
     let shown = 0;
     items.forEach((item, i) => {
-      item.hidden = !terms.every((term) => texts[i].includes(term));
+      item.hidden = waiting || !terms.every((term) => texts[i].includes(term));
       if (!item.hidden) shown += 1;
     });
-    if (count) count.textContent = `${shown} shown`;
+    if (count) count.textContent = waiting ? '' : `${shown} shown`;
   };
   input.addEventListener('input', update);
   // The browser may have kept what was typed before a reload.

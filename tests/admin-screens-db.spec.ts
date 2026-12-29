@@ -97,13 +97,12 @@ test.describe('pages', () => {
       expect(response.status, file).toBe(302);
       expect(response.headers.get('location'), file).toMatch(file === 'index.astro' ? /^\/admin\/security$/ : /^\/admin\?/);
     }
-    // Even asking for the guest search by hand.
-    const html = await (await pages.open('admin/security.astro', browser, '/admin/security?find=Quill')).text();
+    const html = await (await pages.open('admin/security.astro', browser, '/admin/security')).text();
     expect(html).toContain('Hello, Ines Vale');
     expect(html).toContain('/mcp');
     expect(html).not.toMatch(/admin-menu|aria-label="Admin"|Sam|Margaux|Quill|data-add-viewer|data-remove-viewer/);
 
-    const owner = await (await pages.open('admin/security.astro', await adminBrowser(db), '/admin/security?find=quill')).text();
+    const owner = await (await pages.open('admin/security.astro', await adminBrowser(db), '/admin/security')).text();
     expect(owner).toContain(`data-add-viewer="${ids.guests}"`);
     expect(owner).toContain(`data-remove-viewer="${viewer.id}"`);
   });

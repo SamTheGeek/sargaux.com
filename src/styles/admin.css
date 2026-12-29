@@ -47,7 +47,8 @@
 }
 
 /* `display` on the class would otherwise win over the attribute. */
-.admin-field[hidden] {
+.admin-field[hidden],
+.admin-actions[hidden] {
   display: none;
 }
 
@@ -100,6 +101,10 @@
 
 .admin-status {
   color: var(--color-error);
+}
+
+.admin-status--done {
+  color: var(--color-text);
 }
 
 /* Both of these tokens are cream in dark mode, which would hide the label. */

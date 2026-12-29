@@ -5,18 +5,18 @@
  * devices and apps, without the admin menu.
  */
 import AdminSignIn from '../../components/admin/AdminSignIn.astro';
+import SearchBox from '../../components/admin/SearchBox.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { listAccess } from '../../lib/admin/access-list';
 import { deviceName } from '../../lib/admin/device-name';
 import { getSignedInPerson } from '../../lib/admin/session';
-import { findCandidates } from '../../lib/admin/viewers';
+import { listCandidates } from '../../lib/admin/viewers';
 
 const person = await getSignedInPerson(Astro);
 const isOwner = person?.role === 'owner';
 const access = person && (await listAccess(person));
 const viewers = isOwner ? (access?.people ?? []).filter((one) => one.role === 'viewer') : [];
-const find = isOwner ? (Astro.url.searchParams.get('find') ?? '').trim().slice(0, 100) : '';
-const found = find ? await findCandidates(find) : [];
+const candidates = isOwner ? await listCandidates() : [];
 const day = (date: Date | null) =>
   date ? date.toLocaleDateString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium' }) : 'never';
 ---
@@ -58,18 +58,18 @@ const day = (date: Date | null) =>
           ))}
         </ul>
         <div class="admin-actions">
+          <a class="btn btn-outline admin-small" href="/admin/enroll" target="_blank">
+            Add my passkey
+          </a>
           {access.people
-            .filter((one) => one.id === person.adminId || one.role === 'owner')
+            .filter((one) => one.id !== person.adminId && one.role === 'owner')
             .map((one) => (
-              <button type="button" class="btn btn-outline admin-small" data-link-for={one.id}>
-                {one.id === person.adminId ? 'Link to add my passkey' : `Link for ${one.name}`}
+              <button type="button" class="btn btn-outline admin-small" data-copy-link-for={one.id}>
+                Copy link for {one.name}
               </button>
             ))}
         </div>
-        <label class="admin-field" id="security-link" hidden>
-          <span>One-time link. Send it privately.</span>
-          <input type="text" class="admin-link" readonly />
-        </label>
+        <p class="admin-status" id="passkey-status" role="status" />
 
         {isOwner && (
           <>
@@ -93,17 +93,11 @@ const day = (date: Date | null) =>
                 </li>
               ))}
             </ul>
-            <form method="get" action="/admin/security#viewers" class="admin-filters">
-              <label>
-                Find a guest to add
-                <input type="search" name="find" value={find} minlength="2" maxlength="100" required autocomplete="off" />
-              </label>
-              <button type="submit" class="btn btn-outline admin-small">Find</button>
-            </form>
-            {find && found.length === 0 && <p>No guest matches “{find}”.</p>}
-            <ul class="admin-list">
-              {found.map((guest) => (
-                <li>
+            <p class="admin-status" id="viewer-status" role="status" />
+            <SearchBox list="candidate-list" label="Find a guest to add" />
+            <ul class="admin-list" id="candidate-list">
+              {candidates.map((guest) => (
+                <li data-text={guest.text} hidden>
                   <span>
                     {guest.name}
                     <span class="admin-detail">{guest.groups.join(', ')}</span>
@@ -170,25 +164,30 @@ const day = (date: Date | null) =>
 </AdminLayout>
 
 <script>
-  import { onPress, post, postWithPasskey } from '../../scripts/admin-access';
+  import { copyWhenReady, onPress, post, postWithPasskey, type OneTimeLink } from '../../scripts/admin-access';
 
   const status = document.querySelector<HTMLElement>('#security-status');
-  const linkBox = document.querySelector<HTMLElement>('#security-link');
-  const linkField = linkBox?.querySelector<HTMLInputElement>('input');
-  const linkText = linkBox?.querySelector<HTMLElement>('span');
+  const passkeyStatus = document.querySelector<HTMLElement>('#passkey-status');
+  const viewerStatus = document.querySelector<HTMLElement>('#viewer-status');
 
-  interface Link {
-    link: string;
-    minutes: number;
-  }
-  function showLink({ link, minutes }: Link) {
-    if (!linkBox || !linkField || !linkText) return;
+  function sayCopied(where: HTMLElement, minutes: number) {
     const lasts = minutes > 60 ? `${minutes / 60} hours` : `${minutes} minutes`;
-    linkText.textContent = `One-time link. It works once, for ${lasts}. Send it privately.`;
-    linkField.value = link;
-    linkBox.hidden = false;
-    linkBox.scrollIntoView({ block: 'center' });
-    linkField.select();
+    where.classList.add('admin-status--done');
+    where.textContent = `Link copied. It works once, for ${lasts}. Send it privately.`;
+  }
+
+  /** Puts a button that copies this link where the old one was. The link itself is never shown. */
+  function offerCopy(old: HTMLButtonElement, where: HTMLElement, { link, minutes }: OneTimeLink) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = old.className;
+    button.textContent = 'Copy link';
+    onPress(button, where, async () => {
+      if (!(await copyWhenReady(Promise.resolve(link)))) throw new Error('The link couldn’t be copied. Please try again.');
+      sayCopied(where, minutes);
+    });
+    old.replaceWith(button);
+    button.focus();
   }
 
   if (status) {
@@ -203,27 +202,41 @@ const day = (date: Date | null) =>
         location.reload();
       });
     });
+  }
+  if (passkeyStatus) {
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-link-for]').forEach((button) => {
+      onPress(button, passkeyStatus, async () => {
+        const made = postWithPasskey<OneTimeLink>('/api/admin/auth/link', { adminId: button.dataset.copyLinkFor });
+        const copied = await copyWhenReady(made.then(({ link }) => link));
+        if (copied) return sayCopied(passkeyStatus, (await made).minutes);
+        offerCopy(button, passkeyStatus, await made);
+        throw new Error('The link is ready, but your browser didn’t copy it. Press “Copy link”.');
+      });
+    });
+  }
+  if (viewerStatus) {
     document.querySelectorAll<HTMLButtonElement>('[data-link-for]').forEach((button) => {
-      onPress(button, status, async () => {
-        showLink(await postWithPasskey<Link>('/api/admin/auth/link', { adminId: button.dataset.linkFor }));
+      onPress(button, viewerStatus, async () => {
+        offerCopy(button, viewerStatus, await postWithPasskey<OneTimeLink>('/api/admin/auth/link', { adminId: button.dataset.linkFor }));
       });
     });
     document.querySelectorAll<HTMLButtonElement>('[data-add-viewer]').forEach((button) => {
-      onPress(button, status, async () => {
+      onPress(button, viewerStatus, async () => {
         const { addViewer: add, name } = button.dataset;
         if (!confirm(`Let ${name} see every guest’s contact details and RSVPs?`)) return;
-        showLink(await postWithPasskey<Link>('/api/admin/auth/viewer', { add }));
-        button.replaceWith('Has access');
+        offerCopy(button, viewerStatus, await postWithPasskey<OneTimeLink>('/api/admin/auth/viewer', { add }));
       });
     });
     document.querySelectorAll<HTMLButtonElement>('[data-remove-viewer]').forEach((button) => {
-      onPress(button, status, async () => {
+      onPress(button, viewerStatus, async () => {
         const { removeViewer: remove, name } = button.dataset;
         if (!confirm(`Remove ${name}? Their passkeys, devices and connected apps stop working at once.`)) return;
         await postWithPasskey('/api/admin/auth/viewer', { remove });
         location.reload();
       });
     });
+  }
+  if (status) {
     const signOut = document.querySelector<HTMLButtonElement>('#admin-sign-out');
     if (signOut) {
       onPress(signOut, status, async () => {
