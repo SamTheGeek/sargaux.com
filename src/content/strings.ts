@@ -403,8 +403,8 @@ export const siteText = {
         rsvpDeadline: {
           question: s('When is the RSVP deadline?', 'Quelle est la date limite pour répondre ?'),
           answer:   rich(s(
-            'Please RSVP by September 1, 2026.',
-            'Merci de répondre avant le 1er septembre 2026.',
+            'Please RSVP by {New York RSVP deadline}.',
+            'Merci de répondre avant le {New York RSVP deadline}.',
           )),
         },
         venue: {
