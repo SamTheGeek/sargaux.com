@@ -4,7 +4,6 @@ import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../lib/s
 import mBulletSrc from '../../assets/nyc/subway-bullet-m.svg?url';
 import sfBulletSrc from '../../assets/nyc/subway-bullet-sf.svg?url';
 import { features } from '../../config/features';
-import { strings } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import LoadingDots from '../../components/LoadingDots.astro';
@@ -14,6 +13,7 @@ import { memberAttendedResponse } from '../../lib/rsvp-attendance';
 import type { GuestRecord, EventRecord, RSVPResponse } from '../../types';
 import { partyHasNycRsvp, NYC_RSVP_CONFIRMED_PATH } from '../../lib/nyc-rsvp-lock';
 
+const { strings } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const guest = Astro.locals.guest ?? 'Guest';

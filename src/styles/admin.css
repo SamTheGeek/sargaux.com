@@ -308,6 +308,49 @@
   border: 1px solid var(--color-text-muted);
 }
 
+/* A value the site fills in, so it never looks like typed words. */
+.admin-value {
+  display: inline;
+  padding: 1px 6px;
+  font: inherit;
+  color: var(--color-text);
+  background: color-mix(in srgb, var(--color-burnt-amber) 22%, transparent);
+  border: 1px solid var(--color-burnt-amber);
+  border-radius: 4px;
+}
+
+button.admin-value {
+  display: inline-block;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.admin-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.admin-excerpt + .admin-excerpt {
+  font-style: italic;
+}
+
+.admin-preview {
+  padding: var(--space-xs) var(--space-sm);
+  border-left: 3px solid var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-preview ul {
+  padding-left: 1.25em;
+}
+
+.admin-preview a {
+  color: inherit;
+}
+
 .admin summary {
   cursor: pointer;
   padding: 6px 0;

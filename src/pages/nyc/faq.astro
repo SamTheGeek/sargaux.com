@@ -3,12 +3,12 @@ import { nycRsvpButtonHref } from '../../lib/nyc-rsvp-lock';
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/nyc-subpages.css';
 
-import { strings } from '../../content/strings';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
 import Text from '../../components/Text.astro';
 import { getRegistryLink } from '../../lib/registry-routing';
 
+const { strings } = Astro.locals;
 const guest = Astro.locals.guest;
 const eventInvitations = Astro.locals.eventInvitations ?? ['nyc', 'france'];
 const showEventToggle = eventInvitations.includes('nyc') && eventInvitations.includes('france');

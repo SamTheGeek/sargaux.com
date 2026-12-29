@@ -175,13 +175,16 @@ function readField(field: HTMLElement): { value: unknown; changed: boolean } {
   return { value: kind === 'lines' ? lines(input.value) : input.value, changed };
 }
 
-/** Only what was changed when editing, so an old value nobody touched can't block a save. */
+/**
+ * Only what was changed when editing, so an old value nobody touched can't block a save.
+ * A `data-confirms` field goes along with any other change, as it says something about it.
+ */
 function readValues(form: HTMLFormElement, adding: boolean): Record<string, unknown> {
   const values: Record<string, unknown> = {};
   for (const field of form.querySelectorAll<HTMLElement>('[data-field]')) {
     const { value, changed } = readField(field);
     const empty = value === '' || value === null || value === false || (Array.isArray(value) && value.length === 0);
-    if (adding ? empty : !changed) continue;
+    if (adding ? empty : !changed && !('confirms' in field.dataset && isDirty(form))) continue;
     if (field.dataset.kind === 'flags') {
       for (const { value: column } of field.querySelector('select')!.options) if (column) values[column] = column === value;
     } else if (field.dataset.kind === 'owner') [values.ownerTable, values.ownerId] = String(value).split(':');

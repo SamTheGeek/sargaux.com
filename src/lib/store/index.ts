@@ -5,6 +5,9 @@
  * `features.global.postgresBackend` can switch the whole site at once. Turning
  * it off is the rollback: every call then goes to Notion exactly as before.
  */
+import savedText from '../../content/saved-text.json' with { type: 'json' };
+import { withSaved, type SavedText } from '../../content/site-text';
+import type { SiteStrings } from '../../content/strings';
 import { DEFAULT_ASSUMPTIONS } from '../budget/assumptions';
 import type { GuestRecord, RSVPResponse, RSVPSubmission } from '../../types';
 import * as notion from '../notion';
@@ -63,3 +66,10 @@ export const getRsvpParty = (id: string, wedding: Wedding): Promise<GuestRecord[
 /** What a person pays for a night at the Village, in euros. Notion has nowhere to change it. */
 export const getNightlyRoomPrice = async (): Promise<number> =>
   postgresBackend() ? postgres.getNightlyRoomPrice() : DEFAULT_ASSUMPTIONS.nightlyRepayment;
+
+/** Used on Notion, and when the database can't be read: the text as last exported by `scripts/export-site-text.ts`. */
+export const exportedText = (): SiteStrings => withSaved(savedText as SavedText);
+
+/** The site's text as edited in /admin. Pages get it from `Astro.locals.strings`. */
+export const getSiteText = async (): Promise<SiteStrings> =>
+  postgresBackend() ? withSaved(await postgres.getSavedText()) : exportedText();

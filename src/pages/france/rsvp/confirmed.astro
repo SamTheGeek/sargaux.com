@@ -3,13 +3,13 @@ import WireframeLayout from '../../../layouts/WireframeLayout.astro';
 import { getRsvpParty, getGuestEvents, getLatestRSVPForParty } from '../../../lib/store';
 import { generateTokenIfPossible } from '../../../lib/calendar';
 import { getAttendingNames, redactEmail, confirmedAttending, memberUnanswered } from '../../../lib/rsvp-display';
-import { strings } from '../../../content/strings';
 import { createTranslator } from '../../../lib/i18n';
 import { localizeEvent } from '../../../lib/event-i18n';
 import SiteFooter from '../../../components/SiteFooter.astro';
 import CalendarCta from '../../../components/CalendarCta.astro';
 import type { GuestRecord, EventRecord, RSVPResponse } from '../../../types';
 
+const { strings } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const guest = Astro.locals.guest ?? 'Guest';

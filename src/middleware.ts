@@ -4,11 +4,11 @@ import { getPrimaryEventRoute } from './lib/event-routing';
 import { loginUrlFor } from './lib/return-to';
 import { eventForPath, isProtectedPath } from './lib/route-patterns';
 import { isSiteEnabled, features } from './config/features';
-import { getGuestById } from './lib/store';
+import { exportedText, getGuestById, getSiteText } from './lib/store';
 import { GALLERY_PASS_COOKIE, hasGalleryPass, isGalleryPassPath } from './lib/gallery-pass';
 import { normalize } from './lib/normalize';
 import { detectLocaleFromAcceptLanguage } from './lib/locale-routing';
-import type { Lang } from './content/strings';
+import { strings, type Lang, type SiteStrings } from './content/strings';
 import { crossSiteForbiddenResponse, isForbiddenCrossSitePost } from './lib/csrf';
 import { isAdminAreaPath, setAdminAreaHeaders } from './lib/admin/headers';
 
@@ -53,6 +53,24 @@ const SECURITY_HEADERS: ReadonlyArray<readonly [string, string]> = [
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
   ],
 ];
+
+const TEXT_LIMIT_MS = 4000;
+
+/** The site's text. Null when it can't be had soon enough: old words are better than no page. */
+async function readText(): Promise<SiteStrings | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`took longer than ${TEXT_LIMIT_MS} ms`)), TEXT_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([getSiteText(), limit]);
+  } catch (error) {
+    console.error("Site text unavailable; using the code's:", error);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const { pathname } = context.url;
@@ -112,7 +130,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (isAdminAreaPath(pathname)) setAdminAreaHeaders(response.headers);
     return response;
   };
-  const withCacheVary = async (): Promise<Response> => withVary(await next());
+  context.locals.strings = strings;
+  const withCacheVary = async (): Promise<Response> => {
+    if (pathname.startsWith('/api/') || pathname === '/mcp' || isAdminAreaPath(pathname)) return withVary(await next());
+    const text = await readText();
+    context.locals.strings = text ?? exportedText();
+    const response = await next();
+    // A page with the wrong words must not be kept for the next hour.
+    if (!text && context.cache.enabled) context.cache.set(false);
+    return withVary(response);
+  };
 
   // Language detection (runs for all routes, gated by i18n feature flag)
   if (features.global.i18n) {

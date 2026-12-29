@@ -1,0 +1,107 @@
+---
+/** One text, in both languages, with a preview. */
+import HistoryList from '../../../components/admin/HistoryList.astro';
+import Placeholders from '../../../components/admin/Placeholders.astro';
+import { TEXT_BY_KEY } from '../../../content/text-names';
+import { placeholdersIn } from '../../../content/text-values';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { loadHistory } from '../../../lib/admin/history';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { SCREENS } from '../../../lib/admin/tables';
+import { previewHtml } from '../../../lib/admin/text-preview';
+import { loadText, placeholdersFor, valuesIn } from '../../../lib/admin/texts';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const text = await loadText(Astro.params.id);
+if (!text) Astro.response.status = 404;
+const history = text ? await loadHistory({ table: 'siteText', id: text.key, limit: 10 }) : [];
+const placeholders = text ? await placeholdersFor(text) : [];
+const inUse = text ? placeholdersIn(TEXT_BY_KEY.get(text.key)!.en + text.en + text.fr) : [];
+const used = placeholders.filter((one) => inUse.includes(one.name));
+const others = placeholders.filter((one) => !inUse.includes(one.name));
+const statuses = SCREENS.siteText.fields.find((field) => field.name === 'frenchStatus')!.options!;
+const isTime = text && /\.(time|timeEnd|sunsetTime|date|heroDate|deadlineDate)$/i.test(text.key);
+// French nobody has written yet is a copy of the English. An empty box says that better.
+const written = { en: text?.en ?? '', fr: text?.frenchStatus === 'needed' ? '' : (text?.fr ?? '') };
+const languages = text?.englishOnly
+  ? ([['en', 'Text']] as const)
+  : ([['en', 'English'], ['fr', 'French']] as const);
+const rows = text?.rich ? Math.min(14, 3 + Math.ceil(Math.max(text.en.length, text.fr.length) / 70)) : 2;
+---
+
+<AdminLayout title={text?.name ?? 'Text not found'} section="/admin/text">
+  <p><a href={text ? `/admin/text?page=${encodeURIComponent(text.page)}` : '/admin/text'}>{text?.page ?? 'Site text'}</a></p>
+  <h1>{text?.name ?? 'Text not found'}</h1>
+  {!text && <p>The site has no text at this address. <a href="/admin/text">See all of it</a></p>}
+  {
+    text && (
+      <>
+        {text.englishOnly && <p>This one is in English for everyone.</p>}
+        {isTime && (
+          <p class="admin-notice">
+            These are only the words on the page. The RSVP form and calendars use <a href="/admin/events">Events</a>, so change both.
+          </p>
+        )}
+        <form class="admin-form" data-record="siteText" data-id={text.key} data-updated={text.updatedAt.toISOString()} data-rich={String(text.rich)} aria-label={`Edit ${text.name}`}>
+          {languages.map(([lang, label]) => {
+            const values = valuesIn(lang, placeholders);
+            return (
+              <div class="admin-field" data-field={lang} data-kind="long" data-values={JSON.stringify(values)}>
+                <label for={`field-${lang}`}>{label}</label>
+                <textarea id={`field-${lang}`} lang={lang} rows={rows} spellcheck="true" set:text={written[lang]} />
+                <p class="admin-detail" id={`preview-${lang}-label`}>On the site</p>
+                <div class="admin-preview" lang={lang} role="group" aria-labelledby={`preview-${lang}-label`} set:html={previewHtml(written[lang] || text.en, text.rich, values)} />
+              </div>
+            );
+          })}
+          {text.rich ? (
+            <p class="admin-detail">
+              **bold**, *italic*, [a link](/france/travel), and lines starting with “- ” for a list. Leave an empty line between paragraphs.
+            </p>
+          ) : (
+            <p class="admin-detail">A short text on one line, without bold or links.</p>
+          )}
+          {!text.englishOnly && (
+            <div class="admin-field" data-field="frenchStatus" data-kind="choice" data-confirms>
+              <label for="field-frenchStatus">The French is</label>
+              <select id="field-frenchStatus">
+                {statuses.map((option) => <option value={option.value} selected={option.value === text.frenchStatus}>{option.label}</option>)}
+              </select>
+              <p class="admin-detail" id="french-question" role="status"></p>
+            </div>
+          )}
+          {used.length > 0 && (
+            <div class="admin-field">
+              <h2>Filled in for you</h2>
+              <p class="admin-detail">Choose one to add it where you were typing. The site puts in its value.</p>
+              <Placeholders list={used} english={text.englishOnly} />
+            </div>
+          )}
+          {others.length > 0 && (
+            <details>
+              <summary>Add a date the site fills in</summary>
+              <Placeholders list={others} english={text.englishOnly} />
+            </details>
+          )}
+          <div class="admin-field" data-field="notes" data-kind="long">
+            <label for="field-notes">Notes</label>
+            <textarea id="field-notes" rows="2" aria-describedby="field-notes-help" set:text={text.notes} />
+            <p class="admin-detail" id="field-notes-help">Only you two see these.</p>
+          </div>
+          <div class="admin-actions">
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+          <p class="admin-detail">Every guest can read the text itself, and it is copied to our public code. Never put a guest’s name, an address or a door code in it.</p>
+        </form>
+        <h2>History</h2>
+        <HistoryList items={history} />
+      </>
+    )
+  }
+</AdminLayout>
+
+<script>
+  import '../../../scripts/admin-text';
+</script>

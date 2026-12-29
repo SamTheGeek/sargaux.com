@@ -26,10 +26,11 @@ import {
   isPhotoTestFixture,
   type NycGalleryId,
 } from '../content/nycGalleries';
-import { strings, type Lang } from '../content/strings';
+import type { Lang } from '../content/strings';
 import { fill } from '../content/text-values';
 import { createTranslator } from '../lib/i18n';
 
+const { strings } = Astro.locals;
 interface Props {
   gallery: NycGalleryId;
   photos: ManifestPhoto[];

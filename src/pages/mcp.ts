@@ -5,6 +5,7 @@ import { sendEmail } from '../lib/email';
 import { generateAndStoreICSForGuest } from '../lib/ics-generator';
 import { fail } from '../lib/admin/http';
 import { handleMcp } from '../lib/mcp/server';
+import { clearPages } from '../lib/page-cache';
 import { postgresBackend } from '../lib/store';
 
 const AT_ONCE = 10;
@@ -14,6 +15,7 @@ export const ALL: APIRoute = ({ request, cache }) => {
   if (!postgresBackend()) return fail(503, 'not_in_use', 'The wedding site is not using this database.');
   return handleMcp(request, {
     sendEmail,
+    clearPages: () => clearPages(cache),
     async rebuildCalendars(guestIds) {
       // Moving an event can touch every guest coming to it.
       for (let i = 0; i < guestIds.length; i += AT_ONCE) {

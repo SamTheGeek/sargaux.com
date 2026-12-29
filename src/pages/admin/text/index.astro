@@ -1,0 +1,63 @@
+---
+/** Everything the site says, to search and open. */
+import Marked from '../../../components/admin/Marked.astro';
+import SearchBox from '../../../components/admin/SearchBox.astro';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { getAdminSession, signInFirst } from '../../../lib/admin/session';
+import { editPath } from '../../../lib/admin/tables';
+import { FRENCH_TAG, frenchToDo, loadTexts } from '../../../lib/admin/texts';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const page = Astro.url.searchParams.get('page') ?? '';
+const toDo = Astro.url.searchParams.get('french') === 'todo';
+const all = await loadTexts();
+const pages = [...new Set(all.map((text) => text.page))];
+const texts = all.filter((text) => (!page || text.page === page) && (!toDo || frenchToDo(text)));
+const waiting = all.filter(frenchToDo).length;
+---
+
+<AdminLayout title="Site text" section="/admin/text">
+  <h1>Site text</h1>
+  <p>What the website says, in English and French. A change is on the site as soon as you save it.</p>
+  <p>
+    Names, times and places of events are under <a href="/admin/events">Events</a>.
+    {waiting > 0 && !toDo && ' '}
+    {waiting > 0 && !toDo && <a href="/admin/text?french=todo">French still to do: {waiting}</a>}
+  </p>
+  <form method="get" class="admin-filters">
+    <label>
+      Page
+      <select name="page">
+        <option value="">All pages</option>
+        {pages.map((one) => <option value={one} selected={one === page}>{one}</option>)}
+      </select>
+    </label>
+    <label>
+      French
+      <select name="french">
+        <option value="">Any</option>
+        <option value="todo" selected={toDo}>Still to do</option>
+      </select>
+    </label>
+    <button type="submit" class="btn btn-outline admin-small">Show</button>
+  </form>
+  <SearchBox list="text-list" label="Search names and text, in either language" count={texts.length} />
+  <ul class="admin-list" id="text-list">
+    {
+      texts.map((text) => (
+        <li data-text={`${text.name} ${text.page} ${text.en} ${text.fr}`}>
+          <div class="admin-grow">
+            <a href={editPath('siteText', text.key)}>{text.name}</a>
+            {text.englishOnly && <span class="admin-tag">English only</span>}
+            {frenchToDo(text) && <span class="admin-tag">{FRENCH_TAG[text.frenchStatus]}</span>}
+            <span class="admin-detail">{text.page}</span>
+            <span class="admin-excerpt" lang="en"><Marked text={text.en} /></span>
+            {!text.englishOnly && text.fr !== text.en && <span class="admin-excerpt" lang="fr"><Marked text={text.fr} /></span>}
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</AdminLayout>

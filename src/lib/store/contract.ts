@@ -58,6 +58,8 @@ export interface ChangeResult {
   warnings: string[];
   /** Guests whose calendar file must be rebuilt. The caller does it after the commit. */
   calendarGuestIds: string[];
+  /** Cached pages show something that changed. The caller clears them after the commit (`page-cache.ts`). */
+  pagesStale: boolean;
 }
 
 /** What a change would do, before it is applied. */
@@ -131,6 +133,7 @@ export type EditableTable =
   | 'payments'
   | 'priceTiers'
   | 'budgetAssumptions'
+  | 'siteText'
   | 'planningPages'
   | 'fileLinks'
   | 'gifts'

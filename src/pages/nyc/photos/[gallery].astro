@@ -3,7 +3,6 @@ import { nycRsvpButtonHref } from '../../../lib/nyc-rsvp-lock';
 import WireframeLayout from '../../../layouts/WireframeLayout.astro';
 import '../../../styles/nyc-subpages.css';
 import '../../../styles/nyc-photos.css';
-import { strings } from '../../../content/strings';
 import { createTranslator } from '../../../lib/i18n';
 import SiteFooter from '../../../components/SiteFooter.astro';
 import PhotoGallery from '../../../components/PhotoGallery.astro';
@@ -11,6 +10,7 @@ import PhotoLightbox from '../../../components/PhotoLightbox.astro';
 import { features } from '../../../config/features';
 import { getNycGallery } from '../../../content/nycGalleries';
 
+const { strings } = Astro.locals;
 // Unknown or still-empty galleries (and everything while the flag is off) 404,
 // so a gallery's URL only exists once it has photos.
 const gallery = features.nyc.photoGallery ? getNycGallery(Astro.params.gallery) : null;

@@ -385,6 +385,25 @@ export const budgetAssumptions = pgTable('budget_assumptions', {
   ...stamps(),
 });
 
+// ── Site text ───────────────────────────────────────────────────────────────
+
+export const FRENCH_STATUSES = ['ready', 'check', 'needed'] as const;
+
+/**
+ * Text on the site that someone has edited. An entry with no row here still says
+ * what `src/content/strings.ts` says; `src/lib/store/site-text.ts` adds the row.
+ */
+export const siteText = pgTable('site_text', {
+  /** Its place in `strings.ts`, such as `france.faq.items.wifi.a`. */
+  key: text('key').primaryKey(),
+  en: text('en').notNull(),
+  fr: text('fr').notNull(),
+  /** `check`: not approved yet, or the English changed since. `needed`: still in English. */
+  frenchStatus: text('french_status', { enum: FRENCH_STATUSES }).notNull().default('ready'),
+  notes: notes(),
+  ...stamps(),
+});
+
 // ── Planning ────────────────────────────────────────────────────────────────
 
 export const planningPages = pgTable(

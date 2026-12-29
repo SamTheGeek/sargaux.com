@@ -3,7 +3,6 @@ import { nycRsvpButtonHref } from '../../lib/nyc-rsvp-lock';
 import WireframeLayout from '../../layouts/WireframeLayout.astro';
 import '../../styles/nyc-subpages.css';
 import { generateTokenIfPossible } from '../../lib/calendar';
-import { strings } from '../../content/strings';
 import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
 import SiteFooter from '../../components/SiteFooter.astro';
@@ -12,6 +11,7 @@ import { Image } from 'astro:assets';
 import barBlondeau from '../../assets/images/nyc/bar-blondeau.avif';
 import cafeBalearica from '../../assets/images/nyc/cafe-balearica.avif';
 
+const { strings } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const guest = Astro.locals.guest;

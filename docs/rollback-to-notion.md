@@ -156,6 +156,15 @@ Also save what Notion holds now:
 
 It must finish with no problems listed. **Don't go on without both.**
 
+Then save the text edited at `/admin/text`, which Notion can't hold. This only reads the database:
+
+```bash
+npx tsx scripts/export-site-text.ts --from live
+```
+
+Merge the changed `src/content/saved-text.json` before step 5. Without it the site goes back to the
+words in the code.
+
 ### 4. Copy the changes to Notion
 
 **a. Look first.** This writes nothing:

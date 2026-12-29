@@ -8,6 +8,8 @@ declare namespace App {
     eventInvitations?: ('nyc' | 'france')[];
     country?: string | null; // Guest List Country select — drives registry destination
     lang?: import('./content/strings').Lang;
+    /** The site's text, with the edits made in /admin. Set by the middleware. */
+    strings: import('./content/strings').SiteStrings;
   }
 }
 

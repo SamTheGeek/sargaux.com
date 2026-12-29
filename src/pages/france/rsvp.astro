@@ -4,7 +4,6 @@ import { getRsvpParty, getGuestEvents, getLatestRSVPForParty, getNightlyRoomPric
 import { formatEuros } from '../../lib/room-cost';
 import { memberUnanswered } from '../../lib/rsvp-display';
 import { features } from '../../config/features';
-import { strings } from '../../content/strings';
 import { fill } from '../../content/text-values';
 import Text from '../../components/Text.astro';
 import { createTranslator } from '../../lib/i18n';
@@ -15,6 +14,7 @@ import { memberAttendedResponse } from '../../lib/rsvp-attendance';
 import { DEFAULT_ASSUMPTIONS } from '../../lib/budget/assumptions';
 import type { GuestRecord, EventRecord, RSVPResponse } from '../../types';
 
+const { strings } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const guest = Astro.locals.guest ?? 'Guest';

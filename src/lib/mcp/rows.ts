@@ -1,4 +1,5 @@
 /** Describing rows of any table to a person: a label, and what changed. */
+import { textTitle } from '../admin/tables';
 import { eq, inArray } from 'drizzle-orm';
 import type { Executor, Tx } from '../../db/client';
 import { auditLog } from '../../db/schema';
@@ -16,6 +17,7 @@ export function sqlName(table: EditableTable): TableName {
 
 export function labelOf(name: string, row: Row): string {
   if (name === 'guests') return fullName(row as GuestRow);
+  if (name === 'site_text' || name === 'siteText') return textTitle(String(row.key));
   return String(row.name ?? row.title ?? row.label ?? row.rule ?? '') || name;
 }
 

@@ -18,6 +18,7 @@ import type { Sender } from '../guest-email';
 import { ALL_SCOPES, bearerChallenge } from '../oauth/config';
 import { verifyAccessToken, type McpCaller } from '../oauth/verify';
 import { BudgetError } from '../budget/errors';
+import { PAGES_LATE } from '../page-cache';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
 import { CHANGE_TOOLS } from './change-tools';
 import { withMcpDb } from './db';
@@ -60,6 +61,8 @@ export interface McpDeps {
   sendEmail: Sender;
   /** Runs after the change is saved, on the site's own login. */
   rebuildCalendars(guestIds: string[]): Promise<void>;
+  /** False when the website will only catch up later. */
+  clearPages(): Promise<boolean>;
 }
 
 type RequestId = string | number;
@@ -177,7 +180,10 @@ async function callTool(params: Record<string, unknown>, caller: McpCaller, site
     return toolResult({ error: 'The site could not do this right now. Check get_history before trying a change again.' }, true);
   }
 
-  const { data, calendarGuestIds = [] } = output;
+  const { data, calendarGuestIds = [], pagesStale = false } = output;
+  if (pagesStale && !(await deps.clearPages())) {
+    data.warnings = [...(Array.isArray(data.warnings) ? data.warnings : []), PAGES_LATE];
+  }
   if (calendarGuestIds.length > 0) {
     try {
       await deps.rebuildCalendars(calendarGuestIds);

@@ -5,6 +5,7 @@
  *
  * Seating has its own project, so its two tables have no screen here yet.
  */
+import { TEXT_BY_KEY } from '../../content/text-names';
 import { MAIL_STATUSES, PRICING_RULES } from '../../db/schema';
 import type { EditableTable } from '../store/contract';
 
@@ -234,6 +235,26 @@ export const SCREENS: Record<ScreenTable, Screen> = {
       notes,
     ],
   },
+  siteText: {
+    title: 'Site text',
+    one: 'text',
+    path: '/admin/text',
+    canCreate: false,
+    canRemove: false,
+    fields: [
+      { name: 'en', label: 'English', kind: 'long', required: true },
+      { name: 'fr', label: 'French', kind: 'long' },
+      {
+        name: 'frenchStatus', label: 'The French is', kind: 'choice', required: true,
+        options: [
+          { value: 'ready', label: 'Ready' },
+          { value: 'check', label: 'To check' },
+          { value: 'needed', label: 'Not written yet (guests see the English)' },
+        ],
+      },
+      notes,
+    ],
+  },
   planningPages: {
     title: 'Planning pages',
     one: 'page',
@@ -286,10 +307,16 @@ export const isScreenTable = (value: unknown): value is ScreenTable =>
   typeof value === 'string' && Object.hasOwn(SCREENS, value);
 
 /** These have fuller pages of their own; the rest use `/admin/data/…`. */
-const OWN_EDITOR: Partial<Record<ScreenTable, true>> = { guests: true, households: true, events: true, planningPages: true };
+const OWN_EDITOR: Partial<Record<ScreenTable, true>> = { guests: true, households: true, events: true, planningPages: true, siteText: true };
 
 export const editPath = (table: ScreenTable, id: string): string =>
   `${OWN_EDITOR[table] ? SCREENS[table].path : `/admin/data/${table}`}/${encodeURIComponent(id)}`;
+
+/** What a text is called, page first, such as "France › FAQ, Wi-Fi: answer". */
+export function textTitle(key: string): string {
+  const entry = TEXT_BY_KEY.get(key);
+  return entry ? `${entry.page}, ${entry.name}` : 'A text the site no longer uses';
+}
 
 /** The columns a field stands for. */
 export const columnsOf = (field: Field): string[] =>

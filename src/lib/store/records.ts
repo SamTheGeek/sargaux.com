@@ -14,6 +14,7 @@ import {
   FILE_LINK_OWNERS,
   guests,
   MAIL_STATUSES,
+  FRENCH_STATUSES,
   payments,
   planningPages,
   PRICING_RULES,
@@ -25,6 +26,7 @@ import type { Actor, ChangeResult, EditableTable, RecordStore, RowEdit, Wedding 
 import { InvalidChangeError, StaleChangeError } from './errors';
 import { newGroups } from './flags';
 import { refuseOver } from './over';
+import { addText, settleText } from './site-text';
 import { fullName, WEDDINGS } from './snapshot';
 
 interface Column {
@@ -186,6 +188,12 @@ const COLUMNS: Record<EditableTable, Editable> = {
       label: required, notes,
     },
   },
+  siteText: {
+    table: 'site_text',
+    noun: 'text',
+    canCreate: false,
+    columns: { en: words, fr: words, frenchStatus: { parse: oneOf(FRENCH_STATUSES) }, notes },
+  },
   planningPages: {
     table: 'planning_pages',
     noun: 'page',
@@ -254,7 +262,7 @@ function parseValues({ columns }: Editable, values: Record<string, unknown>, cre
 }
 
 async function requireRow(tx: Tx, table: TableName, key: string, noun: string): Promise<Row> {
-  const uuidKey = table !== 'budget_assumptions';
+  const uuidKey = TABLES[table].keys[0] !== 'key';
   const row = typeof key === 'string' && (!uuidKey || isUuid(key)) ? await lockRow(tx, table, key) : null;
   if (!row) throw new InvalidChangeError(`That ${noun} doesn't exist.`);
   return row;
@@ -302,7 +310,7 @@ const requireFresh = (row: Row, expected?: Date): void => {
 
 /** Changes one locked row, with the same care for old names as the RSVP form. */
 async function updateRow(batch: ChangeBatch, spec: Editable, current: Row, values: Row): Promise<string[]> {
-  const patch = { ...values };
+  const patch = spec.table === 'site_text' ? settleText(current, values) : { ...values };
   const warnings: string[] = [];
   if (patch.roomPaid === null) patch.roomPaidOn = null;
   const next = { ...current, ...patch };
@@ -366,6 +374,7 @@ async function update(
   const spec = editable(table);
   const parsed = parseValues(spec, values, false);
   return change(actor, `${spec.table}.update`, async (batch) => {
+    if (spec.table === 'site_text') await addText(batch.tx, key);
     const row = await requireVisible(batch.tx, spec.table, key, spec.noun);
     requireFresh(row, expectedUpdatedAt);
     return updateRow(batch, spec, row, parsed);
@@ -394,6 +403,7 @@ async function updateEach(table: EditableTable, edits: RowEdit[], actor: Actor):
     const warnings: string[] = [];
     // In order, so two bulk edits can't wait on each other.
     for (const { id: key, values, expectedUpdatedAt } of parsed.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      if (spec.table === 'site_text') await addText(batch.tx, key);
       const row = await requireVisible(batch.tx, spec.table, key, spec.noun);
       requireFresh(row, expectedUpdatedAt);
       warnings.push(...(await updateRow(batch, spec, row, values)));

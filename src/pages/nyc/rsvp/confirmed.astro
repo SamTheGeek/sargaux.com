@@ -6,13 +6,13 @@ import { getAttendingNames, formatEventDate, redactEmail, sortEventsByDateTime, 
 import { localizeEvent } from '../../../lib/event-i18n';
 import mBulletSrc from '../../../assets/nyc/subway-bullet-m.svg?url';
 import sfBulletSrc from '../../../assets/nyc/subway-bullet-sf.svg?url';
-import { strings } from '../../../content/strings';
 import { createTranslator } from '../../../lib/i18n';
 import SiteFooter from '../../../components/SiteFooter.astro';
 import CalendarCta from '../../../components/CalendarCta.astro';
 import type { GuestRecord, EventRecord, RSVPResponse } from '../../../types';
 import { features } from '../../../config/features';
 
+const { strings } = Astro.locals;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const guest = Astro.locals.guest ?? 'Guest';

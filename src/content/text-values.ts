@@ -7,8 +7,8 @@ import type { LocalizedString } from './strings';
 export const TEXT_VALUES = {
   'New York RSVP deadline': 'The last day to reply for New York',
   'France RSVP deadline': 'The last day to reply for France',
-  'room price': 'One night in a room for two in France, set at /admin/housing',
-  'person price': 'One night in France for each person, set at /admin/housing',
+  'room price': 'One night in a room for two in France',
+  'person price': 'One night in France for each person',
   'gallery name': 'The name of the photo gallery',
   'photo number': "The photo's place in the gallery",
   'photo count': 'How many photos the gallery has',
@@ -25,6 +25,12 @@ export const placeholdersIn = (text: string): string[] => [...text.matchAll(PLAC
 export function fill(text: string, values: Partial<Record<TextValue, string>>): string {
   return text.replace(PLACEHOLDER, (all, name: string) => values[name as TextValue] ?? all);
 }
+
+/** Values that are entries themselves. Any text can use them. */
+export const SHARED_VALUES = [
+  { name: 'New York RSVP deadline', key: 'nyc.rsvp.deadlineDate' },
+  { name: 'France RSVP deadline', key: 'france.rsvp.deadlineDate' },
+] as const satisfies readonly { name: TextValue; key: string }[];
 
 interface WithDeadlines {
   nyc: { rsvp: { deadlineDate: LocalizedString } };

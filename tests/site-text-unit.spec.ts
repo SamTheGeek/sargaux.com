@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test';
 import { siteText, strings, type LocalizedString } from '../src/content/strings';
 import { placeholdersIn, TEXT_VALUES } from '../src/content/text-values';
 import { textBlocks, textEmailHtml, textInline, textPlain } from '../src/lib/text-markdown';
+import savedText from '../src/content/saved-text.json' with { type: 'json' };
+import { withSaved } from '../src/content/site-text';
+import { TEXT_BY_KEY, TEXT_ENTRIES } from '../src/content/text-names';
+import { markedHtml, previewHtml } from '../src/lib/admin/text-preview';
 
 /** Every entry, by its path. */
 function entries(node: object, path: string[] = []): [string, LocalizedString & { rich?: true }][] {
@@ -47,4 +51,40 @@ test('HTML and unsafe links are shown as typed', () => {
 test('an email spells out links to our own pages', () => {
   expect(textEmailHtml('[Travel](/france/travel)', '', '#000')).toContain('href="https://sargaux.com/france/travel"');
   expect(textPlain('**See** the [Travel page](/france/travel)')).toBe('See the Travel page (https://sargaux.com/france/travel)');
+});
+
+test('every text has a page and a name nobody could mix up with another', () => {
+  const seen = new Set<string>();
+  for (const { key, page, name } of TEXT_ENTRIES) {
+    expect(page.trim() && name.trim(), key).toBeTruthy();
+    const title = `${page}: ${name}`.toLowerCase();
+    expect(seen.has(title), `${key} is also called “${title}”`).toBe(false);
+    seen.add(title);
+  }
+});
+
+test('an edit shows on the site, with deadlines filled in, and the rest stays as it is', () => {
+  const edited = withSaved({
+    'france.rsvp.deadlineDate': { en: 'March 1', fr: '1er mars' },
+    'france.faq.items.wifi.a': { en: 'Reply by {France RSVP deadline}', fr: 'Avant le {France RSVP deadline}' },
+    'france.faq.gone': { en: 'x', fr: 'x' },
+    __proto__: { en: 'x', fr: 'x' },
+  });
+  expect(edited.france.faq.items.wifi.a).toMatchObject({ en: 'Reply by March 1', fr: 'Avant le 1er mars', rich: strings.france.faq.items.wifi.a.rich });
+  expect(edited.france.faq).not.toHaveProperty('gone');
+  expect(edited.nyc).toEqual(strings.nyc);
+  expect(withSaved({})).toBe(strings);
+});
+
+test('the preview marks what gets filled in, and never runs what was typed', () => {
+  const html = previewHtml('**Hi** {room price} {nope} <img src=x onerror=alert(1)>', true, { 'room price': '<b>€90' });
+  expect(html).toContain('<strong>Hi</strong>');
+  expect(html).toContain('<span class="admin-value" title="room price">&lt;b&gt;€90</span>');
+  expect(html).toContain('{nope}');
+  expect(html).not.toMatch(/<img|<b>/);
+  expect(markedHtml('{room price}', { 'room price': 'x' })).toContain('>room price</span>');
+});
+
+test('the exported text only holds texts the site has', () => {
+  for (const key of Object.keys(savedText)) expect(TEXT_BY_KEY.has(key), key).toBe(true);
 });
