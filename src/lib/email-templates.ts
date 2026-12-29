@@ -59,7 +59,7 @@ const band = (label: string) => `
             </td>
           </tr>`;
 
-const francePage = (lang: Lang, date: string, rows: string) => `<!DOCTYPE html>
+const francePage = (lang: Lang, { place, date }: EmailTexts['shared'], rows: string) => `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
@@ -72,9 +72,9 @@ const francePage = (lang: Lang, date: string, rows: string) => `<!DOCTYPE html>
         <table width="600" cellpadding="0" cellspacing="0" role="presentation" style="max-width:600px;width:100%;background:${CREAM};">
           <tr>
             <td style="background:${BLUE};padding:32px 40px 28px;">
-              <p style="margin:0 0 10px;font-family:${SERIF};font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,249,240,0.55);">France</p>
+              <p style="margin:0 0 10px;font-family:${SERIF};font-size:11px;font-weight:600;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,249,240,0.55);">${escapeHtml(place[lang])}</p>
               <p style="margin:0 0 10px;font-family:${SERIF};font-size:30px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;color:${CREAM};line-height:1.05;word-break:break-word;overflow-wrap:break-word;">${names('Margaux &amp; Sam')}</p>
-              <p style="margin:0;font-family:${SERIF};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,249,240,0.45);">${escapeHtml(date)}</p>
+              <p style="margin:0;font-family:${SERIF};font-size:11px;font-weight:600;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,249,240,0.45);">${escapeHtml(date[lang])}</p>
             </td>
           </tr>${rows}
           <tr>
@@ -152,7 +152,7 @@ export function rsvpConfirmation({
 
   const html = francePage(
     lang,
-    shared.date[lang],
+    shared,
     row(line(greeting) + rich(opening) + rich(words.moreDetails[lang]), '32px 40px 8px') +
       coming +
       row(rich(words.update[lang]) + rich(closing) + rich(shared.signOff[lang]), '16px 40px 24px')
@@ -187,7 +187,7 @@ export function saveTheDateFrance({ guestName, texts, lang }: SaveTheDateParams)
   const greeting = fill(shared.greeting[lang], { 'guest name': guestName });
   const html = francePage(
     lang,
-    shared.date[lang],
+    shared,
     row(
       line(greeting) +
         rich(words.intro[lang]) +

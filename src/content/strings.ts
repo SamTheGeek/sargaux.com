@@ -122,6 +122,7 @@ export const siteText = {
   emails: {
     shared: {
       greeting: draft('Dear {guest name},', 'Bonjour {guest name},'),
+      place:    s('France', 'Village de Sully'),
       date:     s('May 28–30, 2027', '28–30 mai 2027'),
       signOff:  rich(draft('With love,\nMargaux & Sam', 'Avec toute notre affection,\nMargaux & Sam')),
     },

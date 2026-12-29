@@ -121,6 +121,7 @@ test.describe('automatic emails', () => {
       expect(part).not.toMatch(/Dinner|7 PM|Guests Attending|With love|\{guest name\}/);
     }
     expect(french.html).toContain('<html lang="fr">');
+    expect(french.html).toContain('>Village de Sully</p>');
     const english = rsvpConfirmation({ ...base, lang: 'en', attending: true });
     expect(english.text).toContain('Events:\n  - Dinner (7 PM · Village)');
     expect(english.html).toContain('<strong>attending</strong>');

@@ -89,6 +89,7 @@ const NAMES: Record<string, string> = {
   'home.identity.back': 'Choosing who you are: none of these',
   'home.identity.expired': 'Choosing who you are: took too long',
   'emails.shared.greeting': 'Every email: greeting',
+  'emails.shared.place': 'Every email: place at the top',
   'emails.shared.date': 'Every email: date at the top',
   'emails.shared.signOff': 'Every email: sign-off',
   'emails.confirmation.moreDetails': 'Confirmation: link to the site',
