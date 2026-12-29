@@ -88,3 +88,16 @@ test('the preview marks what gets filled in, and never runs what was typed', () 
 test('the exported text only holds texts the site has', () => {
   for (const key of Object.keys(savedText)) expect(TEXT_BY_KEY.has(key), key).toBe(true);
 });
+
+test('bold and italic can sit inside each other, and their tags never cross', () => {
+  const cases = {
+    '**one *two***': '<strong>one <em>two</em></strong>',
+    '***one* two**': '<strong><em>one</em> two</strong>',
+    '***both***': '<strong><em>both</em></strong>',
+    '*one **two** three*': '<em>one <strong>two</strong> three</em>',
+    '*one **two* three**': '*one <strong>two* three</strong>',
+    '**[*a*](/nyc) b** **c**': '<strong><a href="/nyc"><em>a</em></a> b</strong> <strong>c</strong>',
+  };
+  for (const [source, html] of Object.entries(cases)) expect(textInline(source), source).toBe(html);
+  expect(textPlain('**one *two***')).toBe('one two');
+});
