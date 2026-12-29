@@ -89,12 +89,12 @@ export const strings = {
     emailRequiredShort: s('Required', 'Champ obligatoire'),
     emailInvalid:       s('Invalid email', 'Adresse e-mail invalide'),
     sessionExpired:     s('Your session has expired — please log in again.', 'Votre session a expiré — veuillez vous reconnecter'),
-    rsvpHouseholdChanged: draft(
+    rsvpHouseholdChanged: s(
       'Your invitation has changed since you opened this page. Please reload the page and send your RSVP again.',
       'Votre invitation a changé depuis l’ouverture de cette page. Veuillez recharger la page et renvoyer votre RSVP.'
     ),
-    noAnswerYet: draft('No answer yet', 'Pas encore de réponse'),
-    answerForEveryone: draft('Please choose an answer for each person.', 'Veuillez indiquer une réponse pour chaque personne.'),
+    noAnswerYet: s('No answer yet', 'Pas encore de réponse'),
+    answerForEveryone: s('Please choose an answer for each person.', 'Veuillez indiquer une réponse pour chaque personne.'),
     // French provided by Sam (2026-07-04) — do not machine-translate
     savingBtn:    s('Saving', 'Enregistrement'),
     toggle: {

@@ -53,7 +53,7 @@ If answers are being damaged **right now**, do step 2 (pause RSVPs) first and de
 | Version | 2.2.12 |
 | Commit | `2b63a6d` |
 | Netlify deploy | `6b2c90abfedec23957c725fe` |
-| Git tag | `last-notion-release`. **Doesn't exist yet.** Sam makes it: `git tag last-notion-release 2b63a6d && git push origin last-notion-release` |
+| Git tag | `last-notion-release`. At commit `2b63a6d`, version 2.2.12. Pushed December 29, 2026 |
 
 This is the fallback. The normal route keeps the current code and turns the flag off, because the old
 version **has no way to pause RSVPs**: they reopen the moment it is published.
