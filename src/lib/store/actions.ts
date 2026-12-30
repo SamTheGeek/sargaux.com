@@ -7,6 +7,8 @@
  * apply doesn't do. Answers belong to each guest, so splitting and merging only
  * move people between households and never touch an answer.
  */
+import { envelopeLine, withFirstLine } from '../envelope-line';
+import { normalize } from '../normalize';
 import { isStorableText } from '../text';
 import { and, asc, eq, gt, inArray, ne } from 'drizzle-orm';
 import { getDb, type Tx } from '../../db/client';
@@ -22,6 +24,8 @@ import {
   readHouseholds,
   runBatch,
   sameValue,
+  isOldAddressEdit,
+  MOVED_COLUMNS,
   TABLES,
   toJson,
   type ChangeBatch,
@@ -30,7 +34,7 @@ import {
   type Row,
   type TableName,
 } from './changes';
-import type { Actor, ChangePreview, ChangeResult, GuestActionInput, GuestActions, RecordedAnswer, Wedding } from './contract';
+import type { Actor, ChangePreview, MergeChoices, ChangeResult, GuestActionInput, GuestActions, RecordedAnswer, Wedding } from './contract';
 import { refuseOver } from './over';
 import { InvalidChangeError, StaleChangeError } from './errors';
 import { nycRsvpsClosed } from './flags';
@@ -44,6 +48,7 @@ interface Plan {
   summary: string;
   warnings: string[];
   rows: ChangePreview['rows'];
+  choices?: ChangePreview['choices'];
   /** Every row the change depends on. */
   depends: unknown[];
   execute(batch: ChangeBatch): Promise<void>;
@@ -66,6 +71,10 @@ function plainText(value: unknown, what: string, max: number): string {
   }
   return value.trim();
 }
+
+/** Empty means "work it out". */
+const optionalLine = (value: unknown): string | undefined =>
+  value === undefined ? undefined : plainText(value, 'envelope line', 300).replace(/\s+/g, ' ') || undefined;
 
 function normalizeAnswer(answer: RecordedAnswer, wedding: Wedding): RecordedAnswer {
   const { attending, eventIds, stayingFriday, stayingSaturday } = answer;
@@ -144,12 +153,15 @@ function normalizeInput(input: GuestActionInput): GuestActionInput {
         householdId: uniqueIds([input.householdId], 'household')[0],
         guestIds: uniqueIds(input.guestIds, 'guest'),
         label: plainText(input.label ?? '', 'household name', 200),
+        stayingLine: optionalLine(input.stayingLine),
+        leavingLine: optionalLine(input.leavingLine),
       };
     case 'household.merge': {
       const [into] = uniqueIds([input.intoHouseholdId], 'household');
       const others = uniqueIds(input.householdIds, 'household').filter((id) => id !== into);
       if (others.length === 0) throw new InvalidChangeError('Choose another household to merge in.');
-      return { action: input.action, intoHouseholdId: into, householdIds: others };
+      const addressFrom = input.addressFrom === undefined ? undefined : uniqueIds([input.addressFrom], 'household')[0];
+      return { action: input.action, intoHouseholdId: into, householdIds: others, envelopeLine: optionalLine(input.envelopeLine), addressFrom };
     }
     case 'guest.disable':
     case 'guest.enable': {
@@ -334,7 +346,7 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
     };
   },
 
-  async 'household.split'(tx, { householdId, guestIds, label }, lock) {
+  async 'household.split'(tx, { householdId, guestIds, label, stayingLine, leavingLine }, lock) {
     const [household] = await requireHouseholds(tx, [householdId], lock);
     const members = await readGuests(tx, and(eq(guests.householdId, householdId), notRemoved)!, lock);
     const leaving = members.filter((row) => guestIds.includes(row.id));
@@ -343,30 +355,57 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
       throw new InvalidChangeError('Someone chosen is not in this household.');
     }
     if (staying.length === 0) throw new InvalidChangeError('At least one person must stay in the household.');
+    const old = household.envelopeNames;
+    const lines = {
+      staying: withFirstLine(stayingLine ?? envelopeLine(staying), old),
+      leaving: withFirstLine(leavingLine ?? envelopeLine(leaving), old),
+    };
     return {
       summary: `Move ${names(leaving)} into their own household. ${names(staying)} stay. Everyone keeps their answers.`,
-      warnings: [],
-      rows: leaving.map((row) => ({
-        table: 'guests',
-        key: row.id,
-        label: fullName(row),
-        before: { householdId },
-        after: { householdId: 'new household' },
-      })),
+      warnings: [
+        ...(household.mailingAddress ? ['The new household starts with the same mailing address. Check that it is right for them.'] : []),
+        ...(old.length > 0 ? ['Everyone can still log in with the lines already printed.'] : []),
+      ],
+      rows: [
+        ...leaving.map((row) => ({
+          table: 'guests',
+          key: row.id,
+          label: fullName(row),
+          before: { householdId },
+          after: { householdId: 'new household' },
+        })),
+        { table: 'households', key: householdId, label: `New envelopes to ${names(staying)}`, before: old[0] ?? '', after: lines.staying[0] ?? '', asked: true },
+        { table: 'households', key: 'new household', label: `New envelopes to ${names(leaving)}`, before: old[0] ?? '', after: lines.leaving[0] ?? '', asked: true },
+      ],
+      choices: { kind: 'split', stayingLine: lines.staying[0] ?? '', leavingLine: lines.leaving[0] ?? '' },
       depends: [household, members],
       async execute(batch) {
-        const created = await batch.insert('households', { label: label ?? '' });
+        const { mailingAddress, mailingPlace, apartment } = household;
+        const created = await batch.insert('households', { label: label ?? '', envelopeNames: lines.leaving, mailingAddress, mailingPlace, apartment });
+        await batch.update('households', household, { envelopeNames: lines.staying });
         for (const row of leaving) await batch.update('guests', row, { householdId: created.id });
       },
     };
   },
 
-  async 'household.merge'(tx, { intoHouseholdId, householdIds }, lock) {
+  async 'household.merge'(tx, { intoHouseholdId, householdIds, ...chosen }, lock) {
     const households = await requireHouseholds(tx, [intoHouseholdId, ...householdIds].sort(), lock);
     // Removed guests move too, or restoring one later would put them in a household that is gone.
     const everyone = await readGuests(tx, inArray(guests.householdId, households.map((row) => row.id)), lock);
     const moving = everyone.filter((row) => row.householdId !== intoHouseholdId);
     const present = everyone.filter((row) => !row.removedAt);
+
+    const into = households.find((row) => row.id === intoHouseholdId)!;
+    const inOrder = [into, ...households.filter((row) => row !== into)];
+    const choices = mergeChoices(inOrder, present);
+    const line = chosen.envelopeLine ?? choices.newLine ?? into.envelopeNames[0] ?? null;
+    if (chosen.envelopeLine && ![choices.newLine, ...choices.oldLines.map((old) => old.line)].includes(chosen.envelopeLine)) {
+      throw new InvalidChangeError('Choose one of the envelope lines shown.');
+    }
+    if (chosen.addressFrom && !inOrder.some((row) => row.id === chosen.addressFrom && row.mailingAddress?.trim())) {
+      throw new InvalidChangeError('Choose one of the addresses shown.');
+    }
+    const home = inOrder.find((row) => (chosen.addressFrom ? row.id === chosen.addressFrom : row.mailingAddress?.trim())) ?? into;
 
     // The merged form can't be sent until someone answers for these people.
     const warnings: string[] = [];
@@ -407,9 +446,21 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
             before: { removed: false },
             after: { removed: true },
           })),
+        { table: 'households', key: intoHouseholdId, label: 'New envelopes', before: into.envelopeNames[0] ?? '', after: line ?? '', asked: true },
+        ...(home !== into ? [{ table: 'households', key: intoHouseholdId, label: 'Mailing address', before: fullAddress(into), after: fullAddress(home) }] : []),
       ],
+      choices,
       depends: [households, everyone],
       async execute(batch) {
+        if (choices.addresses.length > 0 && !chosen.addressFrom) {
+          throw new InvalidChangeError('These households have different addresses. Choose which one to keep.');
+        }
+        await batch.update('households', into, {
+          envelopeNames: withFirstLine(line, ...inOrder.map((row) => row.envelopeNames)),
+          mailingAddress: home.mailingAddress,
+          mailingPlace: home.mailingPlace,
+          apartment: home.apartment,
+        });
         for (const row of moving) await batch.update('guests', row, { householdId: intoHouseholdId });
         for (const row of households) {
           if (row.id !== intoHouseholdId) await batch.update('households', row, { removedAt: new Date() });
@@ -421,6 +472,25 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
   'guest.disable': (tx, input, lock) => planInvitations(tx, input.guestIds, input.weddings, false, lock),
   'guest.enable': (tx, input, lock) => planInvitations(tx, input.guestIds, input.weddings, true, lock),
 };
+
+const sameText = (one: string, other: string): boolean => normalize(one) === normalize(other);
+const fullAddress = (row: HouseholdRow): string =>
+  [row.mailingAddress, row.apartment].map((part) => part?.trim()).filter(Boolean).join(', ');
+
+/** `households` starts with the one the others join. */
+function mergeChoices(households: HouseholdRow[], present: GuestRow[]): MergeChoices {
+  const people = [...present].sort((a, b) => a.firstName.localeCompare(b.firstName));
+  const nameOf = (home: HouseholdRow) => home.label || names(people.filter((row) => row.householdId === home.id)) || 'Household';
+  const newLine = envelopeLine(people);
+  const oldLines = households
+    .flatMap((home) => (home.envelopeNames[0]?.trim() ? [{ line: home.envelopeNames[0].trim(), household: nameOf(home) }] : []))
+    .filter(({ line }, at, all) => line !== newLine && all.findIndex((other) => other.line === line) === at);
+  const addresses = households
+    .filter((home) => home.mailingAddress?.trim())
+    .map((home) => ({ householdId: home.id, household: nameOf(home), address: fullAddress(home) }))
+    .filter(({ address }, at, all) => all.findIndex((other) => sameText(other.address, address)) === at);
+  return { kind: 'merge', oldLines, newLine, addresses: addresses.length > 1 ? addresses : [] };
+}
 
 async function planInvitations(
   tx: Tx,
@@ -488,7 +558,11 @@ function plan(tx: Tx, input: GuestActionInput, lock: boolean): Promise<Plan> {
   return (PLANS[input.action] as (tx: Tx, input: GuestActionInput, lock: boolean) => Promise<Plan>)(tx, input, lock);
 }
 
-const fingerprintOf = (input: GuestActionInput, { depends }: Plan): string => hash([input, depends]);
+/** Without the answers to `choices`, which are given after the preview and checked by the plan itself. */
+function fingerprintOf(input: GuestActionInput, { depends }: Plan): string {
+  const { stayingLine: _a, leavingLine: _b, envelopeLine: _c, addressFrom: _d, ...asked } = input as Record<string, unknown>;
+  return hash([asked, depends]);
+}
 
 async function preview(input: GuestActionInput): Promise<ChangePreview> {
   const checked = normalizeInput(input);
@@ -498,6 +572,7 @@ async function preview(input: GuestActionInput): Promise<ChangePreview> {
       return {
         summary: planned.summary,
         rows: planned.rows,
+        ...(planned.choices && { choices: planned.choices }),
         warnings: planned.rows.length === 0 ? [...planned.warnings, 'Nothing would change.'] : planned.warnings,
         fingerprint: fingerprintOf(checked, planned),
       };
@@ -520,6 +595,7 @@ async function apply(input: GuestActionInput, actor: Actor, fingerprint?: string
   return { ...result, warnings };
 }
 
+const OLD_ADDRESS = 'This changed an address or envelope line when each guest had their own. Edit it on their household instead.';
 const CHANGED_SINCE = 'Something in this change has been edited again since, so it can no longer be undone as a whole.';
 
 /** What undoing the creation of a row means where rows can't be hidden. */
@@ -541,6 +617,7 @@ async function undo(batchId: string, actor: Actor): Promise<ChangeResult> {
       if (logged.some((entry) => entry.action.startsWith('access.'))) {
         throw new InvalidChangeError("Sign-in history can't be undone.");
       }
+      if (logged.some(isOldAddressEdit)) throw new InvalidChangeError(OLD_ADDRESS);
       // Submissions are history and stay. The answers that point to them move back.
       const entries = logged.flatMap((entry) => {
         if (entry.tableName === 'rsvp_submissions') return [];
@@ -587,7 +664,7 @@ async function undo(batchId: string, actor: Actor): Promise<ChangeResult> {
         const unchanged =
           current !== null &&
           !editedSince.has(`${tableName}|${rowKey}`) &&
-          Object.entries(after ?? {}).every(([column, value]) => sameValue(toJson(current[column]), value));
+          Object.entries(after ?? {}).every(([column, value]) => (tableName === 'guests' && MOVED_COLUMNS.includes(column)) || sameValue(toJson(current[column]), value));
         if (!unchanged) throw new StaleChangeError(CHANGED_SINCE);
 
         if (before) await batch.update(tableName, current, fromJson(tableName, before));

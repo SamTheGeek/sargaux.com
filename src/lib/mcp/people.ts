@@ -1,14 +1,14 @@
 /** Guests as the read tools show them. 🤖 test guests never appear anywhere. */
 import { asc, inArray, isNull } from 'drizzle-orm';
 import { getDb, type Tx } from '../../db/client';
-import { events, guests, rsvpAnswers } from '../../db/schema';
+import { events, guests, households, rsvpAnswers } from '../../db/schema';
 import {
   BudgetError, countGuests, countHeads, DEFAULT_ASSUMPTIONS, isInvited, parseAssumptions, PER_WEDDING_RULES,
   type GuestFacts, type Headcounts,
 } from '../budget';
 import { loadFacts, type BudgetFacts } from '../budget/load';
 import { normalize } from '../normalize';
-import type { GuestRow } from '../store/changes';
+import type { GuestRow, HouseholdRow } from '../store/changes';
 import type { Wedding } from '../store/contract';
 import { disabledWeddings, fullName, WEDDINGS } from '../store/snapshot';
 import { isTestGuest } from '../test-guests';
@@ -19,6 +19,7 @@ type AnswerRow = typeof rsvpAnswers.$inferSelect;
 
 export interface Person {
   row: GuestRow;
+  home: HouseholdRow;
   facts: GuestFacts;
   name: string;
   status: Record<Wedding, ReplyStatus>;
@@ -46,6 +47,7 @@ const isTest = (row: GuestRow): boolean => {
 export async function loadPeople(tx: Tx): Promise<People> {
   const input = await loadFacts(tx);
   const rows = await tx.select().from(guests).where(isNull(guests.removedAt)).orderBy(asc(guests.lastName), asc(guests.firstName), asc(guests.id));
+  const homes = new Map((await tx.select().from(households)).map((row) => [row.id, row]));
   const answerRows = await tx.select().from(rsvpAnswers);
   const eventRows = await tx.select().from(events).where(isNull(events.removedAt)).orderBy(asc(events.wedding), asc(events.date), asc(events.id));
   const answers = Map.groupBy(answerRows, (row) => row.guestId);
@@ -59,7 +61,7 @@ export async function loadPeople(tx: Tx): Promise<People> {
       if (facts.invited[wedding] && disabledWeddings(row).includes(wedding)) return 'invitation withdrawn';
       return replyStatus(facts, wedding, eventFacts, own[wedding]?.attending === true);
     };
-    return { row, facts, name: fullName(row), answers: own, status: { nyc: statusFor('nyc'), france: statusFor('france') } };
+    return { row, home: homes.get(row.householdId)!, facts, name: fullName(row), answers: own, status: { nyc: statusFor('nyc'), france: statusFor('france') } };
   });
   return { all, guests: all.filter((person) => !person.row.isStaff), events: eventRows, input };
 }
@@ -93,10 +95,10 @@ export function brief({ row, name, status }: Person) {
   };
 }
 
-export const contactOf = ({ row }: Person) => ({
+export const contactOf = ({ row, home }: Person) => ({
   email: row.email,
-  mailingAddress: row.mailingAddress,
-  apartment: row.apartment,
+  mailingAddress: home.mailingAddress,
+  apartment: home.apartment,
   country: row.country,
 });
 
@@ -121,7 +123,6 @@ export function detail(person: Person, eventRows: People['events']) {
     car: row.car,
     invitationTitle: row.invitationTitle,
     alsoKnownAs: row.aka,
-    envelopeNames: row.envelopeNames,
     notes: row.notes,
     guestWrote: { dietary: row.dietary },
   };

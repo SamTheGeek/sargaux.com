@@ -15,12 +15,12 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { closeDb, connect, type Database } from '../src/db/client';
 
-const SERVER = process.env.TEST_POSTGRES_URL ?? 'postgresql://localhost:5432/postgres';
+export const SERVER = process.env.TEST_POSTGRES_URL ?? 'postgresql://localhost:5432/postgres';
 if (!['localhost', '127.0.0.1'].includes(new URL(SERVER).hostname)) {
   throw new Error('Database tests only run against Postgres on this machine.');
 }
 
-async function onServer(statement: string) {
+export async function onServer(statement: string) {
   const client = new pg.Client({ connectionString: SERVER });
   await client.connect();
   try {

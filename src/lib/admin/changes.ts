@@ -46,6 +46,7 @@ export interface Question {
   summary: string;
   warnings: string[];
   lines: { label: string; before: string; after: string }[];
+  choices?: ChangePreview['choices'];
   /** Send it back to go ahead. */
   code: string;
 }
@@ -66,10 +67,11 @@ function tell(table: string, value: unknown): string {
   return say(value);
 }
 
-export const toQuestion = ({ summary, warnings, rows, fingerprint }: ChangePreview): Question => ({
+export const toQuestion = ({ summary, warnings, rows, choices, fingerprint }: ChangePreview): Question => ({
   summary,
   warnings,
-  lines: rows.map(({ table, label, before, after }) => ({ label, before: tell(table, before), after: tell(table, after) })),
+  lines: rows.filter((row) => !row.asked).map(({ table, label, before, after }) => ({ label, before: tell(table, before), after: tell(table, after) })),
+  choices,
   code: fingerprint,
 });
 

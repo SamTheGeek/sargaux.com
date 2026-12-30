@@ -11,6 +11,8 @@ import { post, RequestError } from './admin-access';
 const flash = document.querySelector<HTMLElement>('#admin-flash')!;
 const errorBox = document.querySelector<HTMLElement>('#admin-error')!;
 const dialog = document.querySelector<HTMLDialogElement>('#admin-confirm')!;
+// Not a submit button, or Enter in a text box would press it.
+dialog.querySelector('[data-cancel]')!.addEventListener('click', () => dialog.close('no'));
 
 // ── Results ─────────────────────────────────────────────────────────────────
 
@@ -78,8 +80,71 @@ if (stored) {
 
 // ── Asking first ────────────────────────────────────────────────────────────
 
-/** True once they choose to go ahead. */
-function ask({ summary, warnings, lines }: Omit<Question, 'code'>, goAhead: string): Promise<boolean> {
+type Choices = NonNullable<Question['choices']>;
+
+/** Built from text, never HTML: names and addresses are whatever somebody typed. */
+function textBox(name: string, label: string, value: string): HTMLElement {
+  const field = element('div', '', 'admin-field');
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'text', id: `ask-${name}`, name, value, autocomplete: 'off', maxLength: 300 });
+  const words = element('label', label) as HTMLLabelElement;
+  words.htmlFor = input.id;
+  field.append(words, input);
+  return field;
+}
+
+function radio(name: string, value: string, text: string, detail: string, checked = false): HTMLElement {
+  const label = element('label', '', 'admin-check admin-option');
+  const input = document.createElement('input');
+  Object.assign(input, { type: 'radio', name, value, required: true, defaultChecked: checked });
+  const words = element('span', text);
+  words.append(element('span', detail, 'admin-detail'));
+  label.append(input, words);
+  return label;
+}
+
+function group(legend: string, ...content: HTMLElement[]): HTMLElement {
+  const box = element('fieldset', '', 'admin-field');
+  box.append(element('legend', legend), ...content);
+  return box;
+}
+
+function questionsFor(choices: Choices): HTMLElement[] {
+  if (choices.kind === 'split') {
+    return [
+      group(
+        'New envelopes',
+        textBox('stayingLine', 'For the people who stay', choices.stayingLine),
+        textBox('leavingLine', 'For the people who move out', choices.leavingLine),
+        element('p', 'Change these if you like. Left empty, a line is worked out from the names.', 'admin-detail')
+      ),
+    ];
+  }
+  const { oldLines, newLine, addresses } = choices;
+  const asked: HTMLElement[] = [];
+  if (oldLines.length > 0) {
+    const old = element('div', '');
+    old.append(
+      element('p', 'What they have now', 'admin-detail'),
+      ...oldLines.map(({ line, household }, i) => radio('envelopeLine', line, line, household, !newLine && i === 0))
+    );
+    const both = element('div', '', 'admin-sides');
+    both.append(old);
+    if (newLine) {
+      const fresh = element('div', '');
+      fresh.append(element('p', 'Worked out again', 'admin-detail'), radio('envelopeLine', newLine, newLine, 'Everyone together', true));
+      both.append(fresh);
+    }
+    asked.push(group('First line on new envelopes', both, element('p', 'They can still log in with the others.', 'admin-detail')));
+  }
+  if (addresses.length > 0) {
+    asked.push(group('Their addresses differ. Which one is right?', ...addresses.map((one) => radio('addressFrom', one.householdId, one.address, one.household))));
+  }
+  return asked;
+}
+
+/** Null when they choose not to go ahead. Otherwise their answers, by name. */
+function ask({ summary, warnings, lines, choices }: Omit<Question, 'code'>, goAhead: string): Promise<Record<string, string> | null> {
   dialog.querySelector('h2')!.textContent = summary;
   dialog.querySelector('.admin-warnings')!.replaceChildren(...warnings.map((warning) => element('li', warning)));
   dialog.querySelector('.admin-changes')!.replaceChildren(
@@ -93,10 +158,12 @@ function ask({ summary, warnings, lines }: Omit<Question, 'code'>, goAhead: stri
       return line;
     })
   );
+  dialog.querySelector('.admin-questions')!.replaceChildren(...(choices ? questionsFor(choices) : []));
   dialog.querySelector<HTMLButtonElement>('button[value="yes"]')!.textContent = goAhead;
   dialog.returnValue = 'no';
   return new Promise((resolve) => {
-    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+    const answers = () => Object.fromEntries([...new FormData(dialog.querySelector('form')!)].map(([name, value]) => [name, String(value)]));
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes' ? answers() : null), { once: true });
     dialog.showModal();
   });
 }
@@ -141,8 +208,9 @@ async function changeRecord(change: RecordChange, goAhead: string): Promise<Chan
 
 async function guestAction(input: GuestActionInput, goAhead: string, to?: string): Promise<void> {
   const { question } = await post<{ question: Question }>('/api/admin/guest-actions/preview', { input });
-  if (!(await ask(question, goAhead))) return;
-  finish('Done.', await post<Changed>('/api/admin/guest-actions/apply', { input, code: question.code }), to);
+  const answers = await ask(question, goAhead);
+  if (!answers) return;
+  finish('Done.', await post<Changed>('/api/admin/guest-actions/apply', { input: { ...input, ...answers }, code: question.code }), to);
 }
 
 async function undoChange(batchId: string): Promise<void> {

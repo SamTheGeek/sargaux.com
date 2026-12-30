@@ -2,7 +2,7 @@
 import { and, desc, eq, inArray, like, lt, max, or, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/client';
 import { admins, auditLog } from '../../db/schema';
-import { isTableName } from '../store/changes';
+import { isOldAddressEdit, isTableName } from '../store/changes';
 import type { Channel } from '../store/contract';
 import { plural } from './format';
 import { rowTitles, screenFor } from './rows';
@@ -87,6 +87,10 @@ const OTHER_LABELS: Record<string, string> = {
   status: 'Status',
   kind: 'Kind',
   receivedVia: 'Told us',
+  // On guests until 3.3.3, so older entries still have them there.
+  envelopeNames: 'Envelope lines',
+  mailingAddress: 'Mailing address',
+  apartment: 'Apartment',
 };
 
 const DATE_FLAGS = new Set(['removedAt', 'disabledNycAt', 'disabledFranceAt']);
@@ -216,6 +220,7 @@ export async function loadHistory({ table, id, before, limit = 30 }: HistoryFilt
         !undoneIds.has(batchId) &&
         !/^(access|import)\./.test(first.action) &&
         shown.length > 0 &&
+        !shown.some(isOldAddressEdit) &&
         shown.every((entry) => isTableName(entry.tableName)),
       undone: undoneIds.has(batchId),
     };

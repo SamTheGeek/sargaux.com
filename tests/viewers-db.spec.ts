@@ -40,10 +40,10 @@ async function setUp(db: Database) {
   const { sam, margaux } = await people(db);
   const events = await addEvents(db);
   const home = await addHousehold(db, [
-    { firstName: 'Odile', lastName: 'Fournel', email: 'odile@example.com', mailingAddress: '1 Rue Inventée', dietary: 'No nuts', groups: ['Neighbors'], notes: SECRET },
+    { firstName: 'Odile', lastName: 'Fournel', email: 'odile@example.com', dietary: 'No nuts', groups: ['Neighbors'], notes: SECRET },
     { firstName: 'Bastien', lastName: 'Fournel' },
     { firstName: 'Lou', lastName: 'Fournel', isBaby: true },
-  ], SECRET);
+  ], SECRET, { mailingAddress: '1 Rue Inventée' });
   const other = await addHousehold(db, [{ firstName: 'Wren', lastName: 'Halloway' }]);
   const crew = await addHousehold(db, [{ firstName: 'Pat', lastName: 'Lens', isStaff: true }, { firstName: 'Robot', lastName: 'One', isTest: true }]);
   const parents = await addHousehold(db, [{ firstName: 'Ines', lastName: 'Vale', email: 'ines@example.com' }]);

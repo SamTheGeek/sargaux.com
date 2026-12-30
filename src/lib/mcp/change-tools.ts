@@ -38,7 +38,7 @@ const asDate = (value: string | undefined) => (value === undefined ? undefined :
 
 /** They decide who can log in, where our emails go, and who is counted and paid for. */
 const PREVIEWED_FIELDS = [
-  'firstName', 'lastName', 'invitationTitle', 'aka', 'envelopeNames', 'email', 'isStaff', 'isChild', 'isBaby', 'isPlusOne',
+  'firstName', 'lastName', 'invitationTitle', 'aka', 'email', 'isStaff', 'isChild', 'isBaby', 'isPlusOne',
 ];
 const GUEST_FIELDS = editableColumns('guests').filter((name) => !['householdId', 'invitedNyc', 'invitedFrance'].includes(name));
 
@@ -59,7 +59,7 @@ function recordSteps(table: EditableTable, ids: string[], summary: string, work:
 const editGuest = changeTool({
   name: 'edit_guest',
   title: 'Edit a guest',
-  description: `Use this to change one guest’s details. Fields: ${GUEST_FIELDS.join(', ')}. Changing any of ${PREVIEWED_FIELDS.join(', ')} takes two calls: the first returns a preview and a code, the second repeats the same input with the code. Someone is at most one of isPlusOne, isChild, isBaby and isStaff: setting one clears the others. roomPaid is the euros they paid us back for their France room. RSVPs, households and invitations have their own tools.`,
+  description: `Use this to change one guest’s details. Fields: ${GUEST_FIELDS.join(', ')}. Changing any of ${PREVIEWED_FIELDS.join(', ')} takes two calls: the first returns a preview and a code, the second repeats the same input with the code. Someone is at most one of isPlusOne, isChild, isBaby and isStaff: setting one clears the others. roomPaid is the euros they paid us back for their France room. The postal address and envelope lines belong to the household: use change_record on households. RSVPs, households and invitations have their own tools.`,
   input: z.strictObject({ guestId: id, values, expectedUpdatedAt, code }),
   async run(input, context) {
     const { guestId, values, expectedUpdatedAt, code } = input;
@@ -125,14 +125,18 @@ const resetRsvp = changeTool({
   run: (input, context) => actionTwoStep(context, 'reset_rsvp', input, { action: 'rsvp.reset', guestIds: input.guestIds, wedding: input.wedding }),
 });
 
+const envelopeText = z.string().max(300).optional();
+
 const splitHousehold = changeTool({
   name: 'split_household',
   title: 'Split a household',
-  description: `Use this to move the chosen people out of a household into a new one together, so each household replies for itself. Everyone keeps their answers. ${TWO_STEPS}`,
+  description: `Use this to move the chosen people out of a household into a new one together, so each household replies for itself. Everyone keeps their answers. Both households get a new first envelope line, worked out from who is in them, and keep the old lines for logging in. The new household gets a copy of the mailing address: ask whether it is right for them. ${TWO_STEPS}`,
   input: z.strictObject({
     householdId: id,
     guestIds: guestIds.describe('Who moves out'),
     label: z.string().max(200).optional().describe('A private name for the new household'),
+    stayingLine: envelopeText.describe('First envelope line for the people who stay. Leave out to have it worked out'),
+    leavingLine: envelopeText.describe('First envelope line for the people who move. Leave out to have it worked out'),
     code,
   }),
   run: (input, context) => {
@@ -144,8 +148,13 @@ const splitHousehold = changeTool({
 const mergeHouseholds = changeTool({
   name: 'merge_households',
   title: 'Merge households',
-  description: `Use this to move everyone from other households into one, so they reply together. Everyone keeps their answers. ${TWO_STEPS}`,
-  input: z.strictObject({ intoHouseholdId: id, householdIds: z.array(id).min(1).max(10), code }),
+  description: `Use this to move everyone from other households into one, so they reply together. Everyone keeps their answers. The preview’s choices list the old envelope lines, a newly worked out one, which is used unless you pass another, and any addresses that differ. Ask Sam or Margaux which they want. To choose, get a new preview with envelopeLine or addressFrom. ${TWO_STEPS}`,
+  input: z.strictObject({
+    intoHouseholdId: id, householdIds: z.array(id).min(1).max(10),
+    envelopeLine: envelopeText.describe('One of the lines in the preview’s choices'),
+    addressFrom: id.optional().describe('The household whose address to keep. Needed when they differ'),
+    code,
+  }),
   run: (input, context) => {
     const { code: _, ...action } = input;
     return actionTwoStep(context, 'merge_households', input, { action: 'household.merge', ...action });
@@ -198,10 +207,16 @@ const addRecord = changeTool({
 const changeRecord = changeTool({
   name: 'change_record',
   title: 'Change a planning record',
-  description: `Use this to change one record other than a guest, including its notes. Only the fields given change. ${EVENT_RULE} Fields by table: ${fieldList(CHANGEABLE)}.`,
-  input: z.strictObject({ table: z.enum(CHANGEABLE), id: z.string().min(1).max(100), values, expectedUpdatedAt }),
-  async run({ table, id, values, expectedUpdatedAt }, { caller }) {
-    return changed(await recordStore.update(table, id, values, caller.actor, asDate(expectedUpdatedAt)));
+  description: `Use this to change one record other than a guest, including its notes. Only the fields given change. A household’s envelopeNames decide who can log in, so changing them takes two calls: the first returns a preview and a code, the second repeats the same input with the code. The first line goes on new envelopes; keep the others, which guests use to log in. ${EVENT_RULE} Fields by table: ${fieldList(CHANGEABLE)}.`,
+  input: z.strictObject({ table: z.enum(CHANGEABLE), id: z.string().min(1).max(100), values, expectedUpdatedAt, code }),
+  async run(input, context) {
+    const { table, id, values, expectedUpdatedAt, code } = input;
+    const work = () => recordStore.update(table, id, values, context.caller.actor, asDate(expectedUpdatedAt));
+    if (table === 'households' && 'envelopeNames' in values) {
+      return twoStep(context, 'change_record', input, recordSteps(table, [id], 'Change this household’s envelope lines.', work));
+    }
+    if (code !== undefined) throw new InvalidChangeError('This change needs no code. Send it without one.');
+    return changed(await work());
   },
 });
 

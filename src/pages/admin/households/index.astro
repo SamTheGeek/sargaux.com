@@ -1,6 +1,7 @@
 ---
 import SearchBox from '../../../components/admin/SearchBox.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { lineIsOff } from '../../../lib/admin/envelopes';
 import { loadPeople, replyLabel } from '../../../lib/admin/people';
 import { listRows, rowTitle } from '../../../lib/admin/rows';
 import { getAdminSession, signInFirst } from '../../../lib/admin/session';
@@ -12,11 +13,30 @@ if (!admin) return signInFirst(Astro);
 
 const members = Map.groupBy(await loadPeople(), (person) => person.household.id);
 const households = await listRows('households');
+const off = households.filter((row) => lineIsOff((row.envelopeNames as string[])[0] ?? '', (members.get(row.id as string) ?? []).map((person) => person.row)));
 ---
 
 <AdminLayout title="Households" section="/admin/households">
   <h1>Households</h1>
   <p>The people who reply together on one RSVP form. Open one to split it, merge it or reply for it.</p>
+  {
+    off.length > 0 && (
+      <details>
+        <summary>Envelope lines to check ({off.length})</summary>
+        <p>The first line names someone who isn’t in the household, or leaves out someone who is. If it was written that way on purpose, leave it.</p>
+        <ul class="admin-list">
+          {off.map((row) => (
+            <li>
+              <span>
+                <a href={editPath('households', row.id as string)}>{(row.envelopeNames as string[])[0]}</a>
+                <span class="admin-detail">{members.get(row.id as string)!.map((person) => person.name).join(', ')}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  }
   <SearchBox list="household-list" label="Search by name or label" count={households.length} />
   <ul class="admin-list" id="household-list">
     {

@@ -381,6 +381,10 @@ test.describe('returning after a rollback', () => {
   const copied: Edit = (tables) => {
     setValues('Guest List', G.ana, { 'Related Guests': [G.ben] })(tables);
     setValues('Guest List', G.cleo, { 'Related Guests': [] })(tables);
+    // The household's address and lines go to each of its people, and Cleo's new household got a copy.
+    for (const id of [G.ana, G.ben, G.cleo]) {
+      setValues('Guest List', id, { 'Mailing Address': { address: '1 Test Street', lat: 1.5 }, 'Envelope Names': 'Ana & Ben Sample' })(tables);
+    }
     setValues('Guest List', G.dov, { 'Events Attending': [], RSVP: 'Declined' })(tables);
     tables['Wedding Timeline'].push([PAGE.monday, { Event: 'Monday', Location: 'France', Date: '2027-05-31', Status: 'Not Started' }]);
     tables['Event Catalog'].push([PAGE.brunch, { 'Event Name': 'Late brunch', 'Event Type': 'Core', Wedding: 'France', Day: [PAGE.monday], 'Event Date': '2027-05-31', 'Show on Website': true }]);

@@ -4,11 +4,13 @@ import PeopleActions from '../../../components/admin/PeopleActions.astro';
 import RecordForm from '../../../components/admin/RecordForm.astro';
 import SubmissionList from '../../../components/admin/SubmissionList.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { lineIsOff, suggestedLine } from '../../../lib/admin/envelopes';
 import { loadHistory } from '../../../lib/admin/history';
 import { invitedWeddings, loadPeople, loadSubmissions, replyLabel } from '../../../lib/admin/people';
 import { getRow, householdLabels } from '../../../lib/admin/rows';
 import { getAdminSession, signInFirst } from '../../../lib/admin/session';
 import { editPath, WEDDING_LABEL } from '../../../lib/admin/tables';
+import { withFirstLine } from '../../../lib/envelope-line';
 import { WEDDINGS } from '../../../lib/store/snapshot';
 
 const admin = await getAdminSession(Astro);
@@ -22,6 +24,8 @@ const submissions = await loadSubmissions(people);
 const history = row ? await loadHistory({ table: 'households', id, limit: 10 }) : [];
 const labels = row ? await householdLabels() : new Map<string, string>();
 const title = row ? (row.label as string) || people.map((person) => person.name).join(', ') || 'Empty household' : 'Household not found';
+const envelopeLines = (row?.envelopeNames ?? []) as string[];
+const suggested = suggestedLine(people.map((person) => person.row));
 const weddings = WEDDINGS.filter((wedding) => people.some((person) => invitedWeddings(person).includes(wedding)));
 ---
 
@@ -84,6 +88,25 @@ const weddings = WEDDINGS.filter((wedding) => people.some((person) => invitedWed
         <SubmissionList submissions={submissions} />
 
         <h2>Details</h2>
+        {suggested && suggested !== envelopeLines[0] && !row.removedAt && (
+          <>
+            {lineIsOff(envelopeLines[0] ?? '', people.map((person) => person.row)) && <p>The first envelope line doesn’t match the people here.</p>}
+            <p>
+              Worked out from the names: <strong>{suggested}</strong>{' '}
+              <button
+                type="button"
+                class="btn btn-outline admin-small"
+                data-record-op="update"
+                data-table="households"
+                data-id={id}
+                data-updated={(row.updatedAt as Date).toISOString()}
+                data-values={JSON.stringify({ envelopeNames: withFirstLine(suggested, envelopeLines) })}
+              >
+                Use on new envelopes
+              </button>
+            </p>
+          </>
+        )}
         <RecordForm table="households" row={row} />
 
         <h2>History</h2>

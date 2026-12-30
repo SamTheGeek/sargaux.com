@@ -153,7 +153,6 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       if (!isMailStatus(value)) throw new Error(`Unknown "${column}" value "${value}" on ${where(row)}.`);
       return value;
     };
-    const place = prop(row, 'Mailing Address', 'place').place;
     const fullName = `${text(row, 'First Name')} ${text(row, 'Last Name')}`;
     return {
       id: row.id,
@@ -162,13 +161,9 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       lastName: text(row, 'Last Name'),
       invitationTitle: text(row, 'Name of Guest'),
       aka: lines(row, 'Also Known As'),
-      envelopeNames: lines(row, 'Envelope Names'),
       groups: multi(row, 'Group'),
       email: prop(row, 'Guest Email', 'email').email,
       country: select(row, 'Country'),
-      mailingAddress: place ? (place.address ?? place.name ?? null) : null,
-      mailingPlace: place,
-      apartment: textOrNull(row, 'Apartment Nº'),
       car: textOrNull(row, 'Car'),
       dietary: textOrNull(row, 'Dietary Needs'),
       ...oneKind({ isPlusOne: checked(row, '+1'), isChild: checked(row, 'Is Child'), isBaby: checked(row, 'Is Baby') }),
@@ -386,6 +381,28 @@ export function mapExport(data: NotionExport, files: MatchedFile[], correctionsF
       const stayed = guestList.find((guest) => guest.householdId === sentFrom && householdOf.get(guest.id!) === sentFrom);
       if (stayed) submission.submitterId = stayed.id!;
       else submission.sentFrom = sentFrom;
+    }
+  }
+
+  // ── Addresses ─────────────────────────────────────────────────────────────
+  // Notion keeps them on each guest. Here the household has one, once everyone is where they belong.
+  const rowOf = new Map(guestRows.map((row) => [row.id, row]));
+  for (const household of householdList) {
+    const everyone = guestList.filter((guest) => guest.householdId === household.id);
+    const present = everyone.filter((guest) => !guest.removedAt);
+    const rows = (present.length ? present : everyone).map((guest) => rowOf.get(guest.id!)!);
+    const homes = rows.flatMap((row) => {
+      const place = prop(row, 'Mailing Address', 'place').place;
+      const address = place?.address ?? place?.name ?? null;
+      return address ? [{ address, place, apartment: textOrNull(row, 'Apartment Nº') }] : [];
+    });
+    const apartments = rows.flatMap((row) => textOrNull(row, 'Apartment Nº') ?? []);
+    household.mailingAddress = homes[0]?.address ?? null;
+    household.mailingPlace = homes[0]?.place ?? null;
+    household.apartment = homes.find((home) => home.address === homes[0].address && home.apartment)?.apartment ?? (homes.length ? null : (apartments[0] ?? null));
+    household.envelopeNames = [...new Set(rows.flatMap((row) => lines(row, 'Envelope Names')))];
+    if (new Set(homes.map((home) => home.address)).size > 1 || new Set(apartments).size > 1) {
+      remarks.push(`The people in household ${household.id} have different addresses in Notion. Kept the first: ${rows.map((row) => row.id).join(', ')}.`);
     }
   }
 

@@ -81,8 +81,8 @@ const SPECS: TableSpec[] = [
     table: schema.guests,
     fields: {
       'Name of Guest': 'invitationTitle', 'First Name': 'firstName', 'Last Name': 'lastName', 'Also Known As': joined('aka'),
-      'Envelope Names': joined('envelopeNames'), Group: 'groups', 'Guest Email': 'email', Country: 'country',
-      'Mailing Address': 'mailingPlace', 'Apartment Nº': 'apartment', Car: 'car', 'Dietary Needs': 'dietary', '+1': 'isPlusOne',
+      Group: 'groups', 'Guest Email': 'email', Country: 'country',
+      Car: 'car', 'Dietary Needs': 'dietary', '+1': 'isPlusOne',
       'Is Child': 'isChild', 'Is Baby': 'isBaby', 'NYC Invite Sent': 'mailStatusNyc', 'France Save the Date Sent': 'mailStatusFrance',
       'NYC Thank You Sent': 'thankYouSentNyc', 'France Thank You Sent': 'thankYouSentFrance', RSVP: 'notionRsvpStatus',
     },
@@ -285,6 +285,29 @@ export async function verifyImport(db: Executor, data: NotionExport, kept: Reado
   for (const guest of storedGuests.values()) {
     homes.compared++;
     if (!livingHomes.has(guest.householdId)) homes.mismatches.push(`${guest.id} is in a hidden household`);
+  }
+
+  // Each guest has an address in Notion, each household one here. So it must be one of theirs, and nobody's envelope line may be lost.
+  const addresses = check('households: addresses and envelope lines');
+  const storedHomes = new Map((await db.select().from(schema.households)).map((row) => [row.id, row]));
+  for (const [id, members] of Map.groupBy(guests.filter((row) => storedGuests.has(row.id)), (row) => storedGuests.get(row.id)!.householdId)) {
+    const home = storedHomes.get(id)!;
+    if (isKept(schema.households, id) || members.some((row) => isKept(schema.guests, row.id))) {
+      addresses.skipped++;
+      continue;
+    }
+    const places = members.map((row) => raw(row, 'Mailing Address')).filter((place) => place !== '');
+    const oneOf = (what: string, options: unknown[], found: unknown) =>
+      compare(addresses, `${id} ${what}`, true, options.length ? options.some((option) => same(option, found)) : found === null);
+    oneOf('Mailing Address', places, home.mailingPlace);
+    const flats = members.map((row) => raw(row, 'Apartment Nº')).filter((flat) => flat !== '');
+    if (home.apartment !== null) oneOf('Apartment Nº', flats, home.apartment);
+    else if (flats.length && !places.length) addresses.mismatches.push(`${id}: the apartment is missing`);
+    for (const row of members) {
+      for (const line of String(raw(row, 'Envelope Names')).split('\n').filter((text) => text.trim())) {
+        compare(addresses, `${row.id} Envelope Names`, true, home.envelopeNames.some((stored) => stored.trim() === line.trim()));
+      }
+    }
   }
 
   // ── Links, from both ends ─────────────────────────────────────────────────

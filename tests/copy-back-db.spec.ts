@@ -36,9 +36,9 @@ async function copy(db: Database) {
 type GuestInput = Partial<typeof s.guests.$inferInsert> & { firstName: string };
 
 /** A household as the importer leaves it. The copy fills in Notion's side. */
-async function household(db: Database, members: GuestInput[], at = IMPORTED) {
+async function household(db: Database, members: GuestInput[], at = IMPORTED, address: Partial<typeof s.households.$inferInsert> = {}) {
   const stamps = { createdAt: at, updatedAt: at };
-  const [home] = await db.insert(s.households).values(stamps).returning();
+  const [home] = await db.insert(s.households).values({ ...stamps, ...address }).returning();
   return db
     .insert(s.guests)
     .values(members.map((member) => ({ lastName: 'Marlowe', invitedNyc: true, invitedFrance: true, householdId: home.id, ...stamps, ...member })))
@@ -271,7 +271,7 @@ test('a withdrawn invitation leaves the reply and the invitations, and a removed
 test('new guests and events get pages, and every link uses the new IDs', async ({ db }) => {
   const [day] = await db.insert(s.days).values({ wedding: 'france', name: 'Saturday', date: '2027-05-29' }).returning();
   const [party] = await db.insert(s.events).values({ wedding: 'france', name: 'Pool party', dayId: day.id, showOnWebsite: true }).returning();
-  const [ana, ben] = await household(db, [{ firstName: 'Ana', mailingAddress: '1 Rue Inventée' }, { firstName: 'Ben', isPlusOne: true }], LATER);
+  const [ana, ben] = await household(db, [{ firstName: 'Ana' }, { firstName: 'Ben', isPlusOne: true }], LATER, { mailingAddress: '1 Rue Inventée' });
   await reply(db, [ana, ben], [ana, ben], [party.id]);
 
   const planned = await copy(db);

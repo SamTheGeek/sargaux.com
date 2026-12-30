@@ -8,8 +8,8 @@ export type NewGuest = Omit<typeof guests.$inferInsert, 'householdId'>;
 
 type NewEvent = typeof events.$inferInsert;
 
-export async function addHousehold(db: Database, people: NewGuest[], label = '') {
-  const [household] = await db.insert(households).values({ label }).returning();
+export async function addHousehold(db: Database, people: NewGuest[], label = '', home: Partial<typeof households.$inferInsert> = {}) {
+  const [household] = await db.insert(households).values({ label, ...home }).returning();
   const rows = [];
   // One at a time, so the order is known.
   for (const person of people) {

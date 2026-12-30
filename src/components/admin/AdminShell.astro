@@ -60,9 +60,12 @@ const more = shown.filter(([, href]) => isUnderMore(href));
   <h2 id="admin-confirm-summary"></h2>
   <ul class="admin-warnings"></ul>
   <ul class="admin-changes"></ul>
-  <form method="dialog" class="admin-actions">
-    <button class="btn btn-outline" value="no">Cancel</button>
-    <button class="btn btn-primary" value="yes">Continue</button>
+  <form method="dialog">
+    <div class="admin-questions"></div>
+    <div class="admin-actions">
+      <button type="button" class="btn btn-outline" data-cancel>Cancel</button>
+      <button class="btn btn-primary" value="yes">Continue</button>
+    </div>
   </form>
 </dialog>
 

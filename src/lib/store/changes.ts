@@ -6,7 +6,7 @@
  * the property names from `src/db/schema.ts` (`firstName`, not `first_name`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { and, asc, eq, inArray, isNull, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { getDb, type Executor, type Tx } from '../../db/client';
 import * as schema from '../../db/schema';
@@ -51,6 +51,11 @@ export const TABLES = {
   seating_tables: info(schema.seatingTables),
   seats: info(schema.seats),
 } satisfies Record<string, TableInfo>;
+
+/** Belonged to each guest until 3.3.3, and to the household since. Older history still has them on guests. */
+export const MOVED_COLUMNS = ['mailingAddress', 'mailingPlace', 'apartment', 'envelopeNames'];
+export const isOldAddressEdit = (entry: { tableName: string; before: Row | null }): boolean =>
+  entry.tableName === 'guests' && Object.keys(entry.before ?? {}).some((column) => MOVED_COLUMNS.includes(column));
 
 export type TableName = keyof typeof TABLES;
 
@@ -155,6 +160,8 @@ export class ChangeBatch {
       }
     }
     await this.noteBudget(name, Object.keys(changed));
+    // The triggers from migration 0012 leave the addresses to us. Goes with them in 0013.
+    if (name === 'guests' && 'householdId' in changed) await this.tx.execute(sql`select set_config('sargaux.moves_addresses', 'on', true)`);
 
     // Always later than the last edit, even within one millisecond, because
     // `expectedUpdatedAt` compares it.
