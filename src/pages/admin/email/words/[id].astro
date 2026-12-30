@@ -17,10 +17,12 @@ const LANGUAGES = { en: 'English', fr: 'French' };
 const FRENCH = { ready: 'Ready', check: 'To check', needed: 'Not written yet' };
 const placeholders = found ? await placeholdersFor(found.text) : [];
 const changed = found ? (['en', 'fr'] as const).filter((lang) => found.text[lang] !== found.next[lang]) : [];
+const statusChanged = Boolean(found && found.text.frenchStatus !== found.next.frenchStatus);
+const previewLangs = found ? (['en', 'fr'] as const).filter((lang) => changed.includes(lang) || (lang === 'fr' && statusChanged)) : [];
 const shown = (lang: 'en' | 'fr', words: string) => previewHtml(words, found!.text.rich, valuesIn(lang, placeholders));
 const sample = sampleFor(found?.text.key ?? '');
 const emails = await Promise.all(
-  changed.map(async (lang) => ({ lang, ...(await sampleEmail(sample, lang, found!.saved)).compose('Odile Fournel') }))
+  previewLangs.map(async (lang) => ({ lang, ...(await sampleEmail(sample, lang, found!.saved)).compose('Odile Fournel') }))
 );
 ---
 
@@ -43,7 +45,13 @@ const emails = await Promise.all(
             <div class="admin-preview" lang={lang} set:html={shown(lang, found.next[lang])} />
           </>
         ))}
-        {found.text.frenchStatus !== found.next.frenchStatus && (
+        {statusChanged && !changed.includes('fr') && (
+          <>
+            <h2>{LANGUAGES.fr}</h2>
+            <div class="admin-preview" lang="fr" set:html={shown('fr', found.next.fr)} />
+          </>
+        )}
+        {statusChanged && (
           <p>
             The French changes from “{FRENCH[found.text.frenchStatus]}” to “{FRENCH[found.next.frenchStatus]}”.
           </p>
