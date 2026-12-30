@@ -1,7 +1,7 @@
 {
   "name": "sargaux.com",
   "type": "module",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "scripts": {
     "predev": "node scripts/check-node-version.mjs",
     "dev": "astro dev",
@@ -29,40 +29,39 @@
     "db:import": "tsx scripts/import-notion-export.ts"
   },
   "dependencies": {
-    "@astrojs/netlify": "^8.2.15",
-    "@astrojs/node": "^11.2.0",
-    "@netlify/blobs": "^11.1.12",
-    "@notionhq/client": "^5.34.0",
+    "@astrojs/netlify": "^8.3.1",
+    "@astrojs/node": "^11.2.3",
+    "@netlify/blobs": "^11.1.15",
+    "@notionhq/client": "^5.35.2",
     "@simplewebauthn/browser": "^14.2.0",
     "@simplewebauthn/server": "^14.2.1",
-    "astro": "^7.5.0",
+    "astro": "^7.5.4",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1",
-    "resend": "^6.42.0"
+    "resend": "^6.51.2"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@axe-core/playwright": "^4.14.1",
-    "@netlify/edge-functions": "^4.0.4",
-    "@netlify/functions": "^6.2.0",
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^24.19.4",
+    "@netlify/edge-functions": "^5.1.1",
+    "@netlify/functions": "^7.1.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "aws4fetch": "1.0.20",
     "axe-core": "^4.14.1",
     "chrome-launcher": "1.2.3",
     "drizzle-kit": "^0.31.11",
     "exceljs": "^4.4.0",
-    "lighthouse": "13.7.0",
-    "node-gyp": "^13.1.0",
-    "sharp": "^0.35.5",
-    "tsx": "^4.23.15",
+    "lighthouse": "13.9.1",
+    "node-gyp": "^13.2.0",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.18",
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "@opentelemetry/core": "2.9.0",
     "brace-expansion": "^5.0.12",
-    "sharp": "^0.35.5",
+    "sharp": "$sharp",
     "unstorage": {
       "@netlify/blobs": "$@netlify/blobs"
     },

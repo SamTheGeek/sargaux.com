@@ -66,7 +66,14 @@ The website source code (HTML, CSS, JavaScript) is licensed under **Creative Com
 - `@astrojs/check` peer-requires `^5 || ^6`, and the Netlify bundler's `ts-api-utils` (via `@netlify/zip-it-and-ship-it` → `precinct` → `@typescript-eslint/typescript-estree`) reads compiler internals that no longer exist. Both `astro build` and `astro check` fail at config load with `Cannot read properties of undefined (reading 'Intrinsic')`.
 - Microsoft explicitly lists **Astro** (with Vue, Svelte, MDX, Angular) among the ecosystems that must stay on 6.x, and plans the replacement API for **7.1** (reported for ~October 2026).
 
-`.github/dependabot.yml` ignores `typescript` `7.0.x` — scoped to 7.0 deliberately, so 7.1 still gets proposed when it ships. Re-evaluate then, and verify with `npm run build`, not `tsc` alone, since the failure is in config loading rather than type-checking.
+7.1 has shipped and is still blocked: `@astrojs/check` peer-requires `^5 || ^6`, so `npm ci` fails with `ERESOLVE`. `.github/dependabot.yml` therefore ignores `typescript` `>=7`, and **Dependabot will never propose it**. Try again once `npm view @astrojs/check peerDependencies` allows 7, and verify with `npm run build` and `npm run typecheck`, not `tsc` alone.
+
+### Dependency updates
+
+Dependabot opens one PR per ecosystem each week (npm, GitHub Actions), plus one for security fixes, and `dependabot-automerge.yml` turns on auto-merge. The `main` ruleset then merges it once every required check passes.
+
+- **One package that can't be installed blocks the whole group.** Ignore it in `.github/dependabot.yml`, with a comment saying when to take the entry out.
+- **Never repeat a direct dependency's version under `overrides`.** Write `"$name"`. `sharp` had its version in both places, so changing one failed with `EOVERRIDE` and Dependabot never proposed it.
 
 ## Environment Setup
 
