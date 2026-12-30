@@ -8,11 +8,12 @@
  */
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { getDb, runWithDb, type Executor } from '../../db/client';
-import { admins, pendingChanges, siteText } from '../../db/schema';
-import type { SavedText } from '../../content/site-text';
+import { admins, pendingChanges } from '../../db/schema';
+import { withSaved } from '../../content/site-text';
 import { hash } from '../store/changes';
 import type { Actor, AdminSession, ChangeResult } from '../store/contract';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
+import { lockAssistantEdits, savedText } from '../store/outside-links';
 import { recordStore } from '../store/records';
 import { settleText } from '../store/site-text';
 import { clearSnapshot } from '../store/snapshot-cache';
@@ -57,17 +58,25 @@ async function read(row: Waiting) {
   const text = await loadText(key);
   if (!text) return null;
   const stale = textFingerprint(text) !== row.fingerprint;
+  const next = { ...text, ...(stale ? values : settleText(wordsOf(text), values)) } as SiteText;
+  const { key: _, ...words } = wordsOf(next);
+  /** The site's saved text as it would be with the suggestion in it. */
+  const saved = { ...(await savedText(getDb())), [key]: words };
   return {
     id: row.codeHash,
     channel: row.channel,
     createdAt: row.createdAt,
     text,
     values,
-    next: { ...text, ...(stale ? values : settleText(wordsOf(text), values)) } as SiteText,
+    next,
+    saved,
     /** Somebody edited the text since, so the suggestion no longer fits. */
     stale,
-    /** What the passkey signs: these words, in place of those. */
-    subject: `email-words:${row.codeHash}:${hash([row.input, row.fingerprint])}`,
+    /**
+     * What the passkey signs: these words, in place of those, and the emails they
+     * make. Without the emails, a deadline the words mention could change unseen.
+     */
+    subject: `email-words:${row.codeHash}:${hash([row.input, row.fingerprint, withSaved(saved).emails])}`,
   };
 }
 export type Suggestion = NonNullable<Awaited<ReturnType<typeof read>>>;
@@ -91,16 +100,11 @@ async function find(db: Executor, id: unknown, lock = false): Promise<Suggestion
 }
 export const loadSuggestion = (id: unknown) => find(getDb(), id);
 
-/** The site's saved text as it would be with the suggestion in it. */
-export async function savedWith({ next }: Suggestion): Promise<SavedText> {
-  const rows = await getDb().select().from(siteText);
-  return Object.fromEntries([...rows, next].map(({ key, en, fr, frenchStatus }) => [key, { en, fr, frenchStatus }]));
-}
-
 /** Call only after `verifyConfirm` accepted `subject`. */
 export async function approveWords(id: string, subject: string, admin: AdminSession): Promise<ChangeResult> {
   const result = await getDb().transaction((tx) =>
     runWithDb(tx, async () => {
+      await lockAssistantEdits(tx);
       const suggestion = await find(tx, id, true);
       if (!suggestion || suggestion.stale || suggestion.subject !== subject) throw new StaleChangeError();
       await tx.update(pendingChanges).set({ appliedAt: new Date() }).where(eq(pendingChanges.codeHash, id));

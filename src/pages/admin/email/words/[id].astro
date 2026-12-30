@@ -2,7 +2,7 @@
 /** New words for an automatic email, suggested by an assistant, to approve with a passkey. */
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import { sampleEmail, sampleFor, SAMPLES } from '../../../../lib/admin/automatic-emails';
-import { loadSuggestion, savedWith } from '../../../../lib/admin/email-words';
+import { loadSuggestion } from '../../../../lib/admin/email-words';
 import { getAdminSession, signInFirst } from '../../../../lib/admin/session';
 import { previewHtml } from '../../../../lib/admin/text-preview';
 import { placeholdersFor, valuesIn } from '../../../../lib/admin/texts';
@@ -19,9 +19,8 @@ const placeholders = found ? await placeholdersFor(found.text) : [];
 const changed = found ? (['en', 'fr'] as const).filter((lang) => found.text[lang] !== found.next[lang]) : [];
 const shown = (lang: 'en' | 'fr', words: string) => previewHtml(words, found!.text.rich, valuesIn(lang, placeholders));
 const sample = sampleFor(found?.text.key ?? '');
-const saved = found && (await savedWith(found));
 const emails = await Promise.all(
-  (saved ? changed : []).map(async (lang) => ({ lang, ...(await sampleEmail(sample, lang, saved!)).compose('Odile Fournel') }))
+  changed.map(async (lang) => ({ lang, ...(await sampleEmail(sample, lang, found!.saved)).compose('Odile Fournel') }))
 );
 ---
 

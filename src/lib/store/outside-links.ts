@@ -46,7 +46,7 @@ export function outsideAddresses(saved: SavedText): Set<string> {
   return found;
 }
 
-async function savedText(db: Executor): Promise<SavedText> {
+export async function savedText(db: Executor): Promise<SavedText> {
   const rows = await db.select({ key: siteText.key, en: siteText.en, fr: siteText.fr, frenchStatus: siteText.frenchStatus }).from(siteText);
   return Object.fromEntries(rows.map(({ key, ...text }) => [key, text]));
 }
@@ -57,13 +57,16 @@ export async function changesEmails(db: Executor, key: string, next: SavedEntry)
   return JSON.stringify(withSaved(saved).emails) !== JSON.stringify(withSaved({ ...saved, [key]: next }).emails);
 }
 
+/** Assistants' edits to the site's text wait for each other here, and for an approval of theirs. */
+export const lockAssistantEdits = (db: Executor) => db.execute(sql`select pg_advisory_xact_lock(hashtext('site_text_links'))`);
+
 /**
  * Refuses an edit that adds an address the site doesn't have. It looks at the whole
  * site, since a deadline is filled into other texts. Inside a transaction, assistants'
  * edits wait for each other here, so two can't each add half of one.
  */
 export async function refuseNewAddress(db: Executor, key: string, next: SavedEntry): Promise<void> {
-  await db.execute(sql`select pg_advisory_xact_lock(hashtext('site_text_links'))`);
+  await lockAssistantEdits(db);
   const saved = await savedText(db);
   const known = outsideAddresses(saved);
   if ([...outsideAddresses({ ...saved, [key]: next })].some((address) => !known.has(address))) {
