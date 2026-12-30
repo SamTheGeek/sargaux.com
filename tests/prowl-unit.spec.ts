@@ -134,6 +134,7 @@ test.describe('Prowl: sending', () => {
 
   const failures: [string, (init?: RequestInit) => Promise<Response>, number, string][] = [
     ['a refused key inside a 200', answer(200, { status: 'error', error: 'invalid_api_key' }), 1, 'invalid_api_key'],
+    ['a server error inside a 200', answer(200, { status: 'error', error: 'server_error' }), 2, 'server_error'],
     ['a 4xx', answer(429), 1, 'HTTP 429'],
     ['a 5xx', answer(500), 2, 'HTTP 500'],
     ['a timeout', hang, 2, 'TimeoutError'],

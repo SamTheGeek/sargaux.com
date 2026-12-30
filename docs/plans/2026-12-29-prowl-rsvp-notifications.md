@@ -76,7 +76,7 @@ either backend.
    still in flight.
 
 **A Prowl problem must never affect the guest.** Each try stops after 2.5 seconds. A network error,
-timeout or 5xx gets one retry, so the worst case is about 5 seconds, partly hidden by the email sending.
+timeout, 5xx or `server_error` gets one retry, so the worst case is about 5 seconds, partly hidden by the email sending.
 After that it is logged and dropped. The RSVP is already saved and shows in `/admin/rsvps`.
 
 Three details that are easy to get wrong:

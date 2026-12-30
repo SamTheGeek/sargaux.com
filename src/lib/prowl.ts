@@ -100,10 +100,14 @@ export async function sendProwl(
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (response.ok) {
-        // Prowl answers 200 even when it refused the key.
+        // Prowl answers 200 even when it refused the key or failed to deliver.
         const answer = (await response.json()) as { notifications?: { status?: string; error?: string }[] };
         const result = answer.notifications?.[0];
         if (result?.status === 'sent') return true;
+        if (result?.error === 'server_error') {
+          problem = 'server_error';
+          continue;
+        }
         problem = result?.error === 'invalid_api_key' ? 'invalid_api_key' : 'not sent';
         break;
       }
