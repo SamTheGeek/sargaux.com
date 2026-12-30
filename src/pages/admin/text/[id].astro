@@ -2,7 +2,7 @@
 /** One text, in both languages, with a preview. */
 import HistoryList from '../../../components/admin/HistoryList.astro';
 import Placeholders from '../../../components/admin/Placeholders.astro';
-import { TEXT_BY_KEY } from '../../../content/text-names';
+import { EMAILS_PAGE, TEXT_BY_KEY } from '../../../content/text-names';
 import { placeholdersIn } from '../../../content/text-values';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { loadHistory } from '../../../lib/admin/history';
@@ -38,6 +38,7 @@ const rows = text?.rich ? Math.min(14, 3 + Math.ceil(Math.max(text.en.length, te
   {
     text && (
       <>
+        {text.page === EMAILS_PAGE && <p><a href="/admin/text/emails">See the whole email</a></p>}
         {text.englishOnly && <p>This one is in English for everyone.</p>}
         {isTime && (
           <p class="admin-notice">
@@ -51,7 +52,7 @@ const rows = text?.rich ? Math.min(14, 3 + Math.ceil(Math.max(text.en.length, te
               <div class="admin-field" data-field={lang} data-kind="long" data-values={JSON.stringify(values)}>
                 <label for={`field-${lang}`}>{label}</label>
                 <textarea id={`field-${lang}`} lang={lang} rows={rows} spellcheck="true" set:text={written[lang]} />
-                <p class="admin-detail" id={`preview-${lang}-label`}>On the site</p>
+                <p class="admin-detail" id={`preview-${lang}-label`}>{text.page === EMAILS_PAGE ? 'In the email' : 'On the site'}</p>
                 <div class="admin-preview" lang={lang} role="group" aria-labelledby={`preview-${lang}-label`} set:html={previewHtml(written[lang] || text.en, text.rich, values)} />
               </div>
             );

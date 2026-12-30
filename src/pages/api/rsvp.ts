@@ -23,13 +23,14 @@ import {
   getGuestById,
   getGuestByIdUncached,
   getRsvpParty,
+  getSiteTextOrExported,
   HOUSEHOLD_CHANGED_MESSAGE,
   InvalidChangeError,
   StaleChangeError,
 } from '../../lib/store';
 import { isEnabled, features } from '../../config/features';
 import { sendToGuests, withRecipient } from '../../lib/email';
-import { rsvpConfirmation, type EventInfo } from '../../lib/email-templates';
+import { emailLanguage, rsvpConfirmation } from '../../lib/email-templates';
 import { generateToken } from '../../lib/calendar';
 import { generateAndStoreICSForGuest } from '../../lib/ics-generator';
 import { normalize } from '../../lib/normalize';
@@ -37,6 +38,7 @@ import { verifyAdminBearer } from '../../lib/admin-auth';
 import { rsvpMaintenanceResponse } from '../../lib/rsvp-maintenance';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../lib/rate-limit';
 import { readRsvpBody } from '../../lib/rsvp-body';
+import type { EventRecord } from '../../types';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 /** Hard cap on JSON-serialized `details` blob to prevent oversized Notion writes. */
@@ -421,17 +423,18 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
     console.error('ICS regeneration after RSVP failed (non-fatal):', err);
   }
 
-  if (isEnabled('global.emailEnabled') && sendConfirmation) {
+  // New York's RSVPs are closed, and there is no email for them.
+  if (isEnabled('global.emailEnabled') && sendConfirmation && body.event === 'france') {
     const recipients = Array.from(
       partyContacts
         .filter((guest) => guest.email)
         .reduce((map, guest) => {
           const key = guest.email!.toLowerCase();
           if (!map.has(key)) {
-            map.set(key, { id: guest.id, email: guest.email!, name: guest.name });
+            map.set(key, { id: guest.id, email: guest.email!, name: guest.name, country: partyById.get(guest.id)?.country });
           }
           return map;
-        }, new Map<string, { id: string; email: string; name: string }>())
+        }, new Map<string, { id: string; email: string; name: string; country?: string | null }>())
         .values()
     );
 
@@ -443,25 +446,21 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
           .map((g: { name: string }) => g.name)
           .join(', ');
 
-        let coreEvents: EventInfo[] | undefined;
-        let optionalEvents: EventInfo[] | undefined;
+        let coreEvents: EventRecord[] | undefined;
+        let optionalEvents: EventRecord[] | undefined;
         const attendingEventIds = new Set(body.eventsAttending ?? []);
         if (attendingEventIds.size > 0) {
           try {
             const allEvents = await getGuestEvents(guestId);
             const attended = allEvents.filter((e) => attendingEventIds.has(e.id));
-            coreEvents = attended
-              .filter((e) => e.type === 'Core')
-              .map((e): EventInfo => ({ name: e.name, time: e.time, location: e.location }));
-            optionalEvents = attended
-              .filter((e) => e.type === 'Optional')
-              .map((e): EventInfo => ({ name: e.name, time: e.time, location: e.location }));
+            coreEvents = attended.filter((e) => e.type === 'Core');
+            optionalEvents = attended.filter((e) => e.type === 'Optional');
           } catch (err) {
             console.error('Failed to fetch event names for confirmation email:', err);
           }
         }
 
-        const updateUrl = `https://sargaux.com/${body.event}/rsvp`;
+        const texts = (await getSiteTextOrExported()).emails;
         await sendToGuests(recipients, (recipient) => {
           // Calendar links are per-guest capability URLs whose ICS holds only
           // that guest's attending events — each recipient must get their own,
@@ -476,13 +475,13 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
 
           const template = rsvpConfirmation({
             guestName: recipient.name,
-            event: body.event,
+            texts,
+            lang: emailLanguage('confirmation', texts, recipient.country),
             attending,
             guestsAttending: guestsAttendingStr,
             coreEvents,
             optionalEvents,
             dietary: body.dietary,
-            updateUrl,
             calendarUrl,
           });
 

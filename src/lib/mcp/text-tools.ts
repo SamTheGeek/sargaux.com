@@ -7,11 +7,11 @@ import { TEXT_ENTRIES } from '../../content/text-names';
 import { placeholdersIn } from '../../content/text-values';
 import { getDb } from '../../db/client';
 import { frenchToDo, isTimeOrDate, loadText, loadTexts, placeholdersFor, type SiteText } from '../admin/texts';
+import { suggestWords, textFingerprint, wordsOf } from '../admin/email-words';
 import { textTitle } from '../admin/tables';
 import { normalize } from '../normalize';
-import { hash } from '../store/changes';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
-import { refuseNewAddress } from '../store/outside-links';
+import { changesEmails, refuseNewAddress } from '../store/outside-links';
 import { recordStore } from '../store/records';
 import { settleText } from '../store/site-text';
 import { page, paged, search } from './inputs';
@@ -72,6 +72,7 @@ export const editSiteText = changeTool({
   name: 'edit_site_text',
   title: 'Edit website text',
   description: `Use this to change one text on the wedding website. Every guest sees it as soon as it is saved. Takes two calls: the first returns the text before and after with a code and changes nothing. Show both to the person, then repeat the same input with the code once they agree.
+Words the automatic emails use (page "Automatic emails", or a deadline one mentions) work differently: one call saves a suggestion, which changes nothing, and returns an approvalPage. Give the person that link and ask them to open it in a browser tab, where Sam or Margaux approves it with a passkey. You can't approve it, and until then never say the email has changed.
 Give only the languages that change. Never change French nobody asked about.
 When the English changes, always bring up the French. If it is simple (a label, a button, or one short factual sentence), offer a translation, show it, and use it only if they agree. Match the site: "vous", and the words nearby texts use. For anything else (several sentences, humor, feeling, idiom, or instructions guests must follow), ask them for the French, and don't draft it unless they ask. If they don't have it yet, save only the English; the French stays and is marked to check.
 frenchFrom says who wrote the French: "person" only if they gave you those exact words, otherwise "assistant", even if they agreed to it. Yours is marked to check.
@@ -96,26 +97,44 @@ Keep every {placeholder}. Text whose format is markdown can hold **bold**, *ital
     if (frenchStillRight && text.frenchStatus !== 'ready') throw new InvalidChangeError('The French of this text isn’t approved yet, so it can’t still be right.');
 
     const status = frenchStillRight || frenchFrom === 'person' ? 'ready' : frenchFrom === 'assistant' ? 'check' : undefined;
-    const values = {
+    const values: Partial<Pick<SiteText, 'en' | 'fr' | 'frenchStatus'>> = {
       ...(english !== undefined && { en: english }),
       ...(french !== undefined && { fr: french }),
       ...(status && { frenchStatus: status }),
     };
-    const now = { key, en: text.en, fr: text.fr, frenchStatus: text.frenchStatus };
-    const fingerprint = hash([now, text.updatedAt.toISOString()]);
+    const now = wordsOf(text);
+    const fingerprint = textFingerprint(text);
+    const next = { ...now, ...settleText(now, values) } as typeof now;
+    const same = (['en', 'fr', 'frenchStatus'] as const).every((column) => next[column] === now[column]);
+    const after = shown({ ...text, ...next });
+    const toCheck = !text.englishOnly && next.frenchStatus === 'check';
+
+    if (!same && (await changesEmails(getDb(), key, next))) {
+      await getDb().transaction((tx) => refuseNewAddress(tx, key, next));
+      const { id } = await suggestWords(text, values, context.caller.actor);
+      return {
+        data: {
+          done: false,
+          summary: `Suggest new words for “${textTitle(key)}” in the emails guests get.`,
+          before: shown(text),
+          after,
+          warnings: toCheck ? ['The French will be marked to check, so emails that use it go to everyone in English until Sam or Margaux marks it ready on /admin/text.'] : [],
+          approvalPage: `${context.site.origin}/admin/email/words/${id}`,
+          next: 'Nothing has changed yet. Ask the person to open approvalPage in a browser tab, where Sam or Margaux checks the words and approves them with a passkey. It waits for 7 days, and a new suggestion for the same text replaces it.',
+        },
+      };
+    }
+
     return twoStep(context, 'edit_site_text', input, {
       async preview() {
-        const next = { ...now, ...settleText(now, values) };
         // The store refuses it again when it saves.
         await refuseNewAddress(getDb(), key, next);
-        const same = (['en', 'fr', 'frenchStatus'] as const).every((column) => next[column] === now[column]);
-        const after = shown({ ...text, ...next } as SiteText);
         return {
           summary: `Change “${textTitle(key)}” on the website.`,
           rows: same ? [] : [{ table: 'site_text', key, label: textTitle(key), before: shown(text), after }],
           warnings: [
             ...(isTimeOrDate(key) ? [TIME_NOTE] : []),
-            ...(!text.englishOnly && next.frenchStatus === 'check' ? ['The French will be marked to check, for Sam or Margaux to approve on /admin/text.'] : []),
+            ...(toCheck ? ['The French will be marked to check, for Sam or Margaux to approve on /admin/text.'] : []),
           ],
           fingerprint,
         };

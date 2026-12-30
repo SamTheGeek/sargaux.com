@@ -24,7 +24,7 @@ test('the first edit keeps what the code said, so it can be undone', async ({ db
   const saved = await save(WIFI, { en: 'Yes, everywhere.', fr: 'Oui, partout.', frenchStatus: 'ready' }, NEVER_EDITED);
   expect(saved.pagesStale).toBe(true);
   expect(await loadText(WIFI)).toMatchObject({ en: 'Yes, everywhere.', fr: 'Oui, partout.', frenchStatus: 'ready' });
-  expect(await store.getSavedText()).toEqual({ [WIFI]: { en: 'Yes, everywhere.', fr: 'Oui, partout.' } });
+  expect(await store.getSavedText()).toEqual({ [WIFI]: { en: 'Yes, everywhere.', fr: 'Oui, partout.', frenchStatus: 'ready' } });
 
   // Someone else opened the page before that edit.
   await expect(save(WIFI, { en: 'No.' }, NEVER_EDITED)).rejects.toThrow(StaleChangeError);

@@ -168,14 +168,10 @@ export async function saveDraft(
   });
 }
 
-/** Sends the exact email to Sam and Margaux, at the addresses on their own guest rows, and to nobody else. */
-export async function sendTest(draftId: string, actor: Actor, send: Sender): Promise<{ sentTo: string[] }> {
+/** Emails Sam and Margaux, at the addresses on their own guest rows, and nobody else. Says who. */
+export async function mailOwners(build: (to: { name: string; email: string }) => EmailPayload, send: Sender): Promise<string[]> {
   requireEmailOn();
-  const db = getDb();
-  const draft = await requireDraft(db, draftId);
-  if (draft.approvedAt) throw new InvalidChangeError('This email is already approved.');
-  const text = checkText(draft.subject, draft.body);
-  const people = await db
+  const people = await getDb()
     .select({ admin: admins.name, firstName: guests.firstName, lastName: guests.lastName, invitationTitle: guests.invitationTitle, email: guests.email })
     .from(admins)
     .leftJoin(guests, and(eq(guests.id, admins.guestId), isNull(guests.removedAt)))
@@ -192,16 +188,27 @@ export async function sendTest(draftId: string, actor: Actor, send: Sender): Pro
     first = false;
     const name = fullName({ firstName: person.firstName!, lastName: person.lastName!, invitationTitle: person.invitationTitle! });
     try {
-      await send(compose({ ...text, language: draft.language }, { name, email: person.email!.trim() }), {});
+      await send(build({ name, email: person.email!.trim() }), {});
     } catch (error) {
       console.error('Test email failed:', error instanceof EmailError ? error.status : 'no answer');
       throw new InvalidChangeError(`The test to ${person.admin} could not be sent. Try again in a minute.`);
     }
   }
+  return people.map((person) => person.admin);
+}
+
+/** Sends the exact email to Sam and Margaux. */
+export async function sendTest(draftId: string, actor: Actor, send: Sender): Promise<{ sentTo: string[] }> {
+  requireEmailOn();
+  const db = getDb();
+  const draft = await requireDraft(db, draftId);
+  if (draft.approvedAt) throw new InvalidChangeError('This email is already approved.');
+  const text = checkText(draft.subject, draft.body);
+  const sentTo = await mailOwners((to) => compose({ ...text, language: draft.language }, to), send);
   // Only counts for the words and people that were tested, even if the draft changed meanwhile.
   await db.update(emailDrafts).set({ testedHash: contentHash(draft), testedAt: new Date() }).where(eq(emailDrafts.id, draft.id));
   await log(db, actor, 'email.test', draft.id, { subject: text.subject });
-  return { sentTo: people.map((person) => person.admin) };
+  return { sentTo };
 }
 
 export type DraftStage = 'needs a test' | 'ready to approve' | 'approved' | 'sending' | 'sent';
