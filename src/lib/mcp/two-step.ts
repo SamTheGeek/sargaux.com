@@ -21,7 +21,7 @@ import { changed, type ToolContext, type ToolOutput } from './tool';
 const CODE_MINUTES = 10;
 
 export interface TwoStep {
-  preview(): Promise<ChangePreview>;
+  preview(): Promise<Omit<ChangePreview, 'choices'> & { choices?: unknown }>;
   /** Must throw `StaleChangeError` when the fingerprint no longer matches. */
   apply(fingerprint: string): Promise<ChangeResult>;
 }

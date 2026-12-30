@@ -237,6 +237,14 @@ test.describe('changing', () => {
     await app.twice('merge_households', { intoHouseholdId: home.id, householdIds: [moved] });
     expect((await guest(bastien.id)).householdId).toBe(home.id);
 
+    // An assistant hears that there is an address, or two, but not what they are.
+    const blank = await app.tool('merge_households', { intoHouseholdId: other.id, householdIds: [home.id] });
+    expect(blank.rows).toContainEqual(expect.objectContaining({ label: 'Mailing address', after: '(hidden)' }));
+    await db.update(s.households).set({ mailingAddress: '9 Rue Ailleurs' }).where(eq(s.households.id, other.id));
+    const torn = await app.tool('merge_households', { intoHouseholdId: other.id, householdIds: [home.id] });
+    expect(torn.choices.addresses.map((one: { householdId: string }) => one.householdId).sort()).toEqual([home.id, other.id].sort());
+    expect(JSON.stringify([blank, torn])).not.toContain('Rue');
+
     const lines = async () => (await db.select().from(s.households).where(eq(s.households.id, home.id)))[0].envelopeNames;
     expect((await lines())[0]).toBe('Basile & Odile Fournel');
     // Lines decide who can log in, so they take a preview.

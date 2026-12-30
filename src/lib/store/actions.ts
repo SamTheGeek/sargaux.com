@@ -447,7 +447,7 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
             after: { removed: true },
           })),
         { table: 'households', key: intoHouseholdId, label: 'New envelopes', before: into.envelopeNames[0] ?? '', after: line ?? '', asked: true },
-        ...(home !== into ? [{ table: 'households', key: intoHouseholdId, label: 'Mailing address', before: fullAddress(into), after: fullAddress(home) }] : []),
+        ...(home !== into ? [{ table: 'households', key: intoHouseholdId, label: MAILING_ADDRESS_ROW, before: fullAddress(into), after: fullAddress(home) }] : []),
       ],
       choices,
       depends: [households, everyone],
@@ -474,6 +474,8 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
 };
 
 const sameText = (one: string, other: string): boolean => normalize(one) === normalize(other);
+/** The assistants' server hides this row. */
+export const MAILING_ADDRESS_ROW = 'Mailing address';
 const fullAddress = (row: HouseholdRow): string =>
   [row.mailingAddress, row.apartment].map((part) => part?.trim()).filter(Boolean).join(', ');
 

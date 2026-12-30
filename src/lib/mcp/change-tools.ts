@@ -13,9 +13,9 @@ import type { Lang } from '../../content/strings';
 import { getDefaultLocale } from '../locale-routing';
 import { checkRateLimit } from '../rate-limit';
 import { MAX_RECIPIENTS, saveDraft, sendTest } from '../guest-email';
-import { guestActions } from '../store/actions';
+import { guestActions, MAILING_ADDRESS_ROW } from '../store/actions';
 import { hash } from '../store/changes';
-import type { ChangeResult, EditableTable, GuestActionInput, Wedding } from '../store/contract';
+import type { ChangePreview, ChangeResult, EditableTable, GuestActionInput, Wedding } from '../store/contract';
 import { InvalidChangeError, StaleChangeError } from '../store/errors';
 import { editableColumns, recordStore } from '../store/records';
 import { wedding } from './inputs';
@@ -73,10 +73,21 @@ const editGuest = changeTool({
   },
 });
 
+/** An assistant is told that addresses differ, not what they are. `/admin` shows them. */
+const withoutAddresses = (preview: ChangePreview) => ({
+  ...preview,
+  rows: preview.rows.map((row) =>
+    row.label === MAILING_ADDRESS_ROW ? { ...row, before: row.before && '(hidden)', after: row.after && '(hidden)' } : row
+  ),
+  ...(preview.choices?.kind === 'merge' && {
+    choices: { ...preview.choices, addresses: preview.choices.addresses.map(({ householdId, household }) => ({ householdId, household })) },
+  }),
+});
+
 /** A guest action in two calls. */
 const actionTwoStep = (context: ToolContext, tool: string, input: { code?: string } & Record<string, unknown>, action: GuestActionInput) =>
   twoStep(context, tool, input, {
-    preview: () => guestActions.preview(action),
+    preview: async () => withoutAddresses(await guestActions.preview(action)),
     apply: (fingerprint) => guestActions.apply(action, context.caller.actor, fingerprint),
   });
 
@@ -148,7 +159,7 @@ const splitHousehold = changeTool({
 const mergeHouseholds = changeTool({
   name: 'merge_households',
   title: 'Merge households',
-  description: `Use this to move everyone from other households into one, so they reply together. Everyone keeps their answers. The preview’s choices list the old envelope lines, a newly worked out one, which is used unless you pass another, and any addresses that differ. Ask Sam or Margaux which they want. To choose, get a new preview with envelopeLine or addressFrom. ${TWO_STEPS}`,
+  description: `Use this to move everyone from other households into one, so they reply together. Everyone keeps their answers. The preview’s choices list the old envelope lines, a newly worked out one, which is used unless you pass another, and the households whose addresses differ (get_household with includeContact shows an address). Ask Sam or Margaux which they want. To choose, get a new preview with envelopeLine or addressFrom. ${TWO_STEPS}`,
   input: z.strictObject({
     intoHouseholdId: id, householdIds: z.array(id).min(1).max(10),
     envelopeLine: envelopeText.describe('One of the lines in the preview’s choices'),
