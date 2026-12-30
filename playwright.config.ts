@@ -150,6 +150,8 @@ export default defineConfig({
       // runs outside the Netlify runtime, so getStore() would otherwise throw
       // MissingBlobsEnvironmentError during post-RSVP ICS regeneration.
       CALENDAR_TEST_MODE: 'true',
+      // A test RSVP must never send a push, even on a Mac that has the key.
+      PROWL_API_KEY: '',
       RESEND_ADMIN_SECRET: process.env.RESEND_ADMIN_SECRET ?? 'test-secret-not-set',
       SESSION_HMAC_SECRET:
         process.env.SESSION_HMAC_SECRET ?? 'test-session-hmac-secret-for-playwright',

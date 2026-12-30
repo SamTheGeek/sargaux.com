@@ -37,6 +37,8 @@ import { verifyAdminBearer } from '../../lib/admin-auth';
 import { rsvpMaintenanceResponse } from '../../lib/rsvp-maintenance';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../lib/rate-limit';
 import { readRsvpBody } from '../../lib/rsvp-body';
+import { memberAttendedResponse } from '../../lib/rsvp-attendance';
+import { prowlEnabled, rsvpNotification, sendProwl } from '../../lib/prowl';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 /** Hard cap on JSON-serialized `details` blob to prevent oversized Notion writes. */
@@ -361,6 +363,20 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
     });
   }
 
+  // Who was coming before, so the push to Sam can say what changed. Read now,
+  // since saving replaces it. Null means a first reply, or that it couldn't be read.
+  let comingBefore: string[] | null = null;
+  if (prowlEnabled()) {
+    try {
+      const previous = await getLatestRSVPForParty(party.map((member) => member.id), body.event);
+      if (previous) {
+        comingBefore = party.filter((member) => memberAttendedResponse(previous, member)).map((member) => member.name);
+      }
+    } catch (error) {
+      console.error('Failed to read the previous RSVP for the notification (non-fatal):', error);
+    }
+  }
+
   let submitted: Awaited<ReturnType<typeof submitRSVP>>;
   try {
     const emails = new Map(
@@ -376,6 +392,9 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
     return jsonError(500, 'Failed to submit RSVP');
   }
   const responseId = submitted.id;
+
+  // Runs alongside the calendar and email work below, and never rejects.
+  const notified = sendProwl(rsvpNotification(body, guestId, comingBefore));
 
   // If the authenticated guest renamed themselves, the session cookie's display
   // name no longer matches the live Notion record — re-sign it so subsequent
@@ -493,6 +512,9 @@ export const POST: APIRoute = async ({ request, cookies, cache }) => {
       }
     }
   }
+
+  // Netlify can freeze the function once it answers, losing a push still in flight.
+  await notified;
 
   return new Response(
     JSON.stringify({

@@ -33,6 +33,7 @@ export const UNIT_SPECS = [
   'nyc-photos-unit',
   'oauth-unit',
   'photo-originals-unit',
+  'prowl-unit',
   'rate-limit-unit',
   'registry-routing',
   'return-to-unit',
