@@ -1,9 +1,11 @@
 ---
+import AddressCheck from '../../../components/admin/AddressCheck.astro';
 import HistoryList from '../../../components/admin/HistoryList.astro';
 import PeopleActions from '../../../components/admin/PeopleActions.astro';
 import RecordForm from '../../../components/admin/RecordForm.astro';
 import SubmissionList from '../../../components/admin/SubmissionList.astro';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
+import { addressCheckEnabled } from '../../../lib/admin/address-check';
 import { lineIsOff, suggestedLine } from '../../../lib/admin/envelopes';
 import { loadHistory } from '../../../lib/admin/history';
 import { invitedWeddings, loadPeople, loadSubmissions, replyLabel } from '../../../lib/admin/people';
@@ -26,6 +28,8 @@ const labels = row ? await householdLabels() : new Map<string, string>();
 const title = row ? (row.label as string) || people.map((person) => person.name).join(', ') || 'Empty household' : 'Household not found';
 const envelopeLines = (row?.envelopeNames ?? []) as string[];
 const suggested = suggestedLine(people.map((person) => person.row));
+const CHECKED = { confirmed: 'The address has been checked.', 'kept as typed': 'You kept the address as typed when it was checked.' };
+const checked = CHECKED[row?.addressChecked as keyof typeof CHECKED] ?? 'The address hasn’t been checked.';
 const weddings = WEDDINGS.filter((wedding) => people.some((person) => invitedWeddings(person).includes(wedding)));
 ---
 
@@ -105,6 +109,17 @@ const weddings = WEDDINGS.filter((wedding) => people.some((person) => invitedWed
                 Use on new envelopes
               </button>
             </p>
+          </>
+        )}
+        {addressCheckEnabled() && !row.removedAt && (
+          <>
+            {row.mailingAddress && (
+              <p>
+                {checked}{' '}
+                <button type="button" class="btn btn-outline admin-small" data-check-address>Check address</button>
+              </p>
+            )}
+            <AddressCheck />
           </>
         )}
         <RecordForm table="households" row={row} />

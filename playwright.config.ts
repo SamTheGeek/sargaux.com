@@ -152,6 +152,8 @@ export default defineConfig({
       CALENDAR_TEST_MODE: 'true',
       // A test RSVP must never send a push, even on a Mac that has the key.
       PROWL_API_KEY: '',
+      // Turns the address check on. `admin-address.spec.ts` answers for the server, so Google is never called.
+      GOOGLE_ADDRESS_KEY: 'not-a-real-key',
       RESEND_ADMIN_SECRET: process.env.RESEND_ADMIN_SECRET ?? 'test-secret-not-set',
       SESSION_HMAC_SECRET:
         process.env.SESSION_HMAC_SECRET ?? 'test-session-hmac-secret-for-playwright',

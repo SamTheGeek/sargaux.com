@@ -7,6 +7,7 @@ import type { Changed, Question } from '../lib/admin/changes';
 import type { GuestActionInput, RecordedAnswer, Wedding } from '../lib/store/contract';
 import { normalize } from '../lib/normalize';
 import { post, RequestError } from './admin-access';
+import { settleAddress } from './admin-address';
 
 const flash = document.querySelector<HTMLElement>('#admin-flash')!;
 const errorBox = document.querySelector<HTMLElement>('#admin-error')!;
@@ -298,18 +299,34 @@ function readAnswers(form: HTMLFormElement): RecordedAnswer[] {
 for (const form of document.querySelectorAll<HTMLFormElement>('form[data-record]')) {
   const { record: table, id, updated, next } = form.dataset;
   const adding = !id;
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    void run(form.querySelector('button[type="submit"]'), async () => {
+  /** Pressing "Check address" checks it even if nothing was changed. */
+  const save = (button: HTMLButtonElement, checkAnyway = false) =>
+    run(button, async () => {
       const values = readValues(form, adding);
+      let warning: string | undefined;
+      if (table === 'households' && (checkAnyway || 'mailingAddress' in values || 'apartment' in values)) {
+        const typed = (name: string) => String(readField(form.querySelector<HTMLElement>(`[data-field="${name}"]`)!).value).trim();
+        const settled = await settleAddress({ address: typed('mailingAddress'), apartment: typed('apartment') });
+        if (!settled) return form.querySelector<HTMLElement>('[data-field="mailingAddress"] textarea')!.focus();
+        Object.assign(values, settled.values);
+        ({ warning } = settled);
+      }
       if (!adding && Object.keys(values).length === 0) {
         showFlash({ text: 'Nothing to save: no changes were made.', warnings: [] });
         return;
       }
       const done = await changeRecord({ op: adding ? 'create' : 'update', table: table!, id, updatedAt: updated, values }, 'Save');
-      if (done) finish(adding ? 'Added.' : 'Saved.', done, next?.replace(/NEW$/, encodeURIComponent(done.id ?? '')));
+      if (done) {
+        const warnings = warning ? [...done.warnings, warning] : done.warnings;
+        finish(adding ? 'Added.' : 'Saved.', { ...done, warnings }, next?.replace(/NEW$/, encodeURIComponent(done.id ?? '')));
+      }
     });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void save(form.querySelector('button[type="submit"]')!);
   });
+  const check = document.querySelector<HTMLButtonElement>('button[data-check-address]');
+  if (table === 'households') check?.addEventListener('click', () => void save(check, true));
 }
 
 window.addEventListener('beforeunload', (event) => {

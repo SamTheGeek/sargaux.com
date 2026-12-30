@@ -11,6 +11,7 @@
  * Notion/network access. Add new `*-unit.spec.ts` files to this list.
  */
 export const UNIT_SPECS = [
+  'address-check-unit',
   'admin-screens-unit',
   'auth-unit',
   'budget-unit',

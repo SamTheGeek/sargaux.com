@@ -380,8 +380,8 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
       choices: { kind: 'split', stayingLine: lines.staying[0] ?? '', leavingLine: lines.leaving[0] ?? '' },
       depends: [household, members],
       async execute(batch) {
-        const { mailingAddress, mailingPlace, apartment } = household;
-        const created = await batch.insert('households', { label: label ?? '', envelopeNames: lines.leaving, mailingAddress, mailingPlace, apartment });
+        const { mailingAddress, mailingPlace, apartment, addressChecked } = household;
+        const created = await batch.insert('households', { label: label ?? '', envelopeNames: lines.leaving, mailingAddress, mailingPlace, apartment, addressChecked });
         await batch.update('households', household, { envelopeNames: lines.staying });
         for (const row of leaving) await batch.update('guests', row, { householdId: created.id });
       },
@@ -460,6 +460,7 @@ const PLANS: { [A in GuestActionInput['action']]: (tx: Tx, input: Extract<GuestA
           mailingAddress: home.mailingAddress,
           mailingPlace: home.mailingPlace,
           apartment: home.apartment,
+          addressChecked: home.addressChecked,
         });
         for (const row of moving) await batch.update('guests', row, { householdId: intoHouseholdId });
         for (const row of households) {

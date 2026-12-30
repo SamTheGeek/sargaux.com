@@ -9,6 +9,8 @@
 import { and, arrayContains, count, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '../../db/client';
 import {
+  ADDRESS_CHECKS,
+  COUNTRIES,
   events,
   expenses,
   FILE_LINK_OWNERS,
@@ -36,6 +38,8 @@ interface Column {
   required?: true;
   /** Only when creating. */
   createOnly?: true;
+  /** Set by a screen that does more than edit the column, so it has no field and assistants aren't told of it. */
+  hidden?: true;
   /** Holds the ID of a row in this table. */
   refers?: TableName;
 }
@@ -125,7 +129,7 @@ const COLUMNS: Record<EditableTable, Editable> = {
     noun: 'guest',
     columns: {
       firstName: required, lastName: words, invitationTitle: words, aka: list(),
-      groups: list(), email: optional(email), country: text, car: text,
+      groups: list(), email: optional(email), country: optional(oneOf(COUNTRIES)), car: text,
       dietary: text, isPlusOne: bool, isChild: bool, isBaby: bool, isStaff: bool,
       mailStatusNyc: { parse: oneOf(MAIL_STATUSES) }, mailStatusFrance: { parse: oneOf(MAIL_STATUSES) },
       thankYouSentNyc: bool, thankYouSentFrance: bool, giftFor: list(wedding), notes,
@@ -138,7 +142,10 @@ const COLUMNS: Record<EditableTable, Editable> = {
   households: {
     table: 'households',
     noun: 'household',
-    columns: { label: words, envelopeNames: list(), mailingAddress: text, apartment: text, notes },
+    columns: {
+      label: words, envelopeNames: list(), mailingAddress: text, apartment: text,
+      addressChecked: { ...optional(oneOf(ADDRESS_CHECKS)), hidden: true }, notes,
+    },
   },
   events: {
     table: 'events',
@@ -238,7 +245,8 @@ function editable(table: EditableTable): Editable {
 }
 
 /** The columns each table accepts, for building forms and tool descriptions. */
-export const editableColumns = (table: EditableTable): string[] => Object.keys(editable(table).columns);
+export const editableColumns = (table: EditableTable): string[] => 
+  Object.entries(editable(table).columns).flatMap(([name, { hidden }]) => (hidden ? [] : [name]));
 
 function parseValues({ columns }: Editable, values: Record<string, unknown>, creating: boolean): Row {
   const parsed: Row = {};

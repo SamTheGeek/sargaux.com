@@ -91,6 +91,7 @@ const OTHER_LABELS: Record<string, string> = {
   envelopeNames: 'Envelope lines',
   mailingAddress: 'Mailing address',
   apartment: 'Apartment',
+  addressChecked: 'Address check',
 };
 
 const DATE_FLAGS = new Set(['removedAt', 'disabledNycAt', 'disabledFranceAt']);

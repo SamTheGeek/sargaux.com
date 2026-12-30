@@ -120,7 +120,7 @@ household. That is what we want, but History shows only the edit that was made. 
 - Removed guests are used only when a household has nobody else.
 - No guest data is written in the migration file, since the repo is public.
 
-**Afterwards, `0013`**, in a small pull request once A has been live for a week and a nightly backup has been
+**Afterwards, the next free number** (`0013` went to the address check), in a small pull request once A has been live for a week and a nightly backup has been
 restored and checked: points `viewer_guests` at the household with `create or replace`, which keeps the
 parents' access, then drops the triggers and the four guest columns. This can't be undone, so it waits for
 Sam's OK. How to make it:
@@ -428,10 +428,10 @@ registry.
 1. **A**, on `feature/household-address` from #446. `0012` goes to live during this step.
 2. **B**, on top of A: grouping and cards with their tests, then the list and window, then suggestions.
 3. **C**, on top of B.
-4. A week after A is live: `0013`, which drops the triggers and old guest columns.
+4. A week after A is live: a migration, which drops the triggers and old guest columns.
 
 ## Still for Sam
 
 - Addresses he is collecting himself. The other address problems found on December 29 are fixed on live.
 - A Google Cloud billing account and key, for C.
-- The go-ahead for `0013`.
+- The go-ahead for the migration that drops the old columns.

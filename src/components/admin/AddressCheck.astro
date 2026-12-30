@@ -1,0 +1,36 @@
+---
+/** The window that asks about an address before it is saved. `admin-address.ts` fills it in. */
+---
+
+<dialog class="admin-dialog" data-address-dialog aria-labelledby="address-title">
+  <h2 id="address-title"></h2>
+  <form method="dialog">
+    <div data-address-step="suggestion">
+      <div class="admin-sides">
+        <div>
+          <h3>As you typed it</h3>
+          <p class="admin-address" data-address-typed></p>
+          <button value="keep" class="btn btn-outline admin-small">Keep as typed</button>
+        </div>
+        <div>
+          <h3>Suggested</h3>
+          <p class="admin-address" data-address-suggested></p>
+          <button value="use" class="btn btn-primary admin-small">Use suggested</button>
+        </div>
+      </div>
+    </div>
+    <div data-address-step="apartment">
+      <div class="admin-field">
+        <label for="address-apartment">Apartment</label>
+        <input type="text" id="address-apartment" autocomplete="off" maxlength="100" />
+      </div>
+    </div>
+    <ul class="admin-warnings" data-address-step="not-found"></ul>
+    <p class="admin-google">Checked with <span translate="no">Google Maps</span></p>
+    <div class="admin-actions">
+      <button type="button" class="btn btn-outline admin-small" data-address-edit>Edit</button>
+      <button value="keep" class="btn btn-outline admin-small" data-address-step="apartment not-found">Save anyway</button>
+      <button value="add" class="btn btn-primary admin-small" data-address-step="apartment">Use this</button>
+    </div>
+  </form>
+</dialog>
