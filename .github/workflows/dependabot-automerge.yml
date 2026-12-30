@@ -6,15 +6,17 @@ name: Dependabot Auto-merge
 # e2e, performance, secret scan) and for the branch to be up to date. That is
 # why this job neither builds the site nor polls for checks.
 #
-# Only first-party steps: an earlier version used a third-party wait-on-check
-# action, and every run ended in startup_failure from 2026-12-07 on, so no
-# Dependabot PR got auto-merge. Keep it to `gh` on the runner.
+# The trigger must stay `pull_request`. GitHub blocks `pull_request_target` on
+# public repositories by default, and from 2026-12-07 that ended every run in
+# startup_failure, so no Dependabot PR got auto-merge. The reason is shown only
+# on the run's web page, not by `gh run view`. Dependabot's `pull_request` runs
+# get a read-only token unless `permissions` asks for more, as it does below.
 #
-# pull_request_target runs with a write token against the base branch, so this
-# workflow must never check out or execute code from the PR.
+# Nothing here needs the PR's code, so never check it out: this job's token can
+# write.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:

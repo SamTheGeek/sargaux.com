@@ -14,10 +14,10 @@
  */
 
 import type { APIRoute } from 'astro';
-import { fetchAllGuests } from '../../../lib/store';
+import { fetchAllGuests, getSiteTextOrExported } from '../../../lib/store';
 import { excludeTestGuests } from '../../../lib/test-guests';
 import { sendToGuests, withRecipient } from '../../../lib/email';
-import { TEMPLATES } from '../../../lib/email-templates';
+import { AUTOMATIC, emailLanguage, TEMPLATES } from '../../../lib/email-templates';
 import type { EmailTemplate, TemplateName } from '../../../lib/email-templates';
 import { isEnabled } from '../../../config/features';
 import { requireAdminAuth } from '../../../lib/admin-auth';
@@ -80,7 +80,7 @@ export const POST: APIRoute = async ({ request }) => {
     console.warn(`send-email: ${noEmail} guest(s) have no email on file and will be skipped`);
   }
 
-  const guestList = withEmail.map((g) => ({ email: g.email!, name: g.name }));
+  const guestList = withEmail.map((g) => ({ email: g.email!, name: g.name, country: g.country }));
 
   // Skipped if emailEnabled is off
   if (!isEnabled('global.emailEnabled')) {
@@ -104,9 +104,13 @@ export const POST: APIRoute = async ({ request }) => {
   ) => EmailTemplate;
   const templateData = body.templateData ?? {};
 
+  const automatic = AUTOMATIC[templateId];
+  const texts = (await getSiteTextOrExported()).emails;
+  const words = (country?: string | null) => automatic && { texts, lang: emailLanguage(automatic, texts, country) };
+
   const { sent, failed } = await sendToGuests(
     guestList,
-    (guest) => withRecipient(guest, templateFn({ guestName: guest.name, ...templateData })),
+    (guest) => withRecipient(guest, templateFn({ guestName: guest.name, ...templateData, ...words(guest.country) })),
     { delayMs: 600 } // Resend allows 2 req/s
   );
 

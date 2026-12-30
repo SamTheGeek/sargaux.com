@@ -1,11 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { withRecipient } from '../src/lib/email';
+import { siteText, strings } from '../src/content/strings';
+import { withSaved } from '../src/content/site-text';
+import { TEXT_ENTRIES } from '../src/content/text-names';
+import type { EventRecord } from '../src/types';
 import {
   TEMPLATES,
-  saveTheDateNYC,
-  saveTheDateFrance,
+  emailLanguage,
   reminderGeneral,
   rsvpConfirmation,
+  saveTheDateFrance,
 } from '../src/lib/email-templates';
 import type { TemplateName } from '../src/lib/email-templates';
 
@@ -22,11 +26,12 @@ import type { TemplateName } from '../src/lib/email-templates';
  * have rejected every send with no recipient.
  */
 
+const texts = strings.emails;
 const GUEST = { email: 'guest@example.com', name: 'Robin Marchetti' };
 
 test.describe('Email — payload assembly', () => {
   test('withRecipient attaches the guest address to a template result', () => {
-    const payload = withRecipient(GUEST, saveTheDateNYC({ guestName: GUEST.name }));
+    const payload = withRecipient(GUEST, saveTheDateFrance({ guestName: GUEST.name, texts, lang: 'en' }));
 
     expect(payload.to).toBe('guest@example.com');
     expect(payload.subject).toBeTruthy();
@@ -42,7 +47,7 @@ test.describe('Email — payload assembly', () => {
       html: 'h',
       text: 't',
       to: 'attacker@example.com',
-    } as unknown as ReturnType<typeof saveTheDateNYC>;
+    } as unknown as ReturnType<typeof saveTheDateFrance>;
 
     expect(withRecipient(GUEST, template).to).toBe('guest@example.com');
   });
@@ -50,14 +55,13 @@ test.describe('Email — payload assembly', () => {
   // Minimal valid params per template — each takes a different shape, and the
   // ones with required fields beyond guestName throw without them.
   const TEMPLATE_PARAMS: Record<TemplateName, Record<string, unknown>> = {
-    'save-the-date-nyc': { guestName: GUEST.name },
-    'save-the-date-france': { guestName: GUEST.name },
+    'save-the-date-france': { guestName: GUEST.name, texts, lang: 'fr' },
     'rsvp-confirmation': {
       guestName: GUEST.name,
-      event: 'nyc',
+      texts,
+      lang: 'fr',
       attending: true,
       guestsAttending: GUEST.name,
-      updateUrl: 'https://sargaux.com/nyc/rsvp',
     },
     'reminder-general': {
       guestName: GUEST.name,
@@ -86,41 +90,53 @@ test.describe('Email — payload assembly', () => {
       });
     }
   });
-
-  test('save-the-date templates greet the guest by name', () => {
-    for (const template of [saveTheDateNYC, saveTheDateFrance]) {
-      const { html, text } = template({ guestName: GUEST.name });
-      expect(html).toContain(GUEST.name);
-      expect(text).toContain(GUEST.name);
-    }
-  });
 });
 
-test.describe('RSVP confirmation: dress code link', () => {
-  const DRESS_CODE_URL = 'https://sargaux.com/france/lookbook';
-  const base = {
-    guestName: GUEST.name,
-    guestsAttending: GUEST.name,
-    updateUrl: 'https://sargaux.com/france/rsvp',
-  };
+test.describe('automatic emails', () => {
+  const event = { id: '1', name: 'Dinner', nameFr: 'Dîner', time: '7 PM', timeFr: '19 h', location: 'Village', type: 'Core', wedding: 'france' } as unknown as EventRecord;
+  const base = { guestName: '<b>Odile</b> [x](https://example.org)', texts, guestsAttending: 'Odile, Bastien', coreEvents: [event], dietary: 'No nuts', calendarUrl: 'https://sargaux.com/x.ics' };
 
-  test('France, attending: HTML and plain text both link to the Dress Code page', () => {
-    const { html, text } = rsvpConfirmation({ ...base, event: 'france', attending: true });
-    expect(html).toContain(`href="${DRESS_CODE_URL}"`);
-    expect(html).toContain('Dress code &amp; inspiration');
-    expect(text).toContain(DRESS_CODE_URL);
+  test('a guest gets French by country, and only once all of that email’s French is approved', () => {
+    const drafts = TEXT_ENTRIES.filter((entry) => entry.key.startsWith('emails.') && entry.french);
+    const approve = (skip?: string) =>
+      withSaved(Object.fromEntries(drafts.filter(({ key }) => key !== skip).map(({ key, en, fr }) => [key, { en, fr, frenchStatus: 'ready' as const }]))).emails;
+    expect(emailLanguage('confirmation', texts, 'FRANCE')).toBe('en');
+    for (const [country, lang] of [['FRANCE', 'fr'], ['CANADA', 'fr'], ['USA', 'en'], [null, 'en']] as const) {
+      expect(emailLanguage('confirmation', approve(), country), String(country)).toBe(lang);
+    }
+    // Shared words hold back both emails, and one email's own words only itself.
+    expect(emailLanguage('saveTheDate', approve('emails.shared.greeting'), 'FRANCE')).toBe('en');
+    expect(emailLanguage('saveTheDate', approve('emails.confirmation.subject'), 'FRANCE')).toBe('fr');
+    expect(emailLanguage('confirmation', approve('emails.confirmation.subject'), 'FRANCE')).toBe('en');
+    // Changing the English later marks the French to check again.
+    const edited = withSaved({ 'emails.shared.date': { en: 'Soon', fr: 'Bientôt', frenchStatus: 'check' } }).emails;
+    expect(edited.shared.date.french).toBe('check');
+    expect(siteText.emails.shared.date.french).toBeUndefined();
   });
 
-  test('France, declined: no dress code link', () => {
-    const { html, text } = rsvpConfirmation({ ...base, event: 'france', attending: false });
-    expect(html).not.toContain(DRESS_CODE_URL);
-    expect(text).not.toContain(DRESS_CODE_URL);
+  test('a confirmation is in one language throughout, with events in it too', () => {
+    const french = rsvpConfirmation({ ...base, lang: 'fr', attending: true });
+    for (const part of [french.html, french.text]) {
+      for (const words of ['Dîner', '19 h', 'Événements', 'Invités présents', 'https://sargaux.com/france/lookbook', 'https://sargaux.com/france/rsvp']) expect(part).toContain(words);
+      expect(part).not.toMatch(/Dinner|7 PM|Guests Attending|With love|\{guest name\}/);
+    }
+    expect(french.html).toContain('<html lang="fr">');
+    expect(french.html).toContain('>Village de Sully</p>');
+    const english = rsvpConfirmation({ ...base, lang: 'en', attending: true });
+    expect(english.text).toContain('Events:\n  - Dinner (7 PM · Village)');
+    expect(english.html).toContain('<strong>attending</strong>');
   });
 
-  test('NYC: no dress code link', () => {
-    const { html, text } = rsvpConfirmation({ ...base, event: 'nyc', attending: true });
-    expect(html).not.toContain('/lookbook');
-    expect(text).not.toContain('/lookbook');
+  test('someone not coming gets no events, dress code or calendar', () => {
+    const { html, text } = rsvpConfirmation({ ...base, lang: 'en', attending: false });
+    for (const part of [html, text]) expect(part).not.toMatch(/Dinner|lookbook|x\.ics|No nuts/);
+  });
+
+  test('a name typed by a guest is only ever text', () => {
+    for (const { html } of [rsvpConfirmation({ ...base, lang: 'en', attending: true }), saveTheDateFrance({ ...base, lang: 'en' })]) {
+      expect(html).toContain('Dear &lt;b&gt;Odile&lt;/b&gt; [x](https://example.org),');
+      expect(html).not.toContain('href="https://example.org');
+    }
   });
 });
 

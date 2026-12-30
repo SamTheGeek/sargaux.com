@@ -9,6 +9,7 @@ export const TEXT_VALUES = {
   'France RSVP deadline': 'The last day to reply for France',
   'room price': 'One night in a room for two in France',
   'person price': 'One night in France for each person',
+  'guest name': 'The name of the person who gets the email',
   'gallery name': 'The name of the photo gallery',
   'photo number': "The photo's place in the gallery",
   'photo count': 'How many photos the gallery has',
