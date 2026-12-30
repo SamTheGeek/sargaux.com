@@ -1,5 +1,5 @@
 /** Nothing here can send mail: every sender is a fake, and there is no Resend key. */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as s from '../src/db/schema';
 import type { Database } from '../src/db/client';
 import { sendSample } from '../src/lib/admin/automatic-emails';
@@ -10,7 +10,7 @@ import { resetRateLimitsForTests } from '../src/lib/rate-limit';
 import { POST as options } from '../src/pages/api/admin/auth/options';
 import { POST as approve } from '../src/pages/api/admin/email/approve';
 import { POST as wordsRoute } from '../src/pages/api/admin/email/words';
-import { loadSuggestion } from '../src/lib/admin/email-words';
+import { approveWords, loadSuggestion } from '../src/lib/admin/email-words';
 import { POST as send } from '../src/pages/api/admin/email/send';
 import { people, signedIn } from './helpers-admin';
 import { connectApp, expect, test } from './helpers-mcp';
@@ -353,6 +353,31 @@ test('an assistant’s new words for an email wait for a passkey, by every route
   expect((await app.tool('edit_site_text', deadline)).code).toBeTruthy();
   await recordStore.update('siteText', key, { en: 'Reply by {France RSVP deadline}!' }, { channel: 'admin' });
   expect((await app.tool('edit_site_text', deadline)).approvalPage).toContain('/admin/email/words/');
+
+  // The signature covers the finished email: a deadline only the suggestion mentions can't change after it was read.
+  const nyc = { key: 'nyc.rsvp.deadlineDate', english: 'March 4' };
+  const dated = await suggest('Not by {New York RSVP deadline}!');
+  const readFirst = await subjectOf(dated);
+  const signedFirst = await answerFor(readFirst);
+  const { code } = await app.tool('edit_site_text', nyc);
+  expect((await app.tool('edit_site_text', { ...nyc, code })).done).toBe(true);
+  expect((await answer(dated, signedFirst)).status).toBe(403);
+  // Nor while the approval is being saved: it waits for an edit under way, then sees it.
+  const readAgain = await subjectOf(dated);
+  let approval: Promise<unknown> = Promise.resolve();
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('site_text_links'))`);
+    await tx.update(s.siteText).set({ en: 'March 5' }).where(eq(s.siteText.key, nyc.key));
+    approval = approveWords(dated, readAgain, { adminId: sam.id } as Parameters<typeof approveWords>[2]).then(
+      () => 'approved',
+      (error: unknown) => (error as Error).constructor.name
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  expect(await approval).toBe('StaleChangeError');
+  expect((await stored()).en).toBe('Reply by {France RSVP deadline}!');
+  expect((await answer(dated, await answerFor(await subjectOf(dated)))).status).toBe(200);
+  expect((await stored()).en).toBe('Not by {New York RSVP deadline}!');
 
   // An edit by one of us in the meantime wins, and a suggestion can be dropped.
   const late = await suggest('Too late');
