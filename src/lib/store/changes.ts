@@ -181,12 +181,13 @@ export class ChangeBatch {
 
   /** A check says something about one exact address, so changing that forgets it. Only a person can say an address is right. */
   private withAddressCheck(current: Row, patch: Row): Row {
-    const claims = Boolean(patch.addressChecked) && !sameValue(current.addressChecked, patch.addressChecked);
+    const moved = ['mailingAddress', 'apartment'].some((column) => column in patch && !sameValue(current[column], patch[column]));
+    // The same mark on a new address is a new claim.
+    const claims = Boolean(patch.addressChecked) && (moved || !sameValue(current.addressChecked, patch.addressChecked));
     // Undo only brings back what a person said before.
     if (claims && this.action !== 'household.merge' && !this.undoesBatchId && ['claude', 'chatgpt'].includes(this.actor.channel)) {
       throw new InvalidChangeError('Only Sam or Margaux can mark an address as checked.');
     }
-    const moved = ['mailingAddress', 'apartment'].some((column) => column in patch && !sameValue(current[column], patch[column]));
     return moved ? { addressChecked: null, ...patch } : patch;
   }
 

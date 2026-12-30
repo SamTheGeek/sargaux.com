@@ -148,5 +148,10 @@ test('a check is about one exact address: moving forgets it, a split copies it, 
 test('an assistant can’t vouch for an address, and a country must be a known one', async ({ db }) => {
   const home = await addHousehold(db, quill('Ada'), '', HOME);
   await expect(recordStore.update('households', home.id, { addressChecked: 'confirmed' }, { channel: 'chatgpt' })).rejects.toThrow('Only Sam or Margaux');
+  // Nor carry a person's mark over to another address.
+  await recordStore.update('households', home.id, { addressChecked: 'confirmed' }, admin);
+  await expect(
+    recordStore.update('households', home.id, { mailingAddress: '2 Rue Inventée', addressChecked: 'confirmed' }, { channel: 'claude' })
+  ).rejects.toThrow('Only Sam or Margaux');
   await expect(recordStore.update('guests', home.guests[0].id, { country: 'United States' }, admin)).rejects.toThrow('"country" must be one of: USA');
 });
