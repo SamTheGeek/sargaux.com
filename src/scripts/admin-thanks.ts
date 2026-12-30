@@ -85,7 +85,10 @@ class Writer {
     this.find<HTMLButtonElement>('[data-writer-previous]').disabled = at === 0;
     const done = this.sent.has(card);
     this.find('[data-writer-skip]').hidden = done;
-    this.find('[data-writer-send]').textContent = done ? 'Next' : 'Mark sent, next';
+    const send = this.find('[data-writer-send]');
+    // On a narrow phone only "sent" shows. A screen reader still says all of it.
+    send.replaceChildren(...(done ? ['Next'] : [element('span', 'Mark ', 'admin-writer-roomy'), 'sent']));
+    send.ariaLabel = done ? null : 'Mark sent';
     this.find('[data-position]').textContent = `${this.cards.indexOf(card) + 1} of ${this.cards.length}${done ? ', sent' : ''}`;
     this.find('[data-writer-error]').replaceChildren();
     this.fitIdeas();

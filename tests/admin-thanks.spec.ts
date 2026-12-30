@@ -51,18 +51,25 @@ test('one card after another: skip, a refused save, undo, and round again to the
     await expect(heading).toBeFocused();
     await expect(window.getByText('Write in French')).toBeHidden();
     await expect(window.getByText('Dear Pim,')).toBeHidden();
-    expect(await window.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+    // The button is one line at every width, and gets shorter when there isn't room.
+    const send = window.getByRole('button', { name: 'Mark sent' });
+    for (const [width, label] of [[375, 'Mark sent'], [320, 'sent']] as const) {
+      await admin.setViewportSize({ width, height: 700 });
+      expect(await window.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+      expect((await send.innerText()).toLowerCase()).toBe(label.toLowerCase());
+      expect((await send.boundingBox())!.height).toBeLessThan(60);
+    }
     await admin.setViewportSize({ width: 1280, height: 800 });
 
     // Somebody else changed Pim since the page opened. Nothing is saved, and reloading comes back to the same card.
     await db.update(guests).set({ notes: 'Moved', updatedAt: new Date() }).where(eq(guests.id, pim));
-    await window.getByRole('button', { name: 'Mark sent, next' }).click();
+    await window.getByRole('button', { name: 'Mark sent' }).click();
     await expect(window.getByRole('alert')).toContainText('Reload');
     await expect(heading).toHaveText('Pim Marrow');
     expect(await thanked(pim)).toBe(false);
     await window.getByRole('button', { name: 'Reload' }).click();
     await expect(heading).toHaveText('Pim Marrow');
-    await window.getByRole('button', { name: 'Mark sent, next' }).click();
+    await window.getByRole('button', { name: 'Mark sent' }).click();
     await expect(heading).toHaveText('Quin Marrow');
     await expect(window.getByRole('status')).toContainText('Marked sent: Pim Marrow.');
     expect(await thanked(pim)).toBe(true);
@@ -72,7 +79,7 @@ test('one card after another: skip, a refused save, undo, and round again to the
     await expect(window).toContainText('2 of 3');
     expect(await thanked(pim)).toBe(false);
 
-    await window.getByRole('button', { name: 'Mark sent, next' }).click();
+    await window.getByRole('button', { name: 'Mark sent' }).click();
     await expect(heading).toHaveText('Quin Marrow');
     await window.getByRole('button', { name: 'Previous' }).click();
     await expect(window).toContainText('2 of 3, sent');
@@ -80,11 +87,11 @@ test('one card after another: skip, a refused save, undo, and round again to the
     await window.getByRole('button', { name: 'Skip' }).click();
     // Opened at the second card, so the first comes round before the end.
     await expect(heading).toHaveText('Odile Marrow');
-    await window.getByRole('button', { name: 'Mark sent, next' }).click();
+    await window.getByRole('button', { name: 'Mark sent' }).click();
     await expect(window).toContainText('You skipped 1.');
     await window.getByRole('button', { name: 'Go back to the skipped ones' }).click();
     await expect(heading).toHaveText('Quin Marrow');
-    await window.getByRole('button', { name: 'Mark sent, next' }).click();
+    await window.getByRole('button', { name: 'Mark sent' }).click();
     await expect(heading).toHaveText('All written');
     expect([await thanked(odile), await thanked(quin)]).toEqual([true, true]);
 

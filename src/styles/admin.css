@@ -813,6 +813,12 @@ button.admin-value {
   color: var(--color-text);
 }
 
+@media (max-width: 359px) {
+  .admin-writer-roomy {
+    display: none;
+  }
+}
+
 /* Three buttons have to share one row on a phone. */
 @media (max-width: 480px) {
   .admin-writer [data-writer-actions] {
