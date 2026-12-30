@@ -73,21 +73,21 @@ const editGuest = changeTool({
   },
 });
 
-/** An assistant is told that addresses differ, not what they are. `/admin` shows them. */
-const withoutAddresses = (preview: ChangePreview) => ({
+/** An assistant sees addresses only while Sam or Margaux have to choose between them. `/admin` always shows them. */
+const hideAddresses = (preview: ChangePreview, action: GuestActionInput) => ({
   ...preview,
   rows: preview.rows.map((row) =>
     row.label === MAILING_ADDRESS_ROW ? { ...row, before: row.before && '(hidden)', after: row.after && '(hidden)' } : row
   ),
-  ...(preview.choices?.kind === 'merge' && {
-    choices: { ...preview.choices, addresses: preview.choices.addresses.map(({ householdId, household }) => ({ householdId, household })) },
+  ...(preview.choices?.kind === 'merge' && action.action === 'household.merge' && action.addressFrom && {
+    choices: { ...preview.choices, addresses: [] },
   }),
 });
 
 /** A guest action in two calls. */
 const actionTwoStep = (context: ToolContext, tool: string, input: { code?: string } & Record<string, unknown>, action: GuestActionInput) =>
   twoStep(context, tool, input, {
-    preview: async () => withoutAddresses(await guestActions.preview(action)),
+    preview: async () => hideAddresses(await guestActions.preview(action), action),
     apply: (fingerprint) => guestActions.apply(action, context.caller.actor, fingerprint),
   });
 
@@ -159,7 +159,7 @@ const splitHousehold = changeTool({
 const mergeHouseholds = changeTool({
   name: 'merge_households',
   title: 'Merge households',
-  description: `Use this to move everyone from other households into one, so they reply together. Everyone keeps their answers. The preview’s choices list the old envelope lines, a newly worked out one, which is used unless you pass another, and the households whose addresses differ (get_household with includeContact shows an address). Ask Sam or Margaux which they want. To choose, get a new preview with envelopeLine or addressFrom. ${TWO_STEPS}`,
+  description: `Use this to move everyone from other households into one, so they reply together. Everyone keeps their answers. The preview’s choices list the old envelope lines, a newly worked out one, which is used unless you pass another, and, only when the households have different addresses, those addresses. Ask Sam or Margaux which line they want, and always ask which address is right: never pick one yourself. To choose, get a new preview with envelopeLine or addressFrom. ${TWO_STEPS}`,
   input: z.strictObject({
     intoHouseholdId: id, householdIds: z.array(id).min(1).max(10),
     envelopeLine: envelopeText.describe('One of the lines in the preview’s choices'),

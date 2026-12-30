@@ -165,7 +165,8 @@ leaves out removed people.
 
 **Claude and ChatGPT** follow the same rules. `split_household` shows both new lines in its preview.
 `merge_households` returns the three lines and takes the chosen one with the code; with none chosen it uses the
-new one. Two different addresses must be chosen between, never assumed.
+new one. Two different addresses must be chosen between, never assumed: the
+preview shows them only then, and hides them once one is chosen.
 
 - Undoing a split or merge puts the lines and addresses back too.
 - Adding, removing or renaming someone doesn't change the line by itself, because many were edited by hand. The

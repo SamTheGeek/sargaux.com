@@ -237,13 +237,15 @@ test.describe('changing', () => {
     await app.twice('merge_households', { intoHouseholdId: home.id, householdIds: [moved] });
     expect((await guest(bastien.id)).householdId).toBe(home.id);
 
-    // An assistant hears that there is an address, or two, but not what they are.
+    // An assistant sees addresses only while there are two to choose between.
     const blank = await app.tool('merge_households', { intoHouseholdId: other.id, householdIds: [home.id] });
     expect(blank.rows).toContainEqual(expect.objectContaining({ label: 'Mailing address', after: '(hidden)' }));
     await db.update(s.households).set({ mailingAddress: '9 Rue Ailleurs' }).where(eq(s.households.id, other.id));
     const torn = await app.tool('merge_households', { intoHouseholdId: other.id, householdIds: [home.id] });
-    expect(torn.choices.addresses.map((one: { householdId: string }) => one.householdId).sort()).toEqual([home.id, other.id].sort());
-    expect(JSON.stringify([blank, torn])).not.toContain('Rue');
+    expect(torn.choices.addresses.map((one: { address: string }) => one.address).sort()).toEqual(['1 Rue Inventée', '9 Rue Ailleurs']);
+    const chosen = await app.tool('merge_households', { intoHouseholdId: other.id, householdIds: [home.id], addressFrom: home.id });
+    expect(chosen.rows).toContainEqual(expect.objectContaining({ label: 'Mailing address', before: '(hidden)', after: '(hidden)' }));
+    expect(JSON.stringify([blank, chosen, torn.rows, torn.warnings])).not.toContain('Rue');
 
     const lines = async () => (await db.select().from(s.households).where(eq(s.households.id, home.id)))[0].envelopeNames;
     expect((await lines())[0]).toBe('Basile & Odile Fournel');
