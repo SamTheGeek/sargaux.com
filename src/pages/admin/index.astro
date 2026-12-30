@@ -3,14 +3,15 @@ import AdminSignIn from '../../components/admin/AdminSignIn.astro';
 import Figures from '../../components/admin/Figures.astro';
 import HistoryList from '../../components/admin/HistoryList.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { thanksByHousehold, viewBudget } from '../../lib/admin/budget';
+import { viewBudget } from '../../lib/admin/budget';
 import { day, money, plural, today } from '../../lib/admin/format';
 import { loadHistory } from '../../lib/admin/history';
 import { countReplies, loadPeople } from '../../lib/admin/people';
 import { listRows, rowTitle } from '../../lib/admin/rows';
 import { getAdminSession, getSignedInPerson } from '../../lib/admin/session';
 import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
-import { CURRENCY, thankYouStatus, WEDDINGS } from '../../lib/budget';
+import { loadThanks } from '../../lib/admin/thanks';
+import { CURRENCY } from '../../lib/budget';
 
 const admin = await getAdminSession(Astro);
 // The one page a viewer has. Asking them to sign in again would go round in circles.
@@ -19,7 +20,7 @@ if (!admin && (await getSignedInPerson(Astro))) return Astro.redirect('/admin/se
 async function overview() {
   const people = await loadPeople();
   const view = await viewBudget();
-  const thanks = view.problem === undefined ? thankYouStatus(view.input, new Date()) : null;
+  const thanks = view.problem === undefined ? await loadThanks(people, view.input) : null;
   const expenses = await listRows('expenses');
   const due = expenses.flatMap((row) => {
     const wedding = row.wedding as 'nyc' | 'france';
@@ -29,7 +30,8 @@ async function overview() {
   return {
     replies: (['france', 'nyc'] as const).map((wedding) => ({ wedding, ...countReplies(people, wedding) })),
     view,
-    toThank: new Set(thanks ? WEDDINGS.flatMap((wedding) => thanksByHousehold(people, thanks, wedding).toSend.map(({ id }) => id)) : []).size,
+    // One card each, as on the Gifts page. A household can owe one for each wedding.
+    toThank: thanks ? thanks.nyc.toSend.length + thanks.france.toSend.length : 0,
     due: due.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6),
     history: await loadHistory({ limit: 5 }),
   };
@@ -82,7 +84,7 @@ const now = today();
         )}
 
         <h2>Thank-yous</h2>
-        <p><a href="/admin/gifts">{plural(data.toThank, 'household')} to thank</a></p>
+        <p><a href="/admin/gifts">{plural(data.toThank, 'thank-you')} to write</a></p>
 
         <h2>Latest changes</h2>
         <HistoryList items={data.history} />

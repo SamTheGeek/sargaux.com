@@ -23,3 +23,6 @@ export const money = (cents: number, currency: Currency): string =>
 export const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
 
 export const withArticle = (noun: string): string => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
+
+/** "Ada, Ben and Cleo" */
+export const listed = (items: string[]): string => new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(items);

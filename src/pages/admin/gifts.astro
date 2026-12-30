@@ -1,13 +1,15 @@
 ---
 import SearchBox from '../../components/admin/SearchBox.astro';
+import ThankYouWriter from '../../components/admin/ThankYouWriter.astro';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { giversByGift, thanksByHousehold, viewBudget } from '../../lib/admin/budget';
-import { day } from '../../lib/admin/format';
+import { viewBudget } from '../../lib/admin/budget';
+import { day, listed } from '../../lib/admin/format';
 import { loadPeople } from '../../lib/admin/people';
 import { listRows, rowTitle } from '../../lib/admin/rows';
 import { getAdminSession, signInFirst } from '../../lib/admin/session';
 import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
-import { thankYouStatus } from '../../lib/budget';
+import { giversByGift, loadThanks } from '../../lib/admin/thanks';
+import { WEDDINGS } from '../../lib/budget';
 
 const admin = await getAdminSession(Astro);
 if (!admin) return signInFirst(Astro);
@@ -15,12 +17,7 @@ if (!admin) return signInFirst(Astro);
 const gifts = await listRows('gifts');
 const givers = await giversByGift();
 const view = await viewBudget();
-const people = await loadPeople();
-const thanks = view.problem === undefined ? thankYouStatus(view.input, new Date()) : null;
-const giftNames = new Map<string, string[]>();
-for (const gift of gifts) {
-  for (const giver of givers.get(gift.id as string) ?? []) giftNames.set(giver.id, [...(giftNames.get(giver.id) ?? []), gift.name as string]);
-}
+const thanks = view.problem === undefined ? await loadThanks(await loadPeople(), view.input) : null;
 ---
 
 <AdminLayout title="Gifts and thank-yous" section="/admin/gifts">
@@ -28,47 +25,45 @@ for (const gift of gifts) {
   {view.problem !== undefined && <p class="admin-notice">Thank-yous can’t be worked out. {view.problem}</p>}
   {
     thanks &&
-      (['nyc', 'france'] as const).map((wedding) => {
-        const { toSend, sent } = thanksByHousehold(people, thanks, wedding);
+      WEDDINGS.map((wedding) => {
+        const { toSend, sent } = thanks[wedding];
         return (
           <>
             <h2>{WEDDING_LABEL[wedding]} thank-yous to send ({toSend.length})</h2>
             <p class="admin-detail">
-              One per household. {sent} sent. {wedding === 'france' ? 'Guests who came are added on the last day of the wedding.' : 'Everyone who came, and everyone whose gift was for New York.'}
+              One for each household that came together. {sent} sent. {wedding === 'france' ? 'Guests who came are added on the last day of the wedding.' : 'Everyone who came, and everyone whose gift was for New York.'}
             </p>
             {toSend.length > 0 && (
-              <details>
-                <summary>Show who</summary>
-                <ul class="admin-list">
-                  {toSend.map(({ id, toSend: members }) => {
-                    const names = members.map((person) => person.name).join(', ');
-                    const given = [...new Set(members.flatMap((person) => giftNames.get(person.id) ?? []))];
-                    return (
-                      <li>
-                        <span>
-                          <a href={editPath('households', id)}>{names}</a>
-                          {given.length > 0 && <span class="admin-detail">{given.join(', ')}</span>}
-                        </span>
-                        <button
-                          type="button"
-                          class="btn btn-outline admin-small"
-                          data-record-op="update-each"
-                          data-table="guests"
-                          data-rows={JSON.stringify(
-                            members.map(({ id, row }) => ({
-                              id,
-                              updatedAt: row.updatedAt.toISOString(),
-                              values: { [wedding === 'nyc' ? 'thankYouSentNyc' : 'thankYouSentFrance']: true },
-                            }))
-                          )}
-                        >
-                          Mark sent<span class="admin-hidden">: {names}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
+              <>
+                <p><button type="button" class="btn btn-primary" data-write={wedding}>Start writing</button></p>
+                <details open>
+                  <summary>Who they’re for</summary>
+                  <ul class="admin-list">
+                    {toSend.map(({ id, people, gifts: given, happened, inFrench }) => {
+                      const names = listed(people.map(({ name }) => name));
+                      const received = given.flatMap(({ gift }) => gift.receivedDate ?? []).sort()[0];
+                      return (
+                        <li>
+                          <span>
+                            {names}
+                            {inFrench && <span class="admin-tag">French</span>}
+                            <span class="admin-detail">
+                              {given.length > 0 ? given.map(({ gift, from }) => `${gift.name}, from ${listed(from)}`).join('; ') : 'No gift on record'}
+                            </span>
+                            <span class="admin-detail">
+                              {[happened && (people.some(({ came }) => came) ? 'Came' : 'Didn’t come'), received && `Received ${day(received)}`].filter(Boolean).join('. ')}
+                            </span>
+                          </span>
+                          <button type="button" class="btn btn-outline admin-small" data-write={wedding} data-household={id}>
+                            Open<span class="admin-hidden">: {names}</span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+                <ThankYouWriter wedding={wedding} cards={toSend} />
+              </>
             )}
           </>
         );

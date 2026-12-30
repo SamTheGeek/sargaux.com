@@ -695,3 +695,134 @@ button.admin-value {
 .admin-dialog .btn-outline:hover {
   color: var(--color-bg);
 }
+
+/* Writing thank-yous */
+
+.admin-writer {
+  width: min(1040px, calc(100vw - 32px));
+}
+
+.admin-writer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.admin-writer-status:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.admin-writer article:not([hidden]) {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+}
+
+@media (min-width: 900px) {
+  .admin-writer article:not([hidden]) {
+    grid-template-columns: 3fr 2fr;
+  }
+
+  .admin-writer-ideas {
+    padding-left: var(--space-md);
+    border-left: 1px solid var(--color-text-muted);
+  }
+}
+
+.admin-writer-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin .admin-writer h2 {
+  margin-top: 0;
+  font-size: var(--font-size-h3);
+}
+
+.admin .admin-writer h2[tabindex]:focus-visible {
+  outline: none;
+}
+
+.admin-writer h3 {
+  margin-top: var(--space-md);
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Large on purpose: it is the first thing to know before picking up a pen. */
+.admin-writer-french {
+  margin-bottom: var(--space-sm);
+  padding: var(--space-sm);
+  font-size: var(--font-size-h3);
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-bg);
+  background: var(--color-text);
+}
+
+.admin-writer-gifts {
+  list-style: none;
+}
+
+.admin-writer-gifts li + li,
+.admin-writer-ideas li + li,
+.admin-writer .admin-links {
+  margin-top: var(--space-sm);
+}
+
+/* Keeps the line breaks somebody typed. */
+.admin-writer-words {
+  white-space: pre-line;
+}
+
+.admin-writer summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-writer-ideas ol {
+  margin-top: var(--space-sm);
+  list-style: none;
+}
+
+.admin-writer-ideas li > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.admin-writer-careful {
+  padding: var(--space-xs) var(--space-sm);
+  border: 2px solid var(--color-text);
+}
+
+.admin-writer [data-writer-actions][hidden],
+.admin-writer [data-writer-actions] [hidden] {
+  display: none;
+}
+
+/* `em` is orange on the guest site, which is too faint at this size. */
+.admin-writer-ideas em {
+  color: var(--color-text);
+}
+
+/* Three buttons have to share one row on a phone. */
+@media (max-width: 480px) {
+  .admin-writer [data-writer-actions] {
+    gap: var(--space-xs);
+  }
+
+  .admin-writer [data-writer-actions] .btn {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+}

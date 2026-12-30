@@ -180,6 +180,18 @@ test.describe('pages', () => {
     expect(offered).toEqual([ids.guests]);
   });
 
+  test('the Gifts page has a card per household, agrees with the overview, and shows what guests wrote as text', async ({ db }) => {
+    const { ids } = await addWorld(db);
+    await db.update(gifts).set({ guestNote: '<img src=x onerror=alert(1)>' }).where(eq(gifts.id, ids.gifts));
+    const browser = await adminBrowser(db);
+    const html = await (await pages.open('admin/gifts.astro', browser, '/admin/gifts')).text();
+    expect(html.match(/data-card=/g)).toHaveLength(1);
+    expect(html).toContain('New York thank-yous to send (1)');
+    expect(html).toContain('&lt;img src=x');
+    expect(html).not.toContain('<img src=x');
+    expect(await (await pages.open('admin/index.astro', browser, '/admin')).text()).toContain('1 thank-you to write');
+  });
+
   test('More is marked only on the pages inside it', async ({ db }) => {
     await addWorld(db);
     const browser = await adminBrowser(db);

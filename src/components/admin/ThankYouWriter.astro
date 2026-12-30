@@ -1,0 +1,151 @@
+---
+/**
+ * The window for writing one wedding's thank-yous in a row. Every card is already in it,
+ * hidden; `admin-thanks.ts` shows them one at a time. Guests' words are only ever text.
+ */
+import { day, listed, money } from '../../lib/admin/format';
+import { editPath, WEDDING_LABEL } from '../../lib/admin/tables';
+import { ideasFor } from '../../lib/admin/thank-you-ideas';
+import type { FrancePlan, ThanksCard } from '../../lib/admin/thanks';
+import { CURRENCY } from '../../lib/budget';
+import type { Wedding } from '../../lib/store/contract';
+
+interface Props {
+  wedding: Wedding;
+  cards: ThanksCard[];
+}
+const { wedding, cards } = Astro.props;
+
+const FRANCE_LABEL: [FrancePlan, string][] = [
+  ['coming', 'Coming'],
+  ['no-reply', 'Invited, no reply yet'],
+  ['declined', 'Not coming'],
+  ['not-invited', 'Not invited'],
+];
+const column = wedding === 'nyc' ? 'thankYouSentNyc' : 'thankYouSentFrance';
+const cents = (amount: string | number | null) => (amount === null ? null : Math.round(Number(amount) * 100));
+/** Names only when it isn't true of everyone on the card. */
+const about = (label: string, some: ThanksCard['people'], all: ThanksCard['people']) => (some.length === all.length ? label : `${label}: ${namesOf(some)}`);
+const namesOf = (people: ThanksCard['people']) => listed(people.map(({ name }) => name));
+---
+
+<dialog class="admin-dialog admin-writer" data-writer={wedding} aria-label={`${WEDDING_LABEL[wedding]} thank-yous`}>
+  <div class="admin-writer-top">
+    <p class="admin-detail" data-position></p>
+    <button type="button" class="btn btn-outline admin-small" data-writer-close>Close</button>
+  </div>
+  <div role="status" class="admin-writer-status" data-writer-status></div>
+  <div role="alert" class="admin-status" data-writer-error></div>
+  {
+    cards.map((card, i) => {
+      const came = card.people.filter((person) => person.came);
+      const missed = card.happened ? card.people.filter((person) => !person.came) : [];
+      const thanked = card.people.filter((person) => person.thanked);
+      const [line, ...older] = card.home.lines;
+      return (
+        <article
+          hidden
+          data-card={card.id}
+          data-names={namesOf(card.people)}
+          data-rows={JSON.stringify(
+            card.people.filter((person) => !person.thanked).map(({ id, updatedAt }) => ({ id, updatedAt, values: { [column]: true } }))
+          )}
+          aria-labelledby={`thanks-${wedding}-${i}`}
+        >
+          <div class="admin-writer-card">
+            {card.inFrench && <p class="admin-writer-french">Write in French</p>}
+            <h2 id={`thanks-${wedding}-${i}`} tabindex="-1">
+              {namesOf(card.people)}
+            </h2>
+            {came.length > 0 && <p>{about('Came', came, card.people)}</p>}
+            {missed.length > 0 && <p>{about('Didn’t come', missed, card.people)}</p>}
+            {thanked.length > 0 && <p>Already thanked: {namesOf(thanked)}</p>}
+
+            <h3>{card.gifts.length > 1 ? 'Gifts' : 'Gift'}</h3>
+            {card.gifts.length === 0 && <p>No gift on record.</p>}
+            <ul class="admin-writer-gifts">
+              {card.gifts.map(({ gift, from, alsoFrom }) => {
+                const amount = cents(gift.amount);
+                return (
+                  <li>
+                    <a href={editPath('gifts', gift.id)} target="_blank">
+                      {gift.name}
+                    </a>
+                    {amount !== null && <span> {money(amount, CURRENCY[wedding])}</span>}
+                    <span class="admin-detail">
+                      From {listed(from)}
+                      {alsoFrom.length > 0 && `, with ${listed(alsoFrom)}, who ${alsoFrom.length > 1 ? 'get' : 'gets'} a separate card`}
+                    </span>
+                    <span class="admin-detail">
+                      {[gift.receivedDate && `Received ${day(gift.receivedDate)}`, gift.source, gift.deliveryStatus].filter(Boolean).join(', ')}
+                    </span>
+                    {gift.guestNote && (
+                      <>
+                        <span class="admin-detail">They wrote</span>
+                        <blockquote class="admin-preview admin-writer-words">{gift.guestNote}</blockquote>
+                      </>
+                    )}
+                    {gift.notes && <span class="admin-detail admin-writer-words">Our notes: {gift.notes}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {card.franceAhead && (
+              <>
+                <h3>France</h3>
+                {FRANCE_LABEL.map(([plan, label]) => {
+                  const having = card.people.filter((person) => person.france === plan);
+                  return having.length > 0 && <p>{about(label, having, card.people)}</p>;
+                })}
+              </>
+            )}
+
+            <h3>Envelope</h3>
+            <p class="admin-writer-words" data-envelope>{[line, card.home.address].filter(Boolean).join('\n')}</p>
+            {!line && <p>No envelope name yet.</p>}
+            {!card.home.address && <p>No address yet.</p>}
+            {older.length > 0 && <p class="admin-detail">Older envelopes said: {older.join('; ')}</p>}
+            {card.elsewhere.length > 0 && <p class="admin-detail">Now in another household: {listed(card.elsewhere)}</p>}
+            <p class="admin-links">
+              {(line || card.home.address) && (
+                <button type="button" class="btn btn-outline admin-small" data-copy-envelope>
+                  Copy
+                </button>
+              )}
+              <a href={editPath('households', card.home.id)} target="_blank">
+                {line && card.home.address ? 'Open household' : 'Add it to the household'}
+              </a>
+            </p>
+          </div>
+          <details class="admin-writer-ideas">
+            <summary>To get you started</summary>
+            <ol>
+              {ideasFor(card).map(({ title, hint, example, careful }) => (
+                <li class:list={[careful && 'admin-writer-careful']}>
+                  <strong>{title}</strong>
+                  <span class="admin-writer-words">{hint}</span>
+                  {example && <em>“{example}”</em>}
+                </li>
+              ))}
+            </ol>
+          </details>
+        </article>
+      );
+    })
+  }
+  <div data-writer-end hidden>
+    <h2 tabindex="-1" data-end-title></h2>
+    <p data-end-text></p>
+    <p><button type="button" class="btn btn-outline" data-writer-again>Go back to the skipped ones</button></p>
+  </div>
+  <div class="admin-actions" data-writer-actions>
+    <button type="button" class="btn btn-outline" data-writer-previous>Previous</button>
+    <button type="button" class="btn btn-outline" data-writer-skip>Skip</button>
+    <button type="button" class="btn btn-primary" data-writer-send>Mark sent, next</button>
+  </div>
+</dialog>
+
+<script>
+  import '../../scripts/admin-thanks';
+</script>

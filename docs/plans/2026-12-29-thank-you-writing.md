@@ -1,6 +1,6 @@
 # Writing thank-yous
 
-Planned December 29, 2026. A is built; B and C are not started. Three parts, each its own pull request:
+Planned December 29, 2026. A and B are built; C is not started. Three parts, each its own pull request:
 
 - **A. Addresses move to the household.** Version 3.3.3.
 - **B. The thank-you writer.** Version 3.4.0. Its cards need A's address and envelope name.

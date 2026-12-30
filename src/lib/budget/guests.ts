@@ -69,6 +69,17 @@ export function franceRsvp(
   return rules.pending !== 'notion-status' && declinedByHand(guest) ? 'declined' : 'no-response';
 }
 
+/** Gifts with a giver who was invited to New York. */
+export const giftsForNyc = (guests: Pick<GuestFacts, 'invited' | 'giftIds'>[]): Set<string> =>
+  new Set(guests.filter((guest) => guest.invited.nyc).flatMap((guest) => guest.giftIds));
+
+/** The wedding this person's gifts were for: as marked, or else New York if any of them has a giver invited there. */
+export function giftsWereFor(guest: Pick<GuestFacts, 'giftIds' | 'giftFor'>, nycGifts: ReadonlySet<string>): readonly Wedding[] {
+  if (guest.giftFor.length > 0) return guest.giftFor;
+  if (guest.giftIds.length === 0) return [];
+  return [guest.giftIds.some((id) => nycGifts.has(id)) ? 'nyc' : 'france'];
+}
+
 /**
  * Who owes whom a thank-you: guests who attended, guests a gift was marked for, and
  * otherwise anyone linked to a gift. An unmarked gift belongs to New York if any of
@@ -79,7 +90,7 @@ export function franceRsvp(
  */
 export function thankYouStatus(input: BudgetInput, now: Date): Map<string, Record<Wedding, ThankYouStatus>> {
   const events = new Map(input.events.map((event) => [event.id, event]));
-  const nycGifts = new Set(input.guests.filter((guest) => guest.invited.nyc).flatMap((guest) => guest.giftIds));
+  const nycGifts = giftsForNyc(input.guests);
   const lastFranceDay = input.days
     .filter((day) => day.wedding === 'france' && day.date)
     .map((day) => day.date as string)
@@ -91,11 +102,10 @@ export function thankYouStatus(input: BudgetInput, now: Date): Map<string, Recor
   return new Map(
     input.guests.map((guest) => {
       const attended = (wedding: Wedding) => guest.eventIds.some((id) => events.get(id)?.wedding === wedding);
-      const unmarkedGift = guest.giftIds.length > 0 && guest.giftFor.length === 0;
-      const nycGift = guest.giftIds.some((id) => nycGifts.has(id));
+      const gave = giftsWereFor(guest, nycGifts);
       const owes: Record<Wedding, boolean> = {
-        nyc: attended('nyc') || guest.giftFor.includes('nyc') || (unmarkedGift && nycGift),
-        france: (attended('france') && franceIsOver) || guest.giftFor.includes('france') || (unmarkedGift && !nycGift),
+        nyc: attended('nyc') || gave.includes('nyc'),
+        france: (attended('france') && franceIsOver) || gave.includes('france'),
       };
       const status = (wedding: Wedding): ThankYouStatus =>
         !owes[wedding] ? 'not-needed' : guest.thankYouSent[wedding] ? 'sent' : 'to-send';

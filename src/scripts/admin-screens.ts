@@ -23,7 +23,7 @@ interface Flash {
   batchId?: string;
 }
 
-function element(tag: string, text: string, className = ''): HTMLElement {
+export function element(tag: string, text: string, className = ''): HTMLElement {
   const node = document.createElement(tag);
   node.textContent = text;
   if (className) node.className = className;
@@ -39,18 +39,20 @@ function showFlash({ text, warnings, batchId }: Flash): void {
   flash.append(undo);
 }
 
-function showError(error: unknown): void {
-  errorBox.replaceChildren(element('p', error instanceof Error ? error.message : 'Something went wrong. Please try again.'));
+/** A window hides the page behind it, so it passes a box of its own. */
+export function showError(error: unknown, box: HTMLElement = errorBox, reload: () => void = () => leave()): void {
+  box.replaceChildren(element('p', error instanceof Error ? error.message : 'Something went wrong. Please try again.'));
   if (error instanceof RequestError && error.code === 'unauthorized') {
-    errorBox.replaceChildren(element('p', 'You are signed out. Sign in again in another tab, then try once more here.'));
+    box.replaceChildren(element('p', 'You are signed out. Sign in again in another tab, then try once more here.'));
   }
   if (error instanceof RequestError && error.code === 'stale') {
-    const reload = element('button', 'Reload', 'btn btn-outline admin-small') as HTMLButtonElement;
-    reload.type = 'button';
-    reload.addEventListener('click', () => leave());
-    errorBox.append(element('p', 'Reloading loses what you typed here, so copy anything you need first.'), reload);
+    const button = element('button', 'Reload', 'btn btn-outline admin-small') as HTMLButtonElement;
+    button.type = 'button';
+    button.addEventListener('click', reload);
+    if (box === errorBox) box.append(element('p', 'Reloading loses what you typed here, so copy anything you need first.'));
+    box.append(button);
   }
-  errorBox.scrollIntoView({ block: 'nearest' });
+  box.scrollIntoView({ block: 'nearest' });
 }
 
 /** Set while leaving on purpose, so the browser doesn't ask about unsaved edits. */
@@ -62,7 +64,7 @@ function leave(to?: string): void {
 }
 
 /** Shows the result on the page that comes next, which has the new state. */
-function finish(text: string, { batchId, warnings }: Changed, to?: string): void {
+export function finish(text: string, { batchId, warnings }: Pick<Changed, 'warnings'> & Partial<Changed>, to?: string): void {
   try {
     sessionStorage.setItem(FLASH_KEY, JSON.stringify({ text, warnings, batchId } satisfies Flash));
   } catch {
