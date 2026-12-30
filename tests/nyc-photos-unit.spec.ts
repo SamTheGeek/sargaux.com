@@ -629,6 +629,11 @@ test.describe('batched URL resolution (one function call per batch of tiles)', (
   });
 });
 
+test('Netlify builds only build: a step that waits on iCloud made up more than half of every deploy', () => {
+  const toml = readFileSync(join(import.meta.dirname, '../netlify.toml'), 'utf8');
+  expect(toml.match(/\[build\][^[]*?^\s*command = (.*)$/m)?.[1]).toBe('"npm run build"');
+});
+
 test.describe('album tokens come from the environment', () => {
   test('albumTokenFor reads, trims, and treats blank as unset', () => {
     const cfg = { tokenEnv: 'NYC_ALBUM_TOKEN_AFTERPARTY' };

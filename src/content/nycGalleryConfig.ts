@@ -11,14 +11,13 @@
  * A token is the key to the album's public link
  * (photos.icloud.com/shared/album/TOKEN): anyone holding it can browse the
  * whole album, 👎'd photos included, without the site's login or gallery pass.
- * They live in Netlify (Builds + Functions scopes: the build-time sync and the
- * photo API both need them) and GitHub Actions secrets (the S3 sync). A
+ * They live in Netlify (Functions scope, for the photo API) and GitHub Actions
+ * secrets (the sync). A
  * gallery whose variable is unset is hidden. The tokens committed here until
  * 2026-11 were rotated (Public Website off/on in Photos) when they moved out.
  *
- * A gallery goes live by adding its variable where the site and the sync run;
- * the next deploy builds its manifest (see netlify.toml). Display titles live
- * in `strings.nyc.photos.galleries`, keyed by id.
+ * A gallery goes live by adding its variable where the site and the sync run,
+ * then committing a sync (docs/photo-originals-aws.md). Display titles live in `strings.nyc.photos.galleries`, keyed by id.
  */
 
 export type NycGalleryId = 'celebration' | 'preparation' | 'afterparty';

@@ -29,8 +29,7 @@ CloudFront's always-free tier covers 1 TB of transfer a month; S3 storage for
 | Object key `nyc/{gallery}/{guid}/{checksum}.jpg` | `src/lib/photo-originals.ts` |
 | Signing (canned policy, RSA-SHA1, `node:crypto`) | `src/lib/cloudfront-sign.ts` |
 | Upload new / delete 👎'd originals | `scripts/sync-nyc-photos.ts` + `scripts/lib/photo-originals-s3.ts` |
-| Rebuilds the manifests on every deploy (no uploads) | `netlify.toml` build command (`--build`) |
-| Keeps S3 in step on every push to main, daily and on demand | `.github/workflows/sync-nyc-photos.yml` |
+| Runs the sync by hand: updates S3 and pushes the new manifests to a branch | `.github/workflows/sync-nyc-photos.yml` |
 | Prefetch / fallback in the browser | `src/components/PhotoLightbox.astro`, `src/scripts/photo-urls.ts` |
 
 ## How the sync gets AWS access
@@ -89,14 +88,9 @@ or the repo.
 - **Secrets** tab:
   - `NYC_ALBUM_TOKEN_CELEBRATION`, `NYC_ALBUM_TOKEN_PREPARATION`,
     `NYC_ALBUM_TOKEN_AFTERPARTY`: the new tokens
-  - `NETLIFY_BUILD_HOOK_URL` (optional): a build hook from Netlify (Site
-    configuration → Build & deploy → Build hooks). With it, the daily run
-    starts a deploy when the albums changed, so new photos don't wait for
-    the next merge.
 
-The workflow runs on every push to main, daily at 11:43 UTC, and from
-**Actions → Sync NYC Photo Originals → Run workflow**. The first run uploads
-every original (~1.5 GB, roughly 10–20 minutes). It never commits anything.
+The first run (see "Putting album changes on the site") uploads every original
+(~1.5 GB, roughly 10–20 minutes).
 
 ### 4. Netlify (the site's side)
 
@@ -104,8 +98,7 @@ Site configuration → Environment variables → Add a variable, with values for
 **Production** and **Deploy Previews**.
 
 The album tokens, **before merging** the change that moved them out of the
-repo (without them the galleries are hidden). Scope: **Builds** and
-**Functions**; mark each **Contains secret values**:
+repo (without them the galleries are hidden). Scope: **Functions**; mark each **Contains secret values**:
 
 | Variable | Value |
 |---|---|
@@ -137,8 +130,25 @@ The script reads the album tokens (`NYC_ALBUM_TOKEN_*`), `NYC_PHOTOS_BUCKET`,
 Without AWS credentials it warns and only rewrites the manifests, so a local
 run (`node --env-file-if-exists=.env.local scripts/sync-nyc-photos.ts`, with
 the tokens in `.env.local`) works for checking an album; let the workflow do
-the uploads. Committing the refreshed manifests is optional: they are only
-the fallback for a build that can't reach iCloud.
+the uploads.
+
+## Putting album changes on the site
+
+Nothing syncs by itself. New photos, 👎 hides, 🔥 previews and edits stay off
+the site until someone does this:
+
+1. GitHub → **Actions → Sync NYC Photos → Run workflow**, on `main`.
+2. If the albums changed, the run's summary has a link to open a pull request
+   with the new manifests. Open it and merge it; the deploy puts it live.
+
+The run can't open the pull request itself: this repo doesn't let Actions do
+that, and tests wouldn't run on it.
+
+Run on any other branch, the workflow skips S3 (the AWS role trusts only
+`main`) and commits the manifests to that branch.
+
+**To hide a photo urgently**, do the same: a 👎 alone changes nothing on the
+site.
 
 ## What a sync does
 
@@ -151,14 +161,9 @@ album, superseded edits. A failed upload leaves that gallery's manifest
 unchanged. `--no-upload` skips the mirror on purpose; without the env vars the
 sync warns and only rewrites manifests.
 
-Every Netlify build runs the same sync with `--build` (no uploads, never
-fails) before `astro build`, so the deployed manifests always reflect the
-albums at deploy time, and the workflow, triggered by the same push, brings
-the bucket in line within a minute or two. Between a 👎 and the next deploy,
-the live site still lists the photo but its original is already gone from S3
-(after a daily run); its download falls back to `/download`. A photo added
-to an album shows up at the next deploy, or the next daily run with the build
-hook set.
+Netlify builds don't sync: they use the committed manifests. Until the pull
+request from a sync is merged, the live site still lists a 👎'd photo whose
+original is already gone from S3; its download falls back to `/download`.
 
 A deleted object can still be served from a CloudFront edge cache to someone
 holding a signed URL issued before the deletion, until that URL expires
