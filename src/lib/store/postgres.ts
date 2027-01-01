@@ -9,7 +9,7 @@
 import type { SavedText } from '../../content/site-text';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../../db/client';
-import { guests } from '../../db/schema';
+import { guests, households } from '../../db/schema';
 import type { EventRecord, GuestRecord, RSVPResponse, RSVPSubmission } from '../../types';
 import { matchGuestsFromRecords } from '../auth';
 import { envelopeTokens, findMatchingHousehold } from '../envelope-name';
@@ -37,7 +37,8 @@ export async function getGuestByIdUncached(guestId: string): Promise<GuestRecord
   const db = getDb();
   const household = db.select({ id: guests.householdId }).from(guests).where(eq(guests.id, guestId));
   const rows = await db.select().from(guests).where(and(eq(guests.householdId, household), notRemoved));
-  return toSnapshotGuests(rows).find((guest) => guest.record.id === guestId)?.record ?? null;
+  const homes = await db.select({ id: households.id, envelopeNames: households.envelopeNames }).from(households).where(eq(households.id, household));
+  return toSnapshotGuests(rows, homes).find((guest) => guest.record.id === guestId)?.record ?? null;
 }
 
 // The snapshot is the whole guest list, so a miss is final: mistyped names and

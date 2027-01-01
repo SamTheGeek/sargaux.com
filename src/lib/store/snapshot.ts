@@ -9,14 +9,14 @@
  */
 import { and, asc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { Database } from '../../db/client';
-import { budgetAssumptions, events, guests, rsvpAnswers, rsvpEventChoices, rsvpSubmissions, siteText } from '../../db/schema';
+import { budgetAssumptions, events, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions, siteText } from '../../db/schema';
 import type { SavedText } from '../../content/site-text';
 import type { EventRecord, GuestRecord, RSVPDetails, RSVPResponse } from '../../types';
 import { DEFAULT_ASSUMPTIONS } from '../budget/assumptions';
 import { compareEvents } from '../event-order';
 import { normalize } from '../normalize';
 import { isTestGuest } from '../test-guests';
-import type { GuestRow } from './changes';
+import type { GuestRow, HouseholdRow } from './changes';
 import type { Wedding } from './contract';
 
 export const WEDDINGS: readonly Wedding[] = ['nyc', 'france'];
@@ -80,7 +80,7 @@ export const isInvitedNow = (row: GuestRow, wedding: Wedding): boolean =>
   (wedding === 'nyc' ? row.invitedNyc : row.invitedFrance) && !disabledWeddings(row).includes(wedding);
 
 /** The guest as the site knows them. Null for a row with no name at all, as in Notion. */
-export function toGuestRecord(row: GuestRow, householdIds: string[]): GuestRecord | null {
+export function toGuestRecord(row: GuestRow, householdIds: string[], envelopeNames: string[]): GuestRecord | null {
   const name = fullName(row);
   if (!name) return null;
   const normalizedName = normalize(name);
@@ -103,16 +103,17 @@ export function toGuestRecord(row: GuestRow, householdIds: string[]): GuestRecor
     franceSaveTheDateStatus: row.mailStatusFrance,
     firstName: text(row.firstName),
     lastName: text(row.lastName),
-    envelopeNames: list(row.envelopeNames),
+    envelopeNames: list(envelopeNames),
     aka: list(row.aka),
     invitationTitle: text(row.invitationTitle),
   };
 }
 
-export function toSnapshotGuests(rows: GuestRow[]): SnapshotGuest[] {
+export function toSnapshotGuests(rows: GuestRow[], homes: Pick<HouseholdRow, 'id' | 'envelopeNames'>[]): SnapshotGuest[] {
   const members = Map.groupBy(rows, (row) => row.householdId);
+  const linesOf = new Map(homes.map((home) => [home.id, home.envelopeNames]));
   return rows.flatMap((row) => {
-    const record = toGuestRecord(row, members.get(row.householdId)!.map((member) => member.id));
+    const record = toGuestRecord(row, members.get(row.householdId)!.map((member) => member.id), linesOf.get(row.householdId) ?? []);
     return record ? [{ record, householdId: row.householdId, disabled: disabledWeddings(row) }] : [];
   });
 }
@@ -151,6 +152,7 @@ export async function loadSnapshot(db: Database): Promise<Snapshot> {
         .from(guests)
         .where(isNull(guests.removedAt))
         .orderBy(asc(guests.createdAt), asc(guests.id));
+      const homeRows = await tx.select({ id: households.id, envelopeNames: households.envelopeNames }).from(households);
       const eventRows = await tx
         .select()
         .from(events)
@@ -184,7 +186,7 @@ export async function loadSnapshot(db: Database): Promise<Snapshot> {
       return {
         nightlyRoomPrice: price?.value ?? DEFAULT_ASSUMPTIONS.nightlyRepayment,
         siteText: Object.fromEntries(textRows.map(({ key, ...text }) => [key, text])),
-        guests: toSnapshotGuests(guestRows),
+        guests: toSnapshotGuests(guestRows, homeRows),
         events: eventRows.map(toEventRecord).sort(compareEvents),
         answers: answerRows.map((row) => ({
           guestId: row.guestId,

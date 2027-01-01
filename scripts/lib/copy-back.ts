@@ -27,6 +27,7 @@ import { read, same, write, type Kind, type Place, type Value } from './notion-v
 
 type Wedding = 'nyc' | 'france';
 type Guest = typeof schema.guests.$inferSelect;
+type Household = typeof schema.households.$inferSelect;
 type EventRow = typeof schema.events.$inferSelect;
 type Day = typeof schema.days.$inferSelect;
 type Submission = typeof schema.rsvpSubmissions.$inferSelect;
@@ -123,17 +124,27 @@ const isWithdrawn = (guest: Guest, wedding: Wedding) =>
   Boolean(guest.removedAt || (wedding === 'nyc' ? guest.disabledNycAt : guest.disabledFranceAt));
 
 /** The stored map pin only fits the stored address; a corrected address keeps it until someone fixes the pin. */
-const pinMatches = (guest: Guest) => {
-  const pin = guest.mailingPlace as Partial<Place> | null;
-  return typeof pin?.lat === 'number' && [pin.address, pin.name].includes(guest.mailingAddress ?? '');
+const pinMatches = (home: Household) => {
+  const pin = home.mailingPlace as Partial<Place> | null;
+  return typeof pin?.lat === 'number' && [pin.address, pin.name].includes(home.mailingAddress ?? '');
 };
 
-function mailingPlace(guest: Guest): Place | null {
-  if (!guest.mailingAddress) return null;
-  const pin = guest.mailingPlace as Place | null;
-  if (pin && pinMatches(guest)) return pin;
-  return { lat: pin?.lat ?? 0, lon: pin?.lon ?? 0, address: guest.mailingAddress };
+function mailingPlace(home: Household): Place | null {
+  if (!home.mailingAddress) return null;
+  const pin = home.mailingPlace as Place | null;
+  if (pin && pinMatches(home)) return pin;
+  return { lat: pin?.lat ?? 0, lon: pin?.lon ?? 0, address: home.mailingAddress };
 }
+
+/** Notion has no household rows, so each of these is written to everyone in the household. */
+export const HOUSEHOLD_FIELDS: Record<string, FieldRule<Household>> = {
+  'Envelope Names': { from: ['envelopeNames'], value: (home) => ({ kind: 'lines', value: home.envelopeNames.join('\n') }) },
+  'Mailing Address': {
+    from: ['mailingAddress', 'mailingPlace'],
+    value: (home) => ({ kind: 'place', value: mailingPlace(home) }),
+  },
+  'Apartment Nº': { from: ['apartment'], value: (home) => text(home.apartment) },
+};
 
 /** `Related Guests` and the reply fields need other rows, so `planCopyBack` adds them. */
 export const GUEST_FIELDS: Record<string, FieldRule<Guest>> = {
@@ -141,15 +152,9 @@ export const GUEST_FIELDS: Record<string, FieldRule<Guest>> = {
   'Last Name': { from: ['lastName'], value: (guest) => text(guest.lastName) },
   'Name of Guest': { from: ['invitationTitle'], value: (guest) => ({ kind: 'title', value: guest.invitationTitle }) },
   'Also Known As': { from: ['aka'], value: (guest) => ({ kind: 'lines', value: guest.aka.join('\n') }) },
-  'Envelope Names': { from: ['envelopeNames'], value: (guest) => ({ kind: 'lines', value: guest.envelopeNames.join('\n') }) },
   Group: { from: ['groups'], value: (guest) => ({ kind: 'multi', value: guest.groups }) },
   'Guest Email': { from: ['email'], value: (guest) => ({ kind: 'email', value: guest.email ?? '' }) },
   Country: { from: ['country'], value: (guest) => ({ kind: 'select', value: guest.country ?? '' }) },
-  'Mailing Address': {
-    from: ['mailingAddress', 'mailingPlace'],
-    value: (guest) => ({ kind: 'place', value: mailingPlace(guest) }),
-  },
-  'Apartment Nº': { from: ['apartment'], value: (guest) => text(guest.apartment) },
   Car: { from: ['car'], value: (guest) => text(guest.car) },
   'Dietary Needs': { from: ['dietary'], value: (guest) => text(guest.dietary) },
   '+1': { from: ['isPlusOne'], value: (guest) => ({ kind: 'checkbox', value: guest.isPlusOne }) },
@@ -375,6 +380,7 @@ export async function planCopyBack({
 
   const plan: Plan = { changes: [], adopted: [], warnings: [], problems: [], daysDatabase };
   const guestById = new Map(rows.guests.map((guest) => [guest.id, guest]));
+  const homeById = new Map(rows.households.map((home) => [home.id, home]));
   const eventById = new Map(rows.events.map((event) => [event.id, event]));
 
   // ── Which page is which row ──
@@ -515,7 +521,8 @@ export async function planCopyBack({
   for (const guest of copied) {
     const label = fullName(guest);
     const page = pageOf.guests.get(guest.id);
-    const wanted = build(GUEST_FIELDS, guest);
+    const home = homeById.get(guest.householdId)!;
+    const wanted = { ...build(GUEST_FIELDS, guest), ...build(HOUSEHOLD_FIELDS, home) };
     // A page made by this script needs a title to be findable in Notion.
     if (page !== guest.id && !guest.invitationTitle) wanted['Name of Guest'] = { kind: 'title', value: label };
 
@@ -551,7 +558,7 @@ export async function planCopyBack({
       wanted['Staying Sat Night'] = { kind: 'checkbox', value: france?.stayingSaturday ?? false };
     }
 
-    if (guest.mailingAddress && !pinMatches(guest)) {
+    if (home.mailingAddress && !pinMatches(home)) {
       plan.warnings.push(`${label}: the address is copied, but its map pin is not right. Fix the pin in Notion if you need it.`);
     }
     if (guest.removedAt) {

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { days, events, guests, households, rsvpAnswers, rsvpEventChoices, rsvpSubmissions } from '../src/db/schema';
-import { DAY_FIELDS, EVENT_FIELDS, GUEST_FIELDS, LINKED_COLUMNS, SKIPPED_COLUMNS } from '../scripts/lib/copy-back';
+import { DAY_FIELDS, EVENT_FIELDS, GUEST_FIELDS, HOUSEHOLD_FIELDS, LINKED_COLUMNS, SKIPPED_COLUMNS } from '../scripts/lib/copy-back';
 import { notionApi } from '../scripts/lib/notion-api';
 
 const RULES: Record<string, Record<string, { from: string[]; value: (row: never) => unknown }>> = {
   guests: GUEST_FIELDS,
+  households: HOUSEHOLD_FIELDS,
   events: EVENT_FIELDS,
   days: DAY_FIELDS,
 };

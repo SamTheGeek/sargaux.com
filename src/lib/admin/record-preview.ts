@@ -19,7 +19,7 @@ import { fieldLabel, SCREENS, WEDDING_LABEL, type ScreenTable } from './tables';
 
 export type RecordOp = 'create' | 'update' | 'remove' | 'restore';
 
-const NAME_COLUMNS = ['firstName', 'lastName', 'invitationTitle', 'aka', 'envelopeNames'];
+const NAME_COLUMNS = ['firstName', 'lastName', 'invitationTitle', 'aka'];
 /** Everything about an event that guests can see. */
 const EVENT_COLUMNS = [
   'name', 'nameFr', 'type', 'date', 'time', 'timeFr', 'startTime', 'duration', 'location', 'locationFr',
@@ -96,6 +96,13 @@ export async function previewRecord(
     result = {
       summary: `Change the name or login of ${title}.`,
       warnings: renamed ? ['If they are logged in now, they will have to log in again.'] : [],
+    };
+  }
+  if (table === 'households' && changed.includes('envelopeNames')) {
+    const lost = (row.envelopeNames as string[]).filter((line) => !(next.envelopeNames as string[]).includes(line));
+    result = {
+      summary: `Change the envelope lines of ${title}.`,
+      warnings: lost.length > 0 ? [`Nobody can log in with ${lost.map((line) => `“${line}”`).join(' or ')} any more. If it was printed, keep it below the first line.`] : [],
     };
   }
   if (op === 'remove' && !result) {

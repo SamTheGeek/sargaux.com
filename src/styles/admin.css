@@ -489,6 +489,35 @@ button.admin-value {
   flex-basis: 100%;
 }
 
+.admin-questions fieldset {
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-text-muted);
+}
+
+.admin-questions legend {
+  padding: 0 var(--space-xs);
+  font-weight: 500;
+}
+
+.admin-option {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  padding: var(--space-xs) 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-sides {
+  display: grid;
+  gap: var(--space-sm) var(--space-md);
+}
+
+@media (min-width: 600px) {
+  .admin-sides {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .admin-choices {
   display: flex;
   flex-wrap: wrap;
@@ -654,6 +683,12 @@ button.admin-value {
   bottom: calc(-1 * var(--space-md));
   padding: var(--space-sm) 0;
   background: var(--color-bg);
+  /* Side by side on a phone too, or they cover half of what is being asked. */
+  flex-wrap: nowrap;
+}
+
+.admin-dialog .admin-actions .btn {
+  padding-inline: var(--space-sm);
 }
 
 .admin-dialog .btn-primary,

@@ -63,7 +63,7 @@ const getHousehold = readTool({
   name: 'get_household',
   title: 'Open a household',
   description:
-    'Use this when you need everything about one household: each person, their answers, nights, dietary needs and notes, and every reply the household has sent. Emails and postal addresses are left out unless includeContact is true.',
+    'Use this when you need everything about one household: the lines on its envelopes (the first is for new mail), each person, their answers, nights, dietary needs and notes, and every reply the household has sent. Emails and postal addresses are left out unless includeContact is true.',
   input: z.strictObject({ householdId: id, includeContact: z.boolean().default(false) }),
   async run({ householdId, includeContact }) {
     return reading(async (tx) => {
@@ -82,6 +82,7 @@ const getHousehold = readTool({
           id: household.id,
           label: household.label,
           notes: household.notes,
+          envelopeNames: household.envelopeNames,
           updatedAt: household.updatedAt.toISOString(),
           members: members.map((person) => ({ ...detail(person, people.events), ...(includeContact && { contact: contactOf(person) }) })),
           replies: replies.map((row) => ({

@@ -499,6 +499,8 @@ export async function importInto(
     if (!corrections && Number(last?.after?.corrections ?? 0) > 0) {
       throw new Error('The last import used a corrections file and this one has none, so it would undo those decisions. Pass the file with --corrections.');
     }
+    // Households are written with their addresses, so the triggers from migration 0012 only copy them. Goes with them in 0013.
+    await tx.execute(sql`select set_config('sargaux.moves_addresses', 'on', true)`);
     const importer = new Importer(tx, options.idMap);
     await importer.readEdits();
     await importer.checkIdMap(options.notInNotion ?? false);

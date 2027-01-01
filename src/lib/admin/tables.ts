@@ -94,10 +94,7 @@ export const SCREENS: Record<ScreenTable, Screen> = {
       },
       { name: 'invitationTitle', label: 'Name on the invitation', kind: 'text', help: NAME_HELP },
       { name: 'aka', label: 'Also known as', kind: 'lines', help: 'One name per line. They can log in with any of these.' },
-      { name: 'envelopeNames', label: 'Envelope lines', kind: 'lines', help: 'One printed line each. The household can log in with these.' },
       { name: 'country', label: 'Country', kind: 'text', suggest: true, help: 'Decides the language of their calendar and which registry they see. Use the spelling already in the list.' },
-      { name: 'mailingAddress', label: 'Mailing address', kind: 'long' },
-      { name: 'apartment', label: 'Apartment', kind: 'text' },
       { name: 'mailStatusNyc', label: 'New York invitation', kind: 'choice', required: true, initial: 'N/A', options: same(MAIL_STATUSES) },
       { name: 'mailStatusFrance', label: 'France save the date', kind: 'choice', required: true, initial: 'N/A', options: same(MAIL_STATUSES) },
       { name: 'thankYouSentNyc', label: 'New York thank-you sent', kind: 'bool' },
@@ -113,7 +110,16 @@ export const SCREENS: Record<ScreenTable, Screen> = {
     title: 'Households',
     one: 'household',
     path: '/admin/households',
-    fields: [{ name: 'label', label: 'Label', kind: 'text', help: 'For these screens only. Guests never see it.' }, notes],
+    fields: [
+      { name: 'label', label: 'Label', kind: 'text', help: 'For these screens only. Guests never see it.' },
+      {
+        name: 'envelopeNames', label: 'Envelope lines', kind: 'lines',
+        help: 'One per line. The first goes on new envelopes. The others were printed before: keep them, because people log in with them.',
+      },
+      { name: 'mailingAddress', label: 'Mailing address', kind: 'long' },
+      { name: 'apartment', label: 'Apartment', kind: 'text' },
+      notes,
+    ],
   },
   events: {
     title: 'Events',

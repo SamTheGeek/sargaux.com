@@ -20,6 +20,7 @@ export const UNIT_SPECS = [
   'database-url-unit',
   'copy-back-unit',
   'email-unit',
+  'envelope-line-unit',
   'envelope-login-unit',
   'event-catalog-unit',
   'event-routing',

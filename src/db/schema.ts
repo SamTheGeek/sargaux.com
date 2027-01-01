@@ -76,10 +76,20 @@ export const households = pgTable('households', {
   id: id(),
   /** For the admin screens only. Never printed or shown to guests. */
   label: text('label').notNull().default(''),
+  /** The first is for new envelopes. The others were printed once, and are kept so people can still log in with them. */
+  envelopeNames: textList('envelope_names'),
+  mailingAddress: text('mailing_address'),
+  /** Notion's place object as stored: coordinates, place IDs. Only fits the address it names. */
+  mailingPlace: jsonb('mailing_place').$type<Record<string, unknown>>(),
+  apartment: text('apartment'),
   notes: notes(),
   ...removable(),
 });
 
+/**
+ * Until migration 0013, the database also has the address and envelope columns here that
+ * moved to `households`. Triggers keep them the same for code from before 3.3.3, and nothing here may read them.
+ */
 export const guests = pgTable(
   'guests',
   {
@@ -93,15 +103,9 @@ export const guests = pgTable(
     invitationTitle: text('invitation_title').notNull().default(''),
     /** `Also Known As`, one name per entry. */
     aka: textList('aka'),
-    /** `Envelope Names`, one printed line per entry. Kept by both sides of a split. */
-    envelopeNames: textList('envelope_names'),
     groups: textList('groups'),
     email: text('email'),
     country: text('country'),
-    mailingAddress: text('mailing_address'),
-    /** Notion's place object as stored: coordinates, place IDs. */
-    mailingPlace: jsonb('mailing_place').$type<Record<string, unknown>>(),
-    apartment: text('apartment'),
     car: text('car'),
     dietary: text('dietary'),
     /** At most one of plus-one, child, baby and staff: see `guests_one_kind`. */

@@ -12,6 +12,7 @@
 
 import { readFileSync } from 'fs';
 import { inflateRawSync } from 'node:zlib';
+import { envelopeLine, formatEnvelopeName, isPlaceholderPlusOne } from '../../src/lib/envelope-line.ts';
 
 /**
  * Read an invitation spreadsheet into row objects keyed by header.
@@ -247,43 +248,7 @@ export function groupHouseholds(pages) {
 
 // ─── Envelope formatting ──────────────────────────────────────────────────────
 
-/** Returns "[Title ]First" — never emits a leading space when title is empty. */
-function formatFirstName(firstName, title) {
-  return title ? `${title} ${firstName}` : firstName;
-}
-
-/**
- * Format the envelope addressee line for a group of named guests.
- *
- *  1. Solo:            [Title] First Last
- *  2. Same last name:  [Title] First1 & [Title] First2 Last  (alpha by first)
- *  3. Mixed last names: [Title] First1 Last1 & [Title] First2 Last2  (alpha by last)
- */
-export function formatEnvelopeName(members) {
-  if (members.length === 1) {
-    const { firstName, lastName, title } = members[0];
-    return `${formatFirstName(firstName, title)} ${lastName}`.trim();
-  }
-
-  const lastNames = [...new Set(members.map(m => m.lastName))];
-
-  if (lastNames.length === 1) {
-    const sorted = [...members].sort((a, b) => a.firstName.localeCompare(b.firstName));
-    const firstParts = sorted.map(m => formatFirstName(m.firstName, m.title));
-    return `${firstParts.join(' & ')} ${lastNames[0]}`.trim();
-  } else {
-    const sorted = [...members].sort((a, b) => a.lastName.localeCompare(b.lastName));
-    const nameParts = sorted.map(m => `${formatFirstName(m.firstName, m.title)} ${m.lastName}`.trim());
-    return nameParts.join(' & ');
-  }
-}
-
-/** Returns true if this +1 record is still an unnamed placeholder. */
-export function isPlaceholderPlusOne(m) {
-  if (!m.isPlusOne) return false;
-  const hasPlaceholderName = /\+\s*1/.test(m.firstName) || /\+\s*1/.test(m.lastName);
-  return !m.firstName || !m.lastName || m.lastName === 'TBD' || hasPlaceholderName;
-}
+export { formatEnvelopeName, isPlaceholderPlusOne };
 
 /** Extract the name fields the envelope formatter needs from a Notion page. */
 export function toMemberInfo(page) {
@@ -304,11 +269,5 @@ export function toMemberInfo(page) {
  * Returns null when every member is an unnamed placeholder.
  */
 export function envelopeNameForPages(pages) {
-  const allMemberInfos = pages.map(toMemberInfo);
-  const members = allMemberInfos.filter(m => m.firstName && !isPlaceholderPlusOne(m));
-  if (members.length === 0) return null;
-
-  const hasUnnamedPlusOne = allMemberInfos.some(isPlaceholderPlusOne);
-  const envelopeName = formatEnvelopeName(members);
-  return hasUnnamedPlusOne ? `${envelopeName} +1` : envelopeName;
+  return envelopeLine(pages.map(toMemberInfo));
 }

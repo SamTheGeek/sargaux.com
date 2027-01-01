@@ -35,7 +35,23 @@ test.describe('households', () => {
 
 test('names, aliases and envelope lines are stored exactly, spaces included', () => {
   const ana = map().rows.guests.find((guest) => guest.id === G.ana);
-  expect(ana).toMatchObject({ lastName: 'Sample ', aka: ['Annie', 'Ana Example'], envelopeNames: ['Ana & Ben Sample'] });
+  expect(ana).toMatchObject({ lastName: 'Sample ', aka: ['Annie', 'Ana Example'] });
+});
+
+test('a household gets its first member’s address and everyone’s envelope lines', () => {
+  const homeOf = (result: ReturnType<typeof map>) => {
+    const { householdId } = result.rows.guests.find((guest) => guest.id === G.ana)!;
+    return result.rows.households.find((home) => home.id === householdId);
+  };
+  expect(homeOf(map())).toMatchObject({ envelopeNames: ['Ana & Ben Sample'], mailingAddress: '1 Test Street', mailingPlace: { lat: 1.5 }, apartment: null });
+  const torn = map({
+    edit: (tables) =>
+      void Object.assign(tables['Guest List'].find(([id]) => id === G.ben)![1], {
+        'Mailing Address': { address: '2 Test Street' }, 'Envelope Names': 'Ben Sample', 'Apartment Nº': '9',
+      }),
+  });
+  expect(homeOf(torn)).toMatchObject({ envelopeNames: ['Ana & Ben Sample', 'Ben Sample'], mailingAddress: '1 Test Street', apartment: null });
+  expect(torn.remarks.join()).toContain('different addresses in Notion');
 });
 
 test.describe('RSVPs', () => {

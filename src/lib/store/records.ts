@@ -124,8 +124,8 @@ const COLUMNS: Record<EditableTable, Editable> = {
     table: 'guests',
     noun: 'guest',
     columns: {
-      firstName: required, lastName: words, invitationTitle: words, aka: list(), envelopeNames: list(),
-      groups: list(), email: optional(email), country: text, mailingAddress: text, apartment: text, car: text,
+      firstName: required, lastName: words, invitationTitle: words, aka: list(),
+      groups: list(), email: optional(email), country: text, car: text,
       dietary: text, isPlusOne: bool, isChild: bool, isBaby: bool, isStaff: bool,
       mailStatusNyc: { parse: oneOf(MAIL_STATUSES) }, mailStatusFrance: { parse: oneOf(MAIL_STATUSES) },
       thankYouSentNyc: bool, thankYouSentFrance: bool, giftFor: list(wedding), notes,
@@ -135,7 +135,11 @@ const COLUMNS: Record<EditableTable, Editable> = {
       invitedNyc: { ...bool, createOnly: true }, invitedFrance: { ...bool, createOnly: true },
     },
   },
-  households: { table: 'households', noun: 'household', columns: { label: words, notes } },
+  households: {
+    table: 'households',
+    noun: 'household',
+    columns: { label: words, envelopeNames: list(), mailingAddress: text, apartment: text, notes },
+  },
   events: {
     table: 'events',
     noun: 'event',
@@ -394,8 +398,10 @@ async function updateMany(
 async function updateEach(table: EditableTable, edits: RowEdit[], actor: Actor): Promise<ChangeResult> {
   const spec = editable(table);
   const parsed = edits.map((edit) => ({ ...edit, values: parseValues(spec, edit.values, false) }));
-  if (spec.table === 'guests' && parsed.some(({ values }) => Object.keys(values).some((name) => NEVER_IN_BULK.has(name)))) {
-    throw new InvalidChangeError("Names can't be changed in bulk. Edit one guest at a time.");
+  if (parsed.some(({ values }) => Object.keys(values).some((name) => NEVER_IN_BULK.has(name)))) {
+    throw new InvalidChangeError(
+      spec.table === 'guests' ? "Names can't be changed in bulk. Edit one guest at a time." : "Envelope lines can't be changed in bulk. Edit one household at a time."
+    );
   }
   if (parsed.length === 0) throw new InvalidChangeError('Choose at least one row.');
   if (new Set(parsed.map(({ id }) => id)).size !== parsed.length) throw new InvalidChangeError('The same row is listed twice.');

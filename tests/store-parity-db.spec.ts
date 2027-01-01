@@ -15,7 +15,7 @@ import { addEvents, addHousehold, reply, type NewGuest } from './helpers-store';
 
 const HOUSEHOLDS: NewGuest[][] = [
   [
-    { firstName: 'Marie-Claire', lastName: 'Le Tellier', email: 'mc@example.com', country: 'FRANCE', envelopeNames: ['Marie-Claire & Robin Le Tellier'] },
+    { firstName: 'Marie-Claire', lastName: 'Le Tellier', email: 'mc@example.com', country: 'FRANCE' },
     { firstName: 'Robin', lastName: 'Le Tellier', aka: ['Bobbin'], country: 'FRANCE', mailStatusFrance: 'Mailed' },
     { firstName: 'Marie-Claire Le Tellier +1', isPlusOne: true, invitationTitle: 'Marie-Claire Le Tellier +1' },
   ],
@@ -28,9 +28,10 @@ const HOUSEHOLDS: NewGuest[][] = [
 ];
 
 async function copyToNotion(db: Database, pretend: ReturnType<typeof pretendNotion>) {
-  const { events, guests: people } = await db.transaction(async (tx) => ({
+  const { events, guests: people, homes } = await db.transaction(async (tx) => ({
     events: await tx.query.events.findMany(),
     guests: await tx.query.guests.findMany(),
+    homes: await tx.query.households.findMany(),
   }));
   for (const event of events) {
     pretend.add('event-catalog', {
@@ -49,7 +50,7 @@ async function copyToNotion(db: Database, pretend: ReturnType<typeof pretendNoti
       'First Name': richText(person.firstName),
       'Last Name': richText(person.lastName),
       'Also Known As': richText(person.aka.join('\n')),
-      'Envelope Names': richText(person.envelopeNames.join('\n')),
+      'Envelope Names': richText(homes.find((home) => home.id === person.householdId)!.envelopeNames.join('\n')),
       'Guest Email': { email: person.email },
       Country: { select: person.country ? { name: person.country } : null },
       '+1': { checkbox: person.isPlusOne },
@@ -75,7 +76,7 @@ interface World {
 const test = base.extend<{ world: World }>({
   world: async ({ db }, use) => {
     const events = await addEvents(db);
-    for (const people of HOUSEHOLDS) await addHousehold(db, people);
+    for (const [i, people] of HOUSEHOLDS.entries()) await addHousehold(db, people, '', { envelopeNames: i === 0 ? ['Marie-Claire & Robin Le Tellier'] : [] });
     const pretend = pretendNotion();
     try {
       await copyToNotion(db, pretend);

@@ -62,11 +62,38 @@ export interface ChangeResult {
   pagesStale: boolean;
 }
 
+/** The new first envelope line for each side. Both can be edited. */
+export interface SplitChoices {
+  kind: 'split';
+  stayingLine: string;
+  leavingLine: string;
+}
+
+export interface MergeChoices {
+  kind: 'merge';
+  /** What each household has now, without repeats. */
+  oldLines: { line: string; household: string }[];
+  /** Worked out for everyone together. Null when nobody has a name. */
+  newLine: string | null;
+  /** Only when they differ. One must be chosen. */
+  addresses: { householdId: string; household: string; address: string }[];
+}
+
 /** What a change would do, before it is applied. */
 export interface ChangePreview {
   summary: string;
-  rows: { table: string; key: string; label: string; before: unknown; after: unknown }[];
+  rows: {
+    table: string;
+    key: string;
+    label: string;
+    before: unknown;
+    after: unknown;
+    /** Also asked in `choices`, so a screen that shows those leaves this row out. */
+    asked?: true;
+  }[];
   warnings: string[];
+  /** Asked in the same window. Splitting and merging work without an answer, except between two addresses. */
+  choices?: SplitChoices | MergeChoices;
   /** Hash of every row the change depends on. Applying fails if it no longer matches. */
   fingerprint: string;
 }
@@ -102,9 +129,25 @@ export type GuestActionInput =
   | { action: 'rsvp.nights'; nights: { guestId: string; stayingFriday: boolean; stayingSaturday: boolean }[] }
   | { action: 'rsvp.reset'; guestIds: string[]; wedding: Wedding }
   /** `guestIds` move out together into one new household. */
-  | { action: 'household.split'; householdId: string; guestIds: string[]; label?: string }
+  | {
+      action: 'household.split';
+      householdId: string;
+      guestIds: string[];
+      label?: string;
+      /** For new envelopes. Left out = worked out from who is in each household. */
+      stayingLine?: string;
+      leavingLine?: string;
+    }
   /** Everyone moves into `intoHouseholdId`. */
-  | { action: 'household.merge'; intoHouseholdId: string; householdIds: string[] }
+  | {
+      action: 'household.merge';
+      intoHouseholdId: string;
+      householdIds: string[];
+      /** One of the lines the preview offers. Left out = the newly worked out one. */
+      envelopeLine?: string;
+      /** The household whose address to keep. Needed when they have different ones. */
+      addressFrom?: string;
+    }
   | { action: 'guest.disable'; guestIds: string[]; weddings: Wedding[] }
   /** Restores a withdrawn invitation, or invites someone who never had one. */
   | { action: 'guest.enable'; guestIds: string[]; weddings: Wedding[] };

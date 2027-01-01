@@ -24,6 +24,7 @@ const person = household.find((one) => one.id === row?.id);
 const submissions = person ? await loadSubmissions([person]) : [];
 const eventNames = person ? await rowTitles('events', WEDDINGS.flatMap((wedding) => person.replies[wedding].eventIds)) : new Map();
 const history = row ? await loadHistory({ table: 'guests', id: row.id as string, limit: 10 }) : [];
+const home = person ? await getRow('households', person.household.id) : null;
 const labels = person ? await householdLabels() : new Map();
 const title = adding ? 'Add a guest' : row ? rowTitle('guests', row) : 'Guest not found';
 const start = { householdId: Astro.url.searchParams.get('householdId') };
@@ -39,6 +40,10 @@ const start = { householdId: Astro.url.searchParams.get('householdId') };
       <>
         <p>
           Household: <a href={editPath('households', person.household.id)}>{labels.get(person.household.id)}</a>
+        </p>
+        <p>
+          Mail goes to: {[home?.mailingAddress, home?.apartment].filter(Boolean).join(', ') || 'no address yet'}
+          <span class="admin-detail">The address and envelope lines belong to the household. Change them there.</span>
         </p>
         {person.row.isStaff && <p>Working the wedding: can log in, but is never counted, chased or invited.</p>}
         {person.isTest && <p>A test guest: never counted or emailed.</p>}

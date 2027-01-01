@@ -291,6 +291,7 @@ change.
 | Who sent an RSVP, and how | Notion has no column for it |
 | Map pins for changed addresses | The address is right, the pin isn't |
 | Who is invited to what, within a household | Someone invited only to France also shows as "not attending" on the household's New York page. The old site always did this |
+| One address per household | Notion keeps the address, apartment and envelope lines on each guest, so every member gets their household's |
 | Bed limits per night | Part of a Notion formula. Change it there by hand |
 | Budget, vendors, room payments, planning pages, gifts | Not copied. Export them |
 
@@ -334,6 +335,9 @@ Treat it as a new cutover, not a switch: while the site was on Notion, Postgres 
    The newer answer wins. Where a guest, event or day was changed in both places, the new site's version
    is kept and the report lists the difference, so check that list. Keep the ID map, and pass it to every
    later import too.
+
+   Use version 3.3.3 or later. It puts addresses and envelope lines on the household, and lists members
+   whose Notion rows disagree. The importer before it reports false differences.
 5. Follow the cutover steps in `docs/plans/2026-12-28-notion-to-postgres.md`.
 6. Write the new cutover time in this file.
 
