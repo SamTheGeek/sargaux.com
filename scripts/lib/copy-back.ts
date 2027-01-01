@@ -226,6 +226,7 @@ const STAMP = 'Notion keeps its own; only used to find what changed';
 /** Columns left behind on purpose. */
 export const SKIPPED_COLUMNS: Record<string, Record<string, string>> = {
   households: {
+    addressChecked: 'Notion has no column for it, and checking again is one press',
     label: 'Only the admin screens show it, and Notion has no household rows',
     notes: NOTES,
     createdAt: STAMP,

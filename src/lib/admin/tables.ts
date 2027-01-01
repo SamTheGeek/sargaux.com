@@ -6,7 +6,7 @@
  * Seating has its own project, so its two tables have no screen here yet.
  */
 import { TEXT_BY_KEY } from '../../content/text-names';
-import { MAIL_STATUSES, PRICING_RULES } from '../../db/schema';
+import { COUNTRIES, MAIL_STATUSES, PRICING_RULES } from '../../db/schema';
 import type { EditableTable } from '../store/contract';
 
 export type ScreenTable = Exclude<EditableTable, 'seatingTables' | 'seats'>;
@@ -94,7 +94,7 @@ export const SCREENS: Record<ScreenTable, Screen> = {
       },
       { name: 'invitationTitle', label: 'Name on the invitation', kind: 'text', help: NAME_HELP },
       { name: 'aka', label: 'Also known as', kind: 'lines', help: 'One name per line. They can log in with any of these.' },
-      { name: 'country', label: 'Country', kind: 'text', suggest: true, help: 'Decides the language of their calendar and which registry they see. Use the spelling already in the list.' },
+      { name: 'country', label: 'Country', kind: 'choice', options: same(COUNTRIES), help: 'Decides their language and which registry they see, not where their post goes.' },
       { name: 'mailStatusNyc', label: 'New York invitation', kind: 'choice', required: true, initial: 'N/A', options: same(MAIL_STATUSES) },
       { name: 'mailStatusFrance', label: 'France save the date', kind: 'choice', required: true, initial: 'N/A', options: same(MAIL_STATUSES) },
       { name: 'thankYouSentNyc', label: 'New York thank-you sent', kind: 'bool' },
@@ -116,7 +116,7 @@ export const SCREENS: Record<ScreenTable, Screen> = {
         name: 'envelopeNames', label: 'Envelope lines', kind: 'lines',
         help: 'One per line. The first goes on new envelopes. The others were printed before: keep them, because people log in with them.',
       },
-      { name: 'mailingAddress', label: 'Mailing address', kind: 'long' },
+      { name: 'mailingAddress', label: 'Mailing address', kind: 'long', help: 'End with the country.' },
       { name: 'apartment', label: 'Apartment', kind: 'text' },
       notes,
     ],

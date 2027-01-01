@@ -1,9 +1,8 @@
 /**
  * The NYC photo galleries with their photos. Each gallery's photos are listed
  * in `src/content/nycPhotos/{id}.json` (oldest first), rebuilt by
- * `node scripts/sync-nyc-photos.ts [id…]` (on every Netlify build, see
- * netlify.toml; the committed copies are the fallback). The album tokens are
- * env vars named in `nycGalleryConfig.ts`.
+ * `node scripts/sync-nyc-photos.ts [id…]`, by hand: what is committed is what
+ * the site shows. The album tokens are env vars named in `nycGalleryConfig.ts`.
  *
  * A gallery with no album token or an empty manifest is hidden everywhere — no
  * empty section on /nyc and a 404 for its page.

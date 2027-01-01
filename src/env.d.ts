@@ -31,6 +31,7 @@ declare namespace NodeJS {
     ADMIN_PREVIEW_HOST?: string; // The one preview hostname where /admin works, e.g. "admin--sargaux.netlify.app". Previews only
     CALENDAR_TEST_MODE?: string; // When "true", calendar endpoints use mock blob store (tests only — keep off in prod)
     GOOGLE_MAPS_STATIC_API_KEY?: string; // Google Maps Static API key (domain-restricted, visible in HTML)
+    GOOGLE_ADDRESS_KEY?: string; // Google Address Validation key, limited to that API and capped per day. Unset means addresses aren't checked (never commit)
     JOY_EVENT_HANDLE?: string; // Joy registry event handle (withjoy.com/<handle>)
     JOY_EVENT_ID?: string; // Joy registry event ID for the GraphQL registry query
   }

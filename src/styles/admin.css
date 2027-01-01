@@ -382,6 +382,7 @@ button.admin-value {
   padding-left: var(--space-sm);
 }
 
+.admin-address del,
 .admin-changes del {
   text-decoration: line-through;
 }
@@ -694,6 +695,43 @@ button.admin-value {
 .admin-dialog .btn-primary,
 .admin-dialog .btn-outline:hover {
   color: var(--color-bg);
+}
+
+/* Checking an address */
+
+.admin-dialog [data-address-step][hidden] {
+  display: none;
+}
+
+.admin-address {
+  margin: var(--space-xs) 0 var(--space-sm);
+  overflow-wrap: anywhere;
+}
+
+.admin-address ins {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Three buttons, which don't fit side by side on a narrow phone. */
+.admin-dialog[data-address-dialog] .admin-actions {
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+/* How Google asks for its name to look. */
+.admin-google {
+  margin-top: var(--space-sm);
+  font: 400 14px Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #1f1f1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  .admin-google {
+    color: #fff;
+  }
 }
 
 /* Writing thank-yous */

@@ -1,7 +1,7 @@
 {
   "name": "sargaux.com",
   "type": "module",
-  "version": "3.4.0",
+  "version": "3.4.2",
   "scripts": {
     "predev": "node scripts/check-node-version.mjs",
     "dev": "astro dev",

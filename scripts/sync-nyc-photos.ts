@@ -6,7 +6,6 @@
  *   node scripts/sync-nyc-photos.ts              # every gallery with an album token
  *   node scripts/sync-nyc-photos.ts afterparty   # just one
  *   node scripts/sync-nyc-photos.ts afterparty --reshuffle   # re-pick the random preview
- *   node scripts/sync-nyc-photos.ts --build      # Netlify build step: never uploads, never fails
  *
  * The album tokens come from env vars (NYC_ALBUM_TOKEN_CELEBRATION, …; see
  * src/content/nycGalleryConfig.ts), never from the repo. Locally:
@@ -16,10 +15,10 @@
  * are skipped) with its asset id, capture time and the two renditions the site
  * uses, sorted oldest-first. No URLs (iCloud's expire ~15 minutes after issue;
  * the /api/photos endpoint fetches fresh ones), and no captions, filenames or
- * owner details (the repo is public). Every Netlify build runs this with
- * `--build` and deploys the result, so committing is optional: the
- * committed manifests are only the fallback for a build that can't reach
- * iCloud, and the starting point for random preview picks.
+ * owner details (the repo is public). The site shows exactly the committed
+ * manifests, so an album change goes live only once a sync is committed and
+ * deployed. Normally that is the "Sync NYC Photos" GitHub workflow, run by hand,
+ * which also has the album tokens and the S3 access.
  *
  * Filtering: a photo with a 👎 reaction from any album member is left out.
  * Removing the 👎 in Photos brings it back on the next sync. Who reacted is
@@ -77,17 +76,9 @@ import {
 const root = join(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const reshuffle = args.includes('--reshuffle');
-/**
- * `--build`: the Netlify build step (netlify.toml). Never uploads, and never
- * fails: a gallery that can't be synced keeps its committed manifest, so an
- * iCloud outage can't break a deploy.
- */
-const buildMode = args.includes('--build');
-const noUpload = buildMode || args.includes('--no-upload');
+const noUpload = args.includes('--no-upload');
 const s3 = noUpload ? null : s3FromEnv();
-if (buildMode) {
-  console.log('Build step: refreshing gallery manifests from iCloud (no S3 uploads; failures keep the committed manifest).');
-} else if (noUpload) {
+if (noUpload) {
   console.log('--no-upload: originals are not mirrored to S3 this run.');
 } else if (!s3) {
   console.warn(
@@ -218,5 +209,4 @@ for (const gallery of targets) {
 if (targets.length === 0) {
   console.log(`No album tokens set (${NYC_GALLERY_CONFIG.map((g) => g.tokenEnv).join(', ')}); manifests left as committed.`);
 }
-if (buildMode && failed) console.warn('Some galleries could not be synced; their committed manifests will be used.');
-process.exit(failed && !buildMode ? 1 : 0);
+process.exit(failed ? 1 : 0);

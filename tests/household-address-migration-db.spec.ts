@@ -108,7 +108,7 @@ for (const [what, one, other] of [
   });
 }
 
-test('until 0013, an edit on either side reaches the other, without touching updated_at', async ({ old }) => {
+test('until the old columns go, an edit on either side reaches the other, without touching updated_at', async ({ old }) => {
   const { id, people: [ada] } = await old.home([{ address: HOME, lines: LINES }, {}]);
   await old.move();
   const same = async (wanted: Record<string, unknown>) => {
@@ -123,7 +123,7 @@ test('until 0013, an edit on either side reaches the other, without touching upd
   await same({ mailing_address: null, apartment: null });
 });
 
-test('until 0013, the older code can split and merge without losing an address or a login line', async ({ old }) => {
+test('until the old columns go, the older code can split and merge without losing an address or a login line', async ({ old }) => {
   const one = await old.home([{ address: HOME, apartment: '4', lines: LINES }, {}]);
   const two = await old.home([{ address: 'Elsewhere', lines: ['Kit Vale'] }]);
   const empty = await old.home([]);
@@ -139,7 +139,7 @@ test('until 0013, the older code can split and merge without losing an address o
   for (const guest of await old.guests(one.id)) expect(guest).toMatchObject(both);
 });
 
-test('until 0013, newer code decides for itself what moves', async ({ old }) => {
+test('until the old columns go, newer code decides for itself what moves', async ({ old }) => {
   const one = await old.home([{ address: HOME, lines: LINES }]);
   const two = await old.home([{ lines: ['Kit Vale'] }]);
   await old.move();

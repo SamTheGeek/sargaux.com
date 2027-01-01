@@ -121,3 +121,37 @@ test('an edit from when each guest had an address can’t be undone; a guest add
   const rows = await db.select().from(guests).orderBy(asc(guests.firstName));
   expect(rows.map((row) => row.removedAt !== null)).toEqual([false, true]);
 });
+
+test('a check is about one exact address: moving forgets it, a split copies it, undo brings it back', async ({ db }) => {
+  const checked = async (id: string) => (await db.select().from(households).where(eq(households.id, id)))[0].addressChecked;
+  const home = await addHousehold(db, quill('Ada', 'Kit'), '', HOME);
+  await recordStore.update('households', home.id, { addressChecked: 'confirmed' }, admin);
+  await recordStore.update('households', home.id, { notes: 'Rings twice' }, { channel: 'claude' });
+  expect(await checked(home.id)).toBe('confirmed');
+
+  await apply({ action: 'household.split', householdId: home.id, guestIds: [home.guests[1].id] }, admin, (await preview({ action: 'household.split', householdId: home.id, guestIds: [home.guests[1].id] })).fingerprint);
+  expect(await checked(await homeOf(db, home.guests[1].id))).toBe('confirmed');
+
+  for (const values of [{ mailingAddress: '2 Rue Inventée' }, { apartment: '5' }]) {
+    const { batchId } = await recordStore.update('households', home.id, values, { channel: 'chatgpt' });
+    expect(await checked(home.id)).toBeNull();
+    await undo(batchId, { channel: 'chatgpt' });
+    expect(await checked(home.id)).toBe('confirmed');
+  }
+
+  const other = await addHousehold(db, [{ firstName: 'Bo', lastName: 'Vale' }], '', {});
+  const merge = { action: 'household.merge' as const, intoHouseholdId: other.id, householdIds: [home.id] };
+  await apply(merge, { channel: 'claude' }, (await preview(merge)).fingerprint);
+  expect(await checked(other.id)).toBe('confirmed');
+});
+
+test('an assistant can’t vouch for an address, and a country must be a known one', async ({ db }) => {
+  const home = await addHousehold(db, quill('Ada'), '', HOME);
+  await expect(recordStore.update('households', home.id, { addressChecked: 'confirmed' }, { channel: 'chatgpt' })).rejects.toThrow('Only Sam or Margaux');
+  // Nor carry a person's mark over to another address.
+  await recordStore.update('households', home.id, { addressChecked: 'confirmed' }, admin);
+  await expect(
+    recordStore.update('households', home.id, { mailingAddress: '2 Rue Inventée', addressChecked: 'confirmed' }, { channel: 'claude' })
+  ).rejects.toThrow('Only Sam or Margaux');
+  await expect(recordStore.update('guests', home.guests[0].id, { country: 'United States' }, admin)).rejects.toThrow('"country" must be one of: USA');
+});

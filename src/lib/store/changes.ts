@@ -146,7 +146,7 @@ export class ChangeBatch {
    */
   async update(name: TableName, current: Row, patch: Row): Promise<Row> {
     const changed = Object.fromEntries(
-      Object.entries(patch).filter(([column, value]) => !sameValue(current[column], value))
+      Object.entries(name === 'households' ? this.withAddressCheck(current, patch) : patch).filter(([column, value]) => !sameValue(current[column], value))
     );
     if (Object.keys(changed).length === 0) return current;
     if (name === 'guests' && 'email' in changed) await this.requireOpenEmail(String(current.id));
@@ -160,7 +160,7 @@ export class ChangeBatch {
       }
     }
     await this.noteBudget(name, Object.keys(changed));
-    // The triggers from migration 0012 leave the addresses to us. Goes with them in 0013.
+    // The triggers from migration 0012 leave the addresses to us. Goes with them.
     if (name === 'guests' && 'householdId' in changed) await this.tx.execute(sql`select set_config('sargaux.moves_addresses', 'on', true)`);
 
     // Always later than the last edit, even within one millisecond, because
@@ -177,6 +177,18 @@ export class ChangeBatch {
     const pick = (row: Row) => Object.fromEntries(columns.map((column) => [column, row[column]]));
     this.record(name, key, pick(current), pick(after as Row));
     return after as Row;
+  }
+
+  /** A check says something about one exact address, so changing that forgets it. Only a person can say an address is right. */
+  private withAddressCheck(current: Row, patch: Row): Row {
+    const moved = ['mailingAddress', 'apartment'].some((column) => column in patch && !sameValue(current[column], patch[column]));
+    // The same mark on a new address is a new claim.
+    const claims = Boolean(patch.addressChecked) && (moved || !sameValue(current.addressChecked, patch.addressChecked));
+    // Undo only brings back what a person said before.
+    if (claims && this.action !== 'household.merge' && !this.undoesBatchId && ['claude', 'chatgpt'].includes(this.actor.channel)) {
+      throw new InvalidChangeError('Only Sam or Margaux can mark an address as checked.');
+    }
+    return moved ? { addressChecked: null, ...patch } : patch;
   }
 
   /**

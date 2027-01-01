@@ -67,6 +67,10 @@ const stamps = () => ({
 });
 const removable = () => ({ ...stamps(), removedAt: at('removed_at') });
 
+/** Where a guest is treated as being from. It decides their language and registry, not where their post goes. */
+export const COUNTRIES = ['USA', 'FRANCE', 'UNITED KINGDOM', 'CANADA'] as const;
+/** What came of checking a household's address with Google. Empty when it hasn't been, or has changed since. */
+export const ADDRESS_CHECKS = ['confirmed', 'kept as typed'] as const;
 export const MAIL_STATUSES = ['N/A', 'Pending', 'Stamped and ready', 'Mailed', 'Received'] as const;
 
 // ── Guests ──────────────────────────────────────────────────────────────────
@@ -82,12 +86,13 @@ export const households = pgTable('households', {
   /** Notion's place object as stored: coordinates, place IDs. Only fits the address it names. */
   mailingPlace: jsonb('mailing_place').$type<Record<string, unknown>>(),
   apartment: text('apartment'),
+  addressChecked: text('address_checked', { enum: ADDRESS_CHECKS }),
   notes: notes(),
   ...removable(),
 });
 
 /**
- * Until migration 0013, the database also has the address and envelope columns here that
+ * Until a later migration drops them, the database also has the address and envelope columns here that
  * moved to `households`. Triggers keep them the same for code from before 3.3.3, and nothing here may read them.
  */
 export const guests = pgTable(

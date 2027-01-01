@@ -1,0 +1,1 @@
+ALTER TABLE "households" ADD COLUMN "address_checked" text;
