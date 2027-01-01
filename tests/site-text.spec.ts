@@ -2,8 +2,10 @@
  * Editing text in /admin and seeing it on the site. The rules for what can be
  * saved belong to `site-text-db`, and signing in to `admin-access-db`.
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { closeDb, connect } from '../src/db/client';
+import { suggestWords } from '../src/lib/admin/email-words';
+import { loadText } from '../src/lib/admin/texts';
 import { e2eDatabaseUrl, onPostgres } from './backend';
 import { TEST_GUEST_NAME } from './fixtures';
 import { people, signedIn } from './helpers-admin';
@@ -12,18 +14,28 @@ import { people, signedIn } from './helpers-admin';
 const BASE_URL = 'http://localhost:1213';
 test.use({ baseURL: BASE_URL });
 
-test('an edit shows in its own language at once, and Undo puts it back', async ({ page, browser }) => {
-  test.skip(!onPostgres(), 'Text is only edited on Postgres.');
-
+/**
+ * Signs one of us in on this page, and runs `setUp` with the suite's database open.
+ * Each test takes a different person: a new sign-in link cancels that person's last one.
+ */
+async function signInAs(page: Page, who: 'sam' | 'margaux', setUp?: (adminId: string) => Promise<void>) {
   process.env.DATABASE_URL = e2eDatabaseUrl();
   const { db, pool } = connect(process.env.DATABASE_URL, 1);
   try {
-    const admin = await signedIn(db, (await people(db)).margaux.id);
+    const { id } = (await people(db))[who];
+    const admin = await signedIn(db, id);
     await page.context().addCookies([{ name: 'sargaux_admin', value: admin.browser.jar.get('sargaux_admin')!, url: BASE_URL }]);
+    await setUp?.(id);
   } finally {
     await pool.end();
     await closeDb();
   }
+}
+
+test('an edit shows in its own language at once, and Undo puts it back', async ({ page, browser }) => {
+  test.skip(!onPostgres(), 'Text is only edited on Postgres.');
+
+  await signInAs(page, 'margaux');
 
   const guest = await browser.newContext({ baseURL: BASE_URL });
   const login = await guest.request.post('/api/login', { form: { name: TEST_GUEST_NAME }, headers: { Origin: BASE_URL } });
@@ -70,4 +82,20 @@ test('an edit shows in its own language at once, and Undo puts it back', async (
   await expect.poll(async () => (await faq('en')).includes('even in the barn')).toBe(false);
   expect(await faq('fr')).not.toContain('même dans la grange');
   await guest.close();
+});
+
+test('approving only that the French is ready still shows the French and its email', async ({ page }) => {
+  test.skip(!onPostgres(), 'Text is only edited on Postgres.');
+  let id = '';
+  await signInAs(page, 'sam', async (adminId) => {
+    const text = (await loadText('emails.confirmation.closingNotAttending'))!;
+    ({ id } = await suggestWords(text, { fr: text.fr, frenchStatus: 'ready' }, { channel: 'claude', adminId }));
+  });
+  await page.goto(`/admin/email/words/${id}`);
+  await expect(page.getByText('from “To check” to “Ready”')).toBeVisible();
+  const words = 'Nous espérons vous voir à une autre occasion.';
+  await expect(page.locator('.admin-preview[lang=fr]')).toHaveText(words);
+  await expect(page.frameLocator('iframe[title="The email in French"]').getByText(words)).toBeVisible();
+  // The English stays as it is, so there is nothing of it to approve.
+  await expect(page.locator('iframe')).toHaveCount(1);
 });
