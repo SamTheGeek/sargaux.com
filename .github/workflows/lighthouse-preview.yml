@@ -92,7 +92,18 @@ jobs:
               --jq "[.[] | select(.context == \"$CONTEXT\")][0] // empty")
             state=$(jq -r '.state // empty' <<<"$status")
             case "$state" in
-              success) break ;;
+              success)
+                # Netlify reports a canceled build as a success ("Deploy
+                # Preview canceled."), but nothing was deployed: every URL on
+                # it answers 500, login included. There is no page to audit.
+                description=$(jq -r '.description // empty' <<<"$status")
+                if [[ "$description" == *[Cc]ancel* ]]; then
+                  message="Netlify canceled this commit's deploy preview, so no page was audited. To audit it, retry the deploy in Netlify, then re-run this job."
+                  echo "::warning::$message"
+                  echo "$message" >> "$GITHUB_STEP_SUMMARY"
+                  exit 0
+                fi
+                break ;;
               failure|error)
                 echo "::error::Netlify reported the deploy preview as '$state': $(jq -r '.description' <<<"$status")"
                 exit 1 ;;
@@ -121,7 +132,7 @@ jobs:
       # shell (no $GITHUB_ENV / $GITHUB_OUTPUT). It is masked before anything
       # could print it.
       - name: Log in as the test guest and run Lighthouse
-        if: steps.filter.outputs.docs_only != 'true'
+        if: steps.preview.outputs.base != ''
         env:
           BASE: ${{ steps.preview.outputs.base }}
           TEST_GUEST_LOGIN_SECRET: ${{ secrets.TEST_GUEST_LOGIN_SECRET }}
@@ -141,7 +152,11 @@ jobs:
             --data-urlencode "name=$name" \
             -c "$jar")
           if [[ "$code" != "200" ]]; then
-            echo "::error::Test-guest login returned HTTP $code (expected 200). Is TEST_GUEST_LOGIN_SECRET set in Netlify's Deploy Previews context, with the same value as the GitHub secret?"
+            hint=""
+            if [[ "$code" == "401" ]]; then
+              hint=" Is TEST_GUEST_LOGIN_SECRET set in Netlify's Deploy Previews context, with the same value as the GitHub secret?"
+            fi
+            echo "::error::Test-guest login returned HTTP $code (expected 200).$hint"
             rm -f "$jar"
             exit 1
           fi
