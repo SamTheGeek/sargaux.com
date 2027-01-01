@@ -6884,26 +6884,6 @@
     }
   },
   {
-    "guid": "dff83da2-ac13-4923-a203-d2387bea161a",
-    "master": "AVNGV+2EDOva0jlepnQzNXuROrZm",
-    "takenAt": "2026-10-12T01:08:22.960Z",
-    "thumb": {
-      "checksum": "AUyrJX4ZI/wFV7/xswPcTf+k8rRn",
-      "width": 509,
-      "height": 339
-    },
-    "full": {
-      "checksum": "AYgRksFaqc7yn+U6ruS3iffrh2cQ",
-      "width": 2172,
-      "height": 1448
-    },
-    "original": {
-      "checksum": "AVNGV+2EDOva0jlepnQzNXuROrZm",
-      "width": 3200,
-      "height": 2133
-    }
-  },
-  {
     "guid": "5e74e5e4-01bc-4b53-ae37-7d5a0b9ce674",
     "master": "ARQaUm0JIu2DlJMUaRHfpfmkmPt4",
     "takenAt": "2026-10-12T01:08:49.360Z",

@@ -229,7 +229,7 @@ Leave the RSVP pause on.
 
 **If the current code can't be deployed**, use the old version. RSVPs reopen immediately, so finish
 step 4 first. In Netlify, open **Deploys**, find `6b2c90abfedec23957c725fe`, and choose **Publish
-deploy**. Then choose **Lock to stop auto publishing**: any merge, and the daily photo sync, starts a
+deploy**. Then choose **Lock to stop auto publishing**: any merge starts a
 new deploy that would otherwise replace it. If that deploy has been deleted, Sam makes a branch from
 commit `2b63a6d` and deploys it.
 

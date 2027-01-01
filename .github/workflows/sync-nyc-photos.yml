@@ -1,24 +1,19 @@
-name: Sync NYC Photo Originals
+name: Sync NYC Photos
 
-# Keeps the NYC gallery originals in S3 in step with the iCloud albums
-# (scripts/sync-nyc-photos.ts, docs/photo-originals-aws.md): uploads new and
-# edited photos' originals, and deletes the originals of photos with a 👎 or
-# removed from an album. It never commits: the gallery manifests themselves
-# are rebuilt by every Netlify build (netlify.toml), so photo changes go live
-# with any deploy.
+# Run by hand to put iCloud album changes on the site: new photos, 👎 hides,
+# 🔥 previews and edits. Nothing else syncs them; Netlify builds only use the
+# committed manifests. See docs/photo-originals-aws.md.
 #
-# Triggers:
-#   - every push to main, i.e. every production deploy, so the bucket matches
-#     what that deploy's build just read from iCloud;
-#   - daily, and manually from the Actions tab. If the albums changed since
-#     the last deploy and the NETLIFY_BUILD_HOOK_URL secret is set, these runs
-#     also start a Netlify build, so new photos don't wait for the next merge.
+# On main, scripts/sync-nyc-photos.ts brings the originals in S3 in step with
+# the albums, then the changed manifests are pushed to a new branch and the run's
+# summary links to open the pull request. (Actions may not open pull requests in
+# this repo, and one opened that way would get no CI.)
+# On any other branch it skips S3 and commits the manifests to that branch.
 #
 # AWS access is OIDC: the run assumes the stack's SyncRole, whose trust policy
 # only accepts workflow runs on main of this repo, for at most an hour. No AWS
 # key is stored anywhere. The role can only list/read/write/delete under the
-# bucket's nyc/ prefix (the last-deployed manifest hash is kept at
-# nyc/_state/manifests.sha256, outside every gallery's prefix).
+# bucket's nyc/ prefix.
 #
 # This repo is public, so these logs are too. The sync prints only gallery
 # ids, counts and photo GUIDs: never an album token, an iCloud or CloudFront
@@ -29,32 +24,24 @@ name: Sync NYC Photo Originals
 #   Variables: NYC_PHOTOS_SYNC_ROLE_ARN (stack output SyncRoleArn),
 #              NYC_PHOTOS_BUCKET (BucketName), NYC_PHOTOS_AWS_REGION (BucketRegion)
 #   Secrets:   NYC_ALBUM_TOKEN_CELEBRATION, NYC_ALBUM_TOKEN_PREPARATION,
-#              NYC_ALBUM_TOKEN_AFTERPARTY (the albums' public-link tokens),
-#              NETLIFY_BUILD_HOOK_URL (optional)
-# Until the role variable exists the job is skipped.
+#              NYC_ALBUM_TOKEN_AFTERPARTY (the albums' public-link tokens)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '43 11 * * *' # daily, 11:43 UTC
 
 concurrency:
   group: nyc-photo-sync
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
   sync:
-    name: Mirror originals to S3
+    name: Sync photos
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # The role only trusts main; skip cleanly elsewhere or before setup.
-    if: github.ref == 'refs/heads/main' && vars.NYC_PHOTOS_SYNC_ROLE_ARN != ''
 
     steps:
       - name: Checkout code
@@ -70,6 +57,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Assume the sync role (OIDC)
+        if: github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.NYC_PHOTOS_SYNC_ROLE_ARN }}
@@ -77,37 +65,33 @@ jobs:
           role-session-name: nyc-photo-sync-${{ github.run_id }}
           role-duration-seconds: 3600
 
-      - name: Sync originals
+      - name: Sync the albums
         env:
           NYC_PHOTOS_BUCKET: ${{ vars.NYC_PHOTOS_BUCKET }}
           NYC_ALBUM_TOKEN_CELEBRATION: ${{ secrets.NYC_ALBUM_TOKEN_CELEBRATION }}
           NYC_ALBUM_TOKEN_PREPARATION: ${{ secrets.NYC_ALBUM_TOKEN_PREPARATION }}
           NYC_ALBUM_TOKEN_AFTERPARTY: ${{ secrets.NYC_ALBUM_TOKEN_AFTERPARTY }}
-        run: node scripts/sync-nyc-photos.ts
-
-      - name: Rebuild the site if the albums changed since the last deploy
-        env:
-          BUCKET: ${{ vars.NYC_PHOTOS_BUCKET }}
-          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
-          EVENT: ${{ github.event_name }}
         run: |
-          state="s3://$BUCKET/nyc/_state/manifests.sha256"
-          current=$(cat src/content/nycPhotos/celebration.json src/content/nycPhotos/preparation.json src/content/nycPhotos/afterparty.json | sha256sum | cut -d' ' -f1)
-          if [ "$EVENT" = "push" ]; then
-            # This push is itself being deployed, with the same albums.
-            echo "$current" | aws s3 cp - "$state" --only-show-errors
-            echo "Recorded the manifests this deploy is building."
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            node scripts/sync-nyc-photos.ts
+          else
+            node scripts/sync-nyc-photos.ts --no-upload
+          fi
+
+      - name: Push the changed manifests
+        run: |
+          if git diff --quiet -- src/content/nycPhotos; then
+            echo "The site already matches the albums. Nothing to merge." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          previous=$(aws s3 cp "$state" - 2>/dev/null || true)
-          if [ "$current" = "$previous" ]; then
-            echo "No album changes since the last deploy."
-            exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync the NYC photo galleries from iCloud" -- src/content/nycPhotos
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            branch="photos/sync-$GITHUB_RUN_ID"
+            git push origin "HEAD:refs/heads/$branch"
+            echo "Album changes are on \`$branch\`. [Open a pull request]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1) and merge it to put them on the site." >> "$GITHUB_STEP_SUMMARY"
+          else
+            git push origin "HEAD:$GITHUB_REF"
+            echo "Committed the album changes to \`$GITHUB_REF_NAME\`. S3 was not updated." >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ -z "$HOOK" ]; then
-            echo "Albums changed since the last deploy; they go live with the next one (NETLIFY_BUILD_HOOK_URL not set)."
-            exit 0
-          fi
-          curl -fsS -X POST -d '{}' "$HOOK" > /dev/null
-          echo "$current" | aws s3 cp - "$state" --only-show-errors
-          echo "Albums changed: started a Netlify build."
