@@ -1,0 +1,118 @@
+---
+/** New words for an automatic email, suggested by an assistant, to approve with a passkey. */
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import { sampleEmail, sampleFor, SAMPLES } from '../../../../lib/admin/automatic-emails';
+import { loadSuggestion } from '../../../../lib/admin/email-words';
+import { getAdminSession, signInFirst } from '../../../../lib/admin/session';
+import { previewHtml } from '../../../../lib/admin/text-preview';
+import { placeholdersFor, valuesIn } from '../../../../lib/admin/texts';
+
+const admin = await getAdminSession(Astro);
+if (!admin) return signInFirst(Astro);
+
+const found = await loadSuggestion(Astro.params.id);
+if (!found) Astro.response.status = 404;
+
+const LANGUAGES = { en: 'English', fr: 'French' };
+const FRENCH = { ready: 'Ready', check: 'To check', needed: 'Not written yet' };
+const placeholders = found ? await placeholdersFor(found.text) : [];
+const changed = found ? (['en', 'fr'] as const).filter((lang) => found.text[lang] !== found.next[lang]) : [];
+const statusChanged = Boolean(found && found.text.frenchStatus !== found.next.frenchStatus);
+const previewLangs = found ? (['en', 'fr'] as const).filter((lang) => changed.includes(lang) || (lang === 'fr' && statusChanged)) : [];
+const shown = (lang: 'en' | 'fr', words: string) => previewHtml(words, found!.text.rich, valuesIn(lang, placeholders));
+const sample = sampleFor(found?.text.key ?? '');
+const emails = await Promise.all(
+  previewLangs.map(async (lang) => ({ lang, ...(await sampleEmail(sample, lang, found!.saved)).compose('Odile Fournel') }))
+);
+---
+
+<AdminLayout title={found?.text.name ?? 'Not found'} section="/admin/email">
+  <p><a href="/admin/email">Email</a></p>
+  <h1>{found?.text.name ?? 'Not found'}</h1>
+  {!found && <p>This suggestion was used, replaced or discarded, or is more than a week old.</p>}
+  {
+    found && (
+      <>
+        <p>
+          {found.channel === 'chatgpt' ? 'ChatGPT' : 'Claude'} suggests new words, from “{found.text.page}”. Guests get them only if you approve.
+        </p>
+        {changed.map((lang) => (
+          <>
+            <h2>{LANGUAGES[lang]}</h2>
+            <p class="admin-detail">Now</p>
+            <div class="admin-preview" lang={lang} set:html={shown(lang, found.text[lang])} />
+            <p class="admin-detail">New</p>
+            <div class="admin-preview" lang={lang} set:html={shown(lang, found.next[lang])} />
+          </>
+        ))}
+        {statusChanged && !changed.includes('fr') && (
+          <>
+            <h2>{LANGUAGES.fr}</h2>
+            <div class="admin-preview" lang="fr" set:html={shown('fr', found.next.fr)} />
+          </>
+        )}
+        {statusChanged && (
+          <p>
+            The French changes from “{FRENCH[found.text.frenchStatus]}” to “{FRENCH[found.next.frenchStatus]}”.
+          </p>
+        )}
+        {!found.text.englishOnly && found.next.frenchStatus !== 'ready' && (
+          <p class="admin-notice">Emails that use these words go to everyone in English until the French is marked “Ready” on its own page.</p>
+        )}
+        {found.stale ? (
+          <p class="admin-notice">This text was edited after the suggestion was made, so it can’t be approved. Ask for a new one.</p>
+        ) : (
+          <div class="admin-actions">
+            <button type="button" class="btn btn-primary" id="words-approve" data-id={found.id} data-subject={found.subject}>Approve with your passkey</button>
+          </div>
+        )}
+        <div class="admin-actions">
+          <button type="button" class="btn btn-outline admin-small" id="words-discard" data-id={found.id}>Discard</button>
+        </div>
+        <p class="admin-status" id="words-status" role="status" />
+        {emails.map((email) => (
+          <>
+            <h2>
+              {SAMPLES[sample]}, in {LANGUAGES[email.lang]}
+            </h2>
+            <p lang={email.lang}>{email.subject}</p>
+            <iframe class="email-preview" title={`The email in ${LANGUAGES[email.lang]}`} sandbox="" srcdoc={email.html} />
+          </>
+        ))}
+      </>
+    )
+  }
+</AdminLayout>
+
+<style>
+  .email-preview {
+    width: 100%;
+    height: 40rem;
+    border: 1px solid var(--color-text-muted);
+    background: #fff;
+  }
+</style>
+
+<script>
+  import { confirmWithPasskey, onPress, post } from '../../../../scripts/admin-access';
+
+  const status = document.querySelector<HTMLElement>('#words-status');
+  const approve = document.querySelector<HTMLButtonElement>('#words-approve');
+  const discard = document.querySelector<HTMLButtonElement>('#words-discard');
+  const path = '/api/admin/email/words';
+  if (approve && status) {
+    onPress(approve, status, async () => {
+      const { id, subject } = approve.dataset;
+      const { warnings } = await post<{ warnings: string[] }>(path, { op: 'approve', id, response: await confirmWithPasskey(subject) });
+      approve.hidden = true;
+      if (discard) discard.hidden = true;
+      status.textContent = ['Approved. New emails use these words.', ...warnings].join(' ');
+    });
+  }
+  if (discard && status) {
+    onPress(discard, status, async () => {
+      await post(path, { op: 'discard', id: discard.dataset.id });
+      location.assign('/admin/email');
+    });
+  }
+</script>

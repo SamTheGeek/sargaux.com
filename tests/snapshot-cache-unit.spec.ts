@@ -109,5 +109,5 @@ test('previews and unknown contexts never share a store with production', async 
 
   await read(createSnapshotCache(database().load));
   expect((await getStore('guest-cache').list()).blobs).toEqual([]);
-  expect((await getStore('guest-cache-preview').list()).blobs.map((blob) => blob.key)).toEqual(['postgres-snapshot-v3']);
+  expect((await getStore('guest-cache-preview').list()).blobs.map((blob) => blob.key)).toEqual(['postgres-snapshot-v4']);
 });

@@ -1,18 +1,18 @@
 /**
  * POST /api/admin/send-stds
  *
- * Bulk-send save-the-date emails to all guests for an event who have an email on file.
+ * Bulk-send the save-the-date email to everyone invited to France who has an email on file.
  * Requires Authorization: Bearer {ADMIN_SECRET} header.
  *
- * Body: { event: 'nyc' | 'france' }
+ * Body: { event: 'france' }
  * Response: { sent, failed, noEmail }
  */
 
 import type { APIRoute } from 'astro';
-import { fetchAllGuests, markInviteSent, clearGuestCache } from '../../../lib/store';
+import { fetchAllGuests, getSiteTextOrExported, markInviteSent, clearGuestCache } from '../../../lib/store';
 import { excludeTestGuests } from '../../../lib/test-guests';
 import { sendToGuests, withRecipient } from '../../../lib/email';
-import { saveTheDateNYC, saveTheDateFrance } from '../../../lib/email-templates';
+import { emailLanguage, saveTheDateFrance } from '../../../lib/email-templates';
 import { features, isEnabled } from '../../../config/features';
 import { requireAdminAuth } from '../../../lib/admin-auth';
 import { checkRateLimit, clientIp, rateLimitResponse } from '../../../lib/rate-limit';
@@ -37,9 +37,9 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   const event = body.event;
-  if (event !== 'nyc' && event !== 'france') {
+  if (event !== 'france') {
     return new Response(
-      JSON.stringify({ error: 'Invalid event (must be "nyc" or "france")' }),
+      JSON.stringify({ error: 'Invalid event (must be "france")' }),
       { status: 400, headers: { 'Content-Type': 'application/json' } }
     );
   }
@@ -62,17 +62,15 @@ export const POST: APIRoute = async ({ request }) => {
 
   // Skip guests whose invite status already advanced — this is what makes a
   // re-run after a timeout resume where it left off instead of double-mailing.
-  const inviteStatus = (g: (typeof withEmail)[number]) =>
-    event === 'nyc' ? g.nycInviteStatus : g.franceSaveTheDateStatus;
   const pending = withEmail.filter((g) => {
-    const status = inviteStatus(g);
+    const status = g.franceSaveTheDateStatus;
     // Postgres records an emailed invite as `Mailed`; Notion as `Sent`.
     if (features.global.postgresBackend && status === 'Mailed') return false;
     return status !== 'Sent' && status !== 'Received';
   });
   const alreadySent = withEmail.length - pending.length;
 
-  const guestList = pending.map((g) => ({ id: g.id, email: g.email!, name: g.name }));
+  const guestList = pending.map((g) => ({ id: g.id, email: g.email!, name: g.name, country: g.country }));
 
   // Send (skipped if emailEnabled is off)
   if (!isEnabled('global.emailEnabled')) {
@@ -89,9 +87,9 @@ export const POST: APIRoute = async ({ request }) => {
     );
   }
 
-  const template = event === 'nyc' ? saveTheDateNYC : saveTheDateFrance;
-  const buildPayload = (g: { email: string; name: string }) =>
-    withRecipient(g, template({ guestName: g.name }));
+  const texts = (await getSiteTextOrExported()).emails;
+  const buildPayload = (g: (typeof guestList)[number]) =>
+    withRecipient(g, saveTheDateFrance({ guestName: g.name, texts, lang: emailLanguage('saveTheDate', texts, g.country) }));
 
   const { sent, failed, onSentFailed } = await sendToGuests(guestList, buildPayload, {
     // Resend allows 2 req/s; each send is also followed by a Notion write
@@ -104,7 +102,7 @@ export const POST: APIRoute = async ({ request }) => {
     console.warn(
       `send-stds: ${onSentFailed} status write(s) failed — those guests were emailed but ` +
         `still look pending, so a re-run would mail them again. Fix their ` +
-        `"${event === 'nyc' ? 'NYC Invite Sent' : 'France Save the Date Sent'}" status in Notion first.`
+        `save-the-date status first.`
     );
   }
 

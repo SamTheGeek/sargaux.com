@@ -13,7 +13,8 @@ import * as schema from '../../db/schema';
 import { affectsBudget, budgetProblem, requireOneWedding } from './budget-check';
 import { InvalidChangeError } from './errors';
 import type { Actor } from './contract';
-import { refuseNewAddress } from './outside-links';
+import type { SavedEntry } from '../../content/site-text';
+import { changesEmails, refuseNewAddress } from './outside-links';
 import { clearSnapshot } from './snapshot-cache';
 
 export type Row = Record<string, unknown>;
@@ -147,7 +148,11 @@ export class ChangeBatch {
     if (name === 'events') this.requireHiddenEvent(current, Object.keys(changed));
     if (current.key === 'nightlyRepayment' && 'value' in changed) this.requireOwnRoomPrice();
     if (name === 'site_text' && ['claude', 'chatgpt'].includes(this.actor.channel)) {
-      await refuseNewAddress(this.tx, String(current.key), { ...current, ...changed } as { en: string; fr: string });
+      const { en, fr, frenchStatus } = { ...current, ...changed } as unknown as SavedEntry;
+      await refuseNewAddress(this.tx, String(current.key), { en, fr, frenchStatus });
+      if (await changesEmails(this.tx, String(current.key), { en, fr, frenchStatus })) {
+        throw new InvalidChangeError('This changes the emails guests get, so it needs Sam or Margaux’s passkey, under Email in /admin.');
+      }
     }
     await this.noteBudget(name, Object.keys(changed));
 

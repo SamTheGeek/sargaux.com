@@ -1,12 +1,16 @@
 /** Nothing here can send mail: every sender is a fake, and there is no Resend key. */
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as s from '../src/db/schema';
 import type { Database } from '../src/db/client';
+import { sendSample } from '../src/lib/admin/automatic-emails';
+import { recordStore } from '../src/lib/store/records';
 import { EmailError, type EmailPayload } from '../src/lib/email';
 import { contentHash, reviewDraft, sendNext, type Sender } from '../src/lib/guest-email';
 import { resetRateLimitsForTests } from '../src/lib/rate-limit';
 import { POST as options } from '../src/pages/api/admin/auth/options';
 import { POST as approve } from '../src/pages/api/admin/email/approve';
+import { POST as wordsRoute } from '../src/pages/api/admin/email/words';
+import { approveWords, loadSuggestion } from '../src/lib/admin/email-words';
 import { POST as send } from '../src/pages/api/admin/email/send';
 import { people, signedIn } from './helpers-admin';
 import { connectApp, expect, test } from './helpers-mcp';
@@ -287,4 +291,102 @@ test('someone who changes while the others are being emailed is not emailed', as
     await db.update(s.guests).set({ disabledFranceAt: null, isStaff: false, email, lastName }).where(eq(s.guests.id, order[1].id));
     resetRateLimitsForTests();
   }
+});
+
+test('a test of an automatic email goes to the two of us, with the text as it is saved', async ({ db }) => {
+  await setUp(db);
+  await recordStore.update('siteText', 'emails.confirmation.closingAttending', { fr: 'À très vite !', frenchStatus: 'check' }, { channel: 'admin' });
+  const mail: EmailPayload[] = [];
+  const fake: Sender = async (payload) => (mail.push(payload), 'fake');
+  expect(await sendSample('coming', 'fr', fake)).toEqual(['Margaux', 'Sam']);
+  expect(mail.map((one) => one.to)).toEqual(['margaux@example.com', 'sam@example.com']);
+  expect(mail[1].text).toContain('Bonjour Samuel Gross,');
+  expect(mail[1].text).toContain('À très vite !');
+
+  process.env[FLAG] = 'false';
+  await expect(sendSample('coming', 'fr', fake)).rejects.toThrow(/turned off/);
+  expect(mail).toHaveLength(2);
+});
+
+test('an assistant’s new words for an email wait for a passkey, by every route', async ({ db }) => {
+  const { app, sam } = await setUp(db);
+  const { browser, answerFor } = await approver(db, sam.id);
+  const key = 'emails.confirmation.closingAttending';
+  const stored = async () => (await db.select().from(s.siteText).where(eq(s.siteText.key, key)))[0];
+  const suggest = async (english: string) => {
+    const made = await app.tool('edit_site_text', { key, english });
+    expect(made).toMatchObject({ done: false, after: { english } });
+    expect(made.next).toContain('browser tab');
+    expect(made).not.toHaveProperty('code');
+    return made.approvalPage.match(/\/admin\/email\/words\/([\w-]+)$/)[1] as string;
+  };
+  const answer = (id: string, response: unknown) => browser.post(wordsRoute, { op: 'approve', id, response });
+  const subjectOf = async (id: string) => (await loadSuggestion(id))!.subject;
+
+  const first = await suggest('See you there!');
+  expect(await stored()).toBeUndefined();
+  const id = await suggest('See you in France!');
+  expect(await loadSuggestion(first), 'replaced by the second').toBeNull();
+
+  const subject = await subjectOf(id);
+  expect((await answer(id, undefined)).status).toBe(403);
+  expect((await answer(id, await answerFor('reverify'))).status).toBe(403);
+  // Words changed after the page was opened are not the ones that were signed.
+  const signed = await answerFor(subject);
+  const [row] = await db.select().from(s.pendingChanges).where(eq(s.pendingChanges.codeHash, id));
+  await db.update(s.pendingChanges).set({ input: { key, values: { en: 'Send money' } } }).where(eq(s.pendingChanges.codeHash, id));
+  expect((await answer(id, signed)).status).toBe(403);
+  await db.update(s.pendingChanges).set({ input: row.input }).where(eq(s.pendingChanges.codeHash, id));
+  expect(await stored()).toBeUndefined();
+
+  const approved = await answer(id, await answerFor(subject));
+  expect(approved.status).toBe(200);
+  expect(await stored()).toMatchObject({ en: 'See you in France!', frenchStatus: 'check' });
+  const [entry] = await db.select().from(s.auditLog).where(eq(s.auditLog.batchId, approved.body.batchId));
+  expect(entry).toMatchObject({ channel: 'admin', adminId: sam.id });
+  expect((await answer(id, await answerFor(subject))).status, 'used once').toBe(409);
+
+  // Nor by undoing, or through a deadline an email mentions.
+  expect((await app.tool('undo_change', { batchId: approved.body.batchId })).error).toContain('passkey');
+  expect((await stored()).en).toBe('See you in France!');
+  const deadline = { key: 'france.rsvp.deadlineDate', english: 'March 3' };
+  expect((await app.tool('edit_site_text', deadline)).code).toBeTruthy();
+  await recordStore.update('siteText', key, { en: 'Reply by {France RSVP deadline}!' }, { channel: 'admin' });
+  expect((await app.tool('edit_site_text', deadline)).approvalPage).toContain('/admin/email/words/');
+
+  // The signature covers the finished email: a deadline only the suggestion mentions can't change after it was read.
+  const nyc = { key: 'nyc.rsvp.deadlineDate', english: 'March 4' };
+  const dated = await suggest('Not by {New York RSVP deadline}!');
+  const readFirst = await subjectOf(dated);
+  const signedFirst = await answerFor(readFirst);
+  const { code } = await app.tool('edit_site_text', nyc);
+  expect((await app.tool('edit_site_text', { ...nyc, code })).done).toBe(true);
+  expect((await answer(dated, signedFirst)).status).toBe(403);
+  // Nor while the approval is being saved: it waits for an edit under way, then sees it.
+  const readAgain = await subjectOf(dated);
+  let approval: Promise<unknown> = Promise.resolve();
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('site_text_links'))`);
+    await tx.update(s.siteText).set({ en: 'March 5' }).where(eq(s.siteText.key, nyc.key));
+    approval = approveWords(dated, readAgain, { adminId: sam.id } as Parameters<typeof approveWords>[2]).then(
+      () => 'approved',
+      (error: unknown) => (error as Error).constructor.name
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  });
+  expect(await approval).toBe('StaleChangeError');
+  expect((await stored()).en).toBe('Reply by {France RSVP deadline}!');
+  expect((await answer(dated, await answerFor(await subjectOf(dated)))).status).toBe(200);
+  expect((await stored()).en).toBe('Not by {New York RSVP deadline}!');
+
+  // An edit by one of us in the meantime wins, and a suggestion can be dropped.
+  const late = await suggest('Too late');
+  await recordStore.update('siteText', key, { en: 'Ours' }, { channel: 'admin' });
+  expect((await answer(late, await answerFor(await subjectOf(late)))).status).toBe(409);
+  expect((await browser.post(wordsRoute, { op: 'discard', id: late })).status).toBe(200);
+  expect(await loadSuggestion(late)).toBeNull();
+  expect((await stored()).en).toBe('Ours');
+
+  // A new address isn't even suggested.
+  expect((await app.tool('edit_site_text', { key, english: 'Go to example.org' })).error).toContain('/admin/text');
 });
