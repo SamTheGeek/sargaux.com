@@ -46,4 +46,5 @@ export const UNIT_SPECS = [
   'site-text-unit',
   'snapshot-cache-unit',
   'test-suite-hygiene-unit',
+  'thank-you-ideas-unit',
 ].map((name) => `${name}.spec.ts`);

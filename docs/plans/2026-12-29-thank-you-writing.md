@@ -1,6 +1,6 @@
 # Writing thank-yous
 
-Planned December 29, 2026. A is built; B and C are not started. Three parts, each its own pull request:
+Planned December 29, 2026. A and B are built; C is not started. Three parts, each its own pull request:
 
 - **A. Addresses move to the household.** Version 3.3.3.
 - **B. The thank-you writer.** Version 3.4.0. Its cards need A's address and envelope name.
@@ -281,7 +281,7 @@ A `<dialog>`, like the confirmation window `/admin` already has.
 │ Envelope: Ada & Ben Quill             [Copy]  │                          │
 │ 1 Invented Street, Apt 2                      │                          │
 │                                               │                          │
-│ [Previous]  [Skip]        [Mark sent, next]   │                          │
+│ [Previous]  [Skip]        [Mark sent]         │                          │
 └───────────────────────────────────────────────┴──────────────────────────┘
 ```
 
@@ -298,7 +298,7 @@ A `<dialog>`, like the confirmation window `/admin` already has.
   gift says and someone on the card has France as their country. A gift marked English wins over the country.
   Canada doesn't count: unlike the website, a note there is in English unless its gift says French.
   Everything else in the window, suggestions included, stays in English.
-- **Mark sent, next** saves, then shows the next card without reloading. "Marked sent. Undo" stays in the
+- **Mark sent** saves, then shows the next card without reloading. "Marked sent. Undo" stays in the
   window. **Skip** changes nothing; skipped cards come round again at the end.
 - After the last one: "All written", and how many were skipped.
 - Errors appear **inside** the window. The page's own error box is hidden behind it.
